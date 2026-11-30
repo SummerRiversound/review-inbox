@@ -6,6 +6,7 @@ export const en = {
   pending: 'Pending review',
   ghMissing: 'GitHub CLI (gh) is not installed on the machine running Paseo. Install it from cli.github.com, then sign in with gh auth login.',
   github: 'Open on GitHub',
+  status: { off: 'Auto review is off', on: 'Auto review on', today: '{{count}} of {{limit}} today', todayAll: '{{count}} today', reviewing: 'reviewing {{target}}', waiting: '{{count}} waiting', noLimit: 'No limit', minutes: '{{count}} min', yes: 'On', no: 'Off', none: 'None', openSettings: 'Open settings', details: 'Auto review details' },
   desk: {
     search: 'Search titles, repositories, authors',
     direct: 'Direct requests',
@@ -68,6 +69,7 @@ export const ko: PluginWords = {
   pending: '임시 리뷰 보기',
   ghMissing: 'Paseo가 도는 기기에 GitHub CLI(gh)가 없습니다. cli.github.com에서 설치한 뒤 gh auth login으로 로그인하세요.',
   github: 'GitHub에서 열기',
+  status: { off: '자동 리뷰 꺼짐', on: '자동 리뷰 켜짐', today: '오늘 {{count}}/{{limit}}건', todayAll: '오늘 {{count}}건', reviewing: '{{target}} 리뷰 중', waiting: '{{count}}건 대기', noLimit: '제한 없음', minutes: '{{count}}분', yes: '켬', no: '끔', none: '없음', openSettings: '설정 열기', details: '자동 리뷰 자세히' },
   desk: {
     search: '제목, 저장소, 작성자 검색',
     direct: '직접 요청',
@@ -133,6 +135,7 @@ export const ja: PluginWords = {
   pending: '保留中のレビュー',
   ghMissing: 'Paseo を実行しているマシンに GitHub CLI (gh) がありません。cli.github.com からインストールし、gh auth login でサインインしてください。',
   github: 'GitHub で開く',
+  status: { off: '自動レビューはオフ', on: '自動レビュー オン', today: '今日 {{count}}/{{limit}} 件', todayAll: '今日 {{count}} 件', reviewing: '{{target}} をレビュー中', waiting: '{{count}} 件待ち', noLimit: '上限なし', minutes: '{{count}} 分', yes: 'オン', no: 'オフ', none: 'なし', openSettings: '設定を開く', details: '自動レビューの詳細' },
   desk: { search: 'タイトル・リポジトリ・作成者で検索', direct: '直接リクエスト', team: 'チームへのリクエスト', drafts: 'ドラフト', issues: '割り当て・メンション', references: '他の場所で参照された自分の作業', pick: '行を選ぶとここに表示されます', empty: 'ここには何もありません', back: '一覧に戻る' },
   link: {
     badge: '自分の PR のレビュー状況',
@@ -185,6 +188,7 @@ export const zhCN: PluginWords = {
   pending: '待提交的审查',
   ghMissing: '运行 Paseo 的机器上没有 GitHub CLI (gh)。请从 cli.github.com 安装，然后用 gh auth login 登录。',
   github: '在 GitHub 打开',
+  status: { off: '自动审查已关闭', on: '自动审查已开启', today: '今天 {{count}}/{{limit}}', todayAll: '今天 {{count}} 个', reviewing: '正在审查 {{target}}', waiting: '{{count}} 个等待中', noLimit: '不限', minutes: '{{count}} 分钟', yes: '开', no: '关', none: '无', openSettings: '打开设置', details: '自动审查详情' },
   desk: { search: '搜索标题、仓库、作者', direct: '直接请求', team: '团队请求', drafts: '草稿', issues: '分配与提及', references: '我的工作在别处被引用', pick: '选中一行即可在此查看', empty: '这里没有内容', back: '返回列表' },
   link: {
     badge: '我的 PR 的审查状态',
@@ -237,6 +241,7 @@ export const zhTW: PluginWords = {
   pending: '待送出的審查',
   ghMissing: '執行 Paseo 的機器上沒有 GitHub CLI (gh)。請從 cli.github.com 安裝，再用 gh auth login 登入。',
   github: '在 GitHub 開啟',
+  status: { off: '自動審查已關閉', on: '自動審查已開啟', today: '今天 {{count}}/{{limit}}', todayAll: '今天 {{count}} 個', reviewing: '正在審查 {{target}}', waiting: '{{count}} 個等待中', noLimit: '不限', minutes: '{{count}} 分鐘', yes: '開', no: '關', none: '無', openSettings: '開啟設定', details: '自動審查詳情' },
   desk: { search: '搜尋標題、儲存庫、作者', direct: '直接請求', team: '團隊請求', drafts: '草稿', issues: '指派與提及', references: '我的工作在別處被引用', pick: '選一列即可在此查看', empty: '這裡沒有內容', back: '回到列表' },
   link: {
     badge: '我的 PR 的審查狀態',
@@ -289,6 +294,7 @@ export const es: PluginWords = {
   pending: 'Revisión pendiente',
   ghMissing: 'GitHub CLI (gh) no está instalado en el equipo que ejecuta Paseo. Instálalo desde cli.github.com y luego inicia sesión con gh auth login.',
   github: 'Abrir en GitHub',
+  status: { off: 'Revisión automática desactivada', on: 'Revisión automática activada', today: '{{count}} de {{limit}} hoy', todayAll: '{{count}} hoy', reviewing: 'revisando {{target}}', waiting: '{{count}} en espera', noLimit: 'Sin límite', minutes: '{{count}} min', yes: 'Sí', no: 'No', none: 'Ninguna', openSettings: 'Abrir ajustes', details: 'Detalles de la revisión automática' },
   desk: { search: 'Buscar títulos, repositorios, autores', direct: 'Solicitudes directas', team: 'Solicitudes al equipo', drafts: 'Borradores', issues: 'Asignadas y mencionadas', references: 'Referencias a mi trabajo en otros lugares', pick: 'Elige una fila para verla aquí', empty: 'No hay nada aquí', back: 'Volver a la lista' },
   link: {
     badge: 'Estado de revisión de mi PR',
@@ -341,6 +347,7 @@ export const ptBR: PluginWords = {
   pending: 'Revisão pendente',
   ghMissing: 'O GitHub CLI (gh) não está instalado na máquina que roda o Paseo. Instale em cli.github.com e entre com gh auth login.',
   github: 'Abrir no GitHub',
+  status: { off: 'Revisão automática desligada', on: 'Revisão automática ligada', today: '{{count}} de {{limit}} hoje', todayAll: '{{count}} hoje', reviewing: 'revisando {{target}}', waiting: '{{count}} aguardando', noLimit: 'Sem limite', minutes: '{{count}} min', yes: 'Sim', no: 'Não', none: 'Nenhuma', openSettings: 'Abrir configurações', details: 'Detalhes da revisão automática' },
   desk: { search: 'Buscar títulos, repositórios, autores', direct: 'Solicitações diretas', team: 'Solicitações à equipe', drafts: 'Rascunhos', issues: 'Atribuições e menções', references: 'Meu trabalho referenciado em outros lugares', pick: 'Escolha uma linha para vê-la aqui', empty: 'Nada aqui', back: 'Voltar à lista' },
   link: {
     badge: 'Estado da revisão do meu PR',
@@ -393,6 +400,7 @@ export const de: PluginWords = {
   pending: 'Ausstehendes Review',
   ghMissing: 'Auf dem Rechner, auf dem Paseo läuft, ist GitHub CLI (gh) nicht installiert. Installiere es von cli.github.com und melde dich mit gh auth login an.',
   github: 'Auf GitHub öffnen',
+  status: { off: 'Auto-Review ist aus', on: 'Auto-Review an', today: 'heute {{count}} von {{limit}}', todayAll: 'heute {{count}}', reviewing: 'prüft {{target}}', waiting: '{{count}} wartend', noLimit: 'Kein Limit', minutes: '{{count}} Min.', yes: 'An', no: 'Aus', none: 'Keine', openSettings: 'Einstellungen öffnen', details: 'Details zum Auto-Review' },
   desk: { search: 'Titel, Repositorys, Autoren suchen', direct: 'Direkte Anfragen', team: 'Team-Anfragen', drafts: 'Entwürfe', issues: 'Zugewiesen & erwähnt', references: 'Anderswo auf meine Arbeit verwiesen', pick: 'Wähle eine Zeile, um sie hier zu sehen', empty: 'Hier ist nichts', back: 'Zurück zur Liste' },
   link: {
     badge: 'Review-Stand meines PRs',
@@ -445,6 +453,7 @@ export const fr: PluginWords = {
   pending: 'Revue en attente',
   ghMissing: 'GitHub CLI (gh) n’est pas installé sur la machine qui fait tourner Paseo. Installez-le depuis cli.github.com, puis connectez-vous avec gh auth login.',
   github: 'Ouvrir sur GitHub',
+  status: { off: 'Revue automatique désactivée', on: 'Revue automatique activée', today: '{{count}} sur {{limit}} aujourd’hui', todayAll: '{{count}} aujourd’hui', reviewing: 'revue de {{target}} en cours', waiting: '{{count}} en attente', noLimit: 'Sans limite', minutes: '{{count}} min', yes: 'Oui', no: 'Non', none: 'Aucune', openSettings: 'Ouvrir les réglages', details: 'Détails de la revue automatique' },
   desk: { search: 'Chercher titres, dépôts, auteurs', direct: 'Demandes directes', team: 'Demandes via l\'équipe', drafts: 'Brouillons', issues: 'Assignations et mentions', references: 'Mon travail référencé ailleurs', pick: 'Choisissez une ligne pour la voir ici', empty: 'Rien ici', back: 'Retour à la liste' },
   link: {
     badge: 'État de revue de ma PR',

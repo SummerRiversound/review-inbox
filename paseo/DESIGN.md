@@ -154,11 +154,13 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 - **Tag:** a review request's waiting days in its age colour; my PR's state word in its colour with its age; an issue's kind with how long ago.
 - **Auto review line:** a dot and the mod's wording: waiting to settle, queued, running, the verdict it suggests with the findings by severity and its tokens, or why it failed. The line takes the verdict's colour: changes in danger, approval in success, a comment in accent; a running review in warning, a failure in danger.
 - **Buttons:** the main one first (리뷰하기, or the next task on my PR or issue), then 임시 리뷰 보기 when my pending review exists, then 숨기기; the GitHub link sits at the right edge.
+- **Auto review line:** a bordered row above the tabs: a dot (success while on, warning and breathing while a review runs, muted while off), then on or off, the reviewer's model, today's count against the daily limit, and the request under review or how many wait. It folds open to the options it runs with and an Open settings button; a gear beside refresh opens the settings as well.
 - **Sidebar row:** 리뷰 인박스 with a count badge of the direct and team requests, coloured by the oldest wait; it opens the screen.
 - **New request notice:** a device notice on Paseo 0.18 or later, an in-app toast before it; drafts and the first fetch raise none.
 
 ## Do's and Don'ts
 
+- Do move with meaning and briefly: a fold grows and shrinks over about 220 ms with a fading body and a turning chevron, a picked row or a new tab fades up 6 points, a press dips the control a few percent and springs back, hovered rows tint, a running auto review's dot breathes, and a request opened from a notice flashes twice in the accent. Every motion decelerates, and with Reduce Motion on every change lands at once.
 - Do use Paseo theme keys and Paseo's own parts (Icon, SidebarRow, Loading, toasts); never a literal colour.
 - Do fill the agent's prompt and leave sending to the person; never send for them.
 - Do show the loading state, the error line or the empty text rather than a count that may be wrong.

@@ -15,6 +15,8 @@ export const inboxView = z.object({
   capped: z.custom<Capped>(),
   // Each review request's auto-review line by card key; empty while auto review is off.
   auto: z.custom<Record<string, AutoState>>(),
+  // Auto reviews started today, counted against the daily limit.
+  autoToday: z.number().optional(),
   // What I hid, by hide key, until the card changes.
   hidden: z.record(z.string(), z.string()),
   // The server sends a device notification for each new request; without it the app shows a toast.

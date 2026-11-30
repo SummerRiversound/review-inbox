@@ -8,7 +8,7 @@ import { autoSettings, createAutoReview } from './server/review'
 import { summarizer } from './server/summarize'
 import { createSync } from './server/sync'
 import { PASEO_ENV } from './shared/host'
-import { autoStates } from './shared/autoreview'
+import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { REFRESH_MS } from './shared/inbox'
 import { hideRpc, inboxRpc, refreshRpc } from './shared/rpc'
@@ -58,8 +58,10 @@ export default function contribute(server: PluginServerContext) {
     keep(paseo)
     const c = await config()
     const file = await loadInbox(c)
-    const auto = autoStates((await loadAuto(c)) ?? { jobs: {} }, file?.items ?? [], autoSettings(c), Date.now())
-    return toView(file, isFetching(), { auto, hidden: await loadHidden(c), notifies: notifications !== undefined })
+    const now = Date.now()
+    const jobs = (await loadAuto(c)) ?? { jobs: {} }
+    const auto = autoStates(jobs, file?.items ?? [], autoSettings(c), now)
+    return toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), notifies: notifications !== undefined })
   })
   // Hides one card, or with no key shows every hidden card again.
   server.handle(hideRpc, async ({ key, value }) => {
