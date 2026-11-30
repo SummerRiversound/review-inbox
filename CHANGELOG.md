@@ -2,6 +2,17 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.35.0 — 2026-11-30
+
+### Added
+
+- Review Inbox is also a Paseo plugin, listed at https://paseo.sh/plugins/summerriversound/review-inbox. It reads the same lists, summaries and auto reviews on the Paseo daemon and shows them in a panel, on its own screen and as a sidebar count.
+- Inside a Claude session that the Paseo plugin opened, the mod rests: it does not fetch from GitHub or run auto reviews, and shows the lists another session fetched, so the work is not done twice.
+
+### Changed
+
+- An auto review that failed because its session was stopped now says what to do (send one input to that session, then try again) instead of Claude Code's English message.
+
 ## 0.34.4 — 2026-11-25
 
 ### Fixed
