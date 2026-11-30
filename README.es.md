@@ -26,6 +26,18 @@ La última línea abre la bandeja. Las opciones y las actualizaciones están en 
 
 La interfaz y los resúmenes están disponibles en nueve idiomas; consulta [Idioma](#idioma).
 
+## Complemento para Paseo
+
+La misma bandeja también es un complemento de [Paseo](https://paseo.sh): un panel junto a tus agentes, un escritorio de revisión en su propia pantalla y el estado de revisión de tu pull request en el espacio de trabajo que tiene su rama.
+
+![Review Inbox en Paseo: el escritorio de revisión con secciones, filas y la solicitud elegida](paseo/assets/card.png)
+
+```sh
+paseo plugin add summerriversound/review-inbox
+```
+
+Necesita Paseo 0.17.5 o posterior y `gh` con sesión iniciada en la máquina que ejecuta el daemon de Paseo; los resúmenes usan allí el comando `claude`. El panel, el escritorio y los ajustes vienen en los mismos nueve idiomas. [La descripción del complemento](paseo/OVERVIEW.md) explica qué lee, escribe y envía.
+
 ## Requisitos
 
 - Claude Code 2.1.287 o posterior, las primeras compilaciones con mods (plugins de hooks de función). Probado en 2.1.292. Los mods están en acceso anticipado y su API puede cambiar entre versiones.

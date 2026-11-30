@@ -26,6 +26,18 @@ La dernière ligne ouvre la boîte de réception. Les options et les mises à jo
 
 L'interface et les résumés existent en neuf langues ; voir [Langue](#langue).
 
+## Plugin Paseo
+
+La même boîte de réception existe aussi en plugin [Paseo](https://paseo.sh) : un panneau à côté de vos agents, un bureau de revue sur son propre écran et l'état de revue de votre pull request sur l'espace de travail qui a sa branche.
+
+![Review Inbox dans Paseo : le bureau de revue avec ses sections, ses lignes et la demande choisie](paseo/assets/card.png)
+
+```sh
+paseo plugin add summerriversound/review-inbox
+```
+
+Il faut Paseo 0.17.5 ou plus récent et un `gh` connecté sur la machine qui exécute le démon Paseo ; les résumés y utilisent la commande `claude`. Le panneau, le bureau et les réglages existent dans les mêmes neuf langues. [La présentation du plugin](paseo/OVERVIEW.md) indique ce qu'il lit, écrit et envoie.
+
 ## Prérequis
 
 - Claude Code 2.1.287 ou ultérieur, les premières versions à prendre en charge les mods (plugins à hooks de fonction). Testé sur 2.1.292. Les mods sont en accès anticipé, et leur API peut changer d'une version à l'autre.

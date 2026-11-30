@@ -4,10 +4,10 @@ Review Inbox lists the GitHub pull requests waiting for your review, your own op
 
 ## What you see
 
-- **The inbox panel.** Open it from the Explorer or the sidebar. The To review tab groups requests asked of you, of your teams, and drafts; the My work tab holds your pull requests, your issues, and places that referenced your work in the last 30 days. Each row shows where it is from, its title, one line of summary, and how long it has waited, in warning colour from 3 days and danger colour from 14. Pressing a row opens its summary, why it was made, its impact with risks marked, and its buttons.
+- **The inbox panel.** Open it from the Explorer or the sidebar. The To review tab groups requests asked of you, of your teams, and drafts; the My work tab holds your pull requests, your issues, and places that referenced your work in the last 30 days. Each row shows where it is from, its title, one line of summary, and how long it has waited, in warning colour from 3 days and danger colour from 14. Each group folds from its header. Pressing a row opens its summary, why it was made, its impact with risks marked, and its buttons.
 - **Buttons that hand work to your agent.** Review with Claude, Address comments, Fix CI, Resolve conflict and Work on this put a request into the focused agent's composer. Nothing is sent until you send it.
 - **A count in the sidebar.** The Review inbox row counts the requests waiting for you, coloured by the oldest wait, and opens the inbox on its own screen.
-- **A review desk on its own screen.** On a wide window the inbox's screen shows three columns: sections with their counts (asked of me, of my team, drafts, my pull requests by state, issues, my work referenced), the rows of the picked section, and the picked row in full. A search box looks through every section. On a narrower window the row opens in the list's place; on a phone the screen is the panel's folding list.
+- **A review desk on its own screen.** On a wide window the inbox's screen keeps the panel's two tabs and shows three columns: the tab's sections with their counts, every row of the tab grouped by section, and the picked row in full. Each section folds from its header, and pressing a section on the left moves the list to it, opening it if folded. A search box looks through both tabs. On a narrower window the row opens in the list's place; on a phone the screen is the panel's folding list.
 - **Review state on your workspaces.** A workspace whose branch is one of your open pull requests shows a badge on its sidebar row when changes were requested, when it was approved, or when reviews came in since your last commit. Each agent in that workspace gets a button above its composer that lists those reviews with their first line, and Address these reviews puts the request into that agent's composer.
 - **New request notices.** Each new review request is announced once: as a device notice on Paseo 0.18 or later, as an in-app toast before that. Drafts are announced when they become ready.
 
@@ -31,6 +31,10 @@ Review Inbox lists the GitHub pull requests waiting for your review, your own op
 - An auto review runs as a background agent of the provider you chose, with your own agent setup and tools, in a folder holding the diff, the description, the comments and the checks. That content goes to the provider. Permission requests during the run are refused, and a run stops after 30 minutes. It is billed to the provider account.
 - Lists, summaries and auto review state are saved on the daemon machine, in `plugin-data/review-inbox/` inside the daemon's Paseo home (`~/.paseo` by default). Each run folder is removed when its review ends.
 - Summaries and reviews follow Claude Code's language setting, then the machine's locale.
+
+## Languages
+
+The panel, the desk, the badges and the settings follow the app's language: English, 한국어, 日本語, 简体中文, 繁體中文, Español, Português (Brasil), Deutsch and Français.
 
 ## Limitations
 

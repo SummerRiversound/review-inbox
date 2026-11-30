@@ -38,6 +38,7 @@ typography:
 rounded:
   group: 10px
   control: 8px
+  flag: 4px
 spacing:
   panel: 16px
   panel-compact: 12px
@@ -48,9 +49,17 @@ spacing:
 components:
   group:
     backgroundColor: "{colors.surface1}"
-    textColor: "{colors.foregroundMuted}"
-    typography: "{typography.small}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.name}"
     rounded: "{rounded.group}"
+  detail-label:
+    textColor: "{colors.foreground}"
+    typography: "{typography.small-strong}"
+  rerequest-flag:
+    backgroundColor: "{colors.surface2}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.small}"
+    rounded: "{rounded.flag}"
   row-open:
     backgroundColor: "{colors.surface2}"
     textColor: "{colors.foreground}"
@@ -98,6 +107,12 @@ components:
   auto-suggestion:
     textColor: "{colors.accent}"
     typography: "{typography.small}"
+  auto-request-changes:
+    textColor: "{colors.statusDanger}"
+    typography: "{typography.small}"
+  auto-approve:
+    textColor: "{colors.statusSuccess}"
+    typography: "{typography.small}"
 ---
 
 # review-inbox for Paseo
@@ -110,16 +125,17 @@ The inbox reads like a mail list in a narrow side panel: one line per pull reque
 
 Paseo theme keys only; the hex values above are Paseo's default dark theme as the app drew it on 2026-11-28, shown for reference. Code reads `theme.colors`, so light, dark and plugin themes follow the person's setting.
 
-- **statusWarning:** a request waiting 3 days or more, an impact line marked as a risk, a review running.
-- **statusDanger:** a request waiting 14 days or more, my PR with changes asked or CI failing, a failed auto review.
-- **statusSuccess:** my PR approved.
-- **accent:** the main button on each row and the auto review's suggestion line, the mod's suggestion colour.
-- **foreground:** names and summaries; **foregroundMuted:** where a row is from, labels, counts, tabs not chosen.
+- **statusWarning:** a request waiting 3 days or more, an impact line marked as a risk, a review running, my PR in conflict.
+- **statusDanger:** a request waiting 14 days or more, my PR with changes asked or CI failing, an auto review suggesting changes, a failed auto review.
+- **statusSuccess:** my PR approved, an auto review suggesting approval.
+- **accent:** the main button on each row, the auto review's comment suggestion, the edge of the open or picked row, and the chosen tab's border.
+- **foreground:** names, summaries, group headers and the detail's labels; **foregroundMuted:** where a row is from, counts with nothing urgent, tabs not chosen.
+- A row or a section that needs me soon carries its tag's colour twice more: a dot before where the row is from, and the section's count on the desk's left column takes the colour of its most urgent row.
 - **surface0** the panel, **surface1** groups, **surface2** an open row and the chosen tab; **border** group edges and row dividers.
 
 ## Typography
 
-Paseo's UI font. Weight marks a row's name, the chosen tab and a wait long enough to colour; nothing is monospaced. The mod's words are kept (n일째, 재요청, 지난 내 리뷰 이후, 임시 리뷰 보기) so the mod and the plugin read the same.
+Paseo's UI font. Weight marks a row's name, group headers, the detail's labels, the chosen tab and a wait long enough to colour; nothing is monospaced. The mod's words are kept (n일째, 재요청, 지난 내 리뷰 이후, 임시 리뷰 보기) so the mod and the plugin read the same.
 
 ## Layout
 
@@ -131,12 +147,12 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 
 ## Components
 
-- **Tabs:** 리뷰 대기 n and 내 작업 n, each a bordered control; the chosen one on surface2.
-- **Groups:** a bordered rounded box per kind, headed by its name and count: direct requests, team requests, drafts; my PRs, assigned and mentioned, mentions of my work elsewhere.
-- **Row, folded:** where it is from (repo #n, re-request, team) on the left and the tag on the right with a chevron; the name in two lines at most; one line of summary, or of what changed since my last review.
-- **Row, open:** on surface2; summary, why and impact with risks in warning colour and a ⚠, then author and size with the GitHub link at the right, the auto review line, and the buttons.
+- **Tabs:** 리뷰 대기 n and 내 작업 n, each a bordered control; the chosen one on surface2 with an accent border.
+- **Groups:** a bordered rounded box per kind, headed by its name and count in foreground and the name's weight, the same words on the panel and on the desk: direct requests, team requests, drafts; my PRs, assigned and mentioned, mentions of my work elsewhere.
+- **Row, folded:** a dot in the tag's colour when it needs me soon, where it is from (repo #n, team) and re-request as a small flag on the left and the tag on the right with a chevron; the name in two lines at most; one line of summary, or of what changed since my last review.
+- **Row, open:** on surface2 with a 3-point accent edge on the left, which also marks the desk's picked row; summary, why and impact with risks in warning colour and a ⚠, then author and size with the GitHub link at the right, the auto review line, and the buttons.
 - **Tag:** a review request's waiting days in its age colour; my PR's state word in its colour with its age; an issue's kind with how long ago.
-- **Auto review line:** a dot and the mod's wording: waiting to settle, queued, running, the verdict it suggests with the findings by severity and its tokens, or why it failed.
+- **Auto review line:** a dot and the mod's wording: waiting to settle, queued, running, the verdict it suggests with the findings by severity and its tokens, or why it failed. The line takes the verdict's colour: changes in danger, approval in success, a comment in accent; a running review in warning, a failure in danger.
 - **Buttons:** the main one first (리뷰하기, or the next task on my PR or issue), then 임시 리뷰 보기 when my pending review exists, then 숨기기; the GitHub link sits at the right edge.
 - **Sidebar row:** 리뷰 인박스 with a count badge of the direct and team requests, coloured by the oldest wait; it opens the screen.
 - **New request notice:** a device notice on Paseo 0.18 or later, an in-app toast before it; drafts and the first fetch raise none.
@@ -146,5 +162,5 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 - Do use Paseo theme keys and Paseo's own parts (Icon, SidebarRow, Loading, toasts); never a literal colour.
 - Do fill the agent's prompt and leave sending to the person; never send for them.
 - Do show the loading state, the error line or the empty text rather than a count that may be wrong.
-- Don't bring the terminal's marks: bracket buttons, the coloured bar at the left edge, full URLs in the text.
+- Don't bring the terminal's marks: bracket buttons, a left-edge bar coloured by the wait, full URLs in the text. The left edge carries only the accent of the open or picked row.
 - Don't add the Browse tab, the review lock or posting from the card here; they are left for later.
