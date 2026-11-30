@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -43,7 +44,8 @@ const read = async <T>(path: string): Promise<T | undefined> => {
 // Written to a temporary file and renamed over the old one, so a crash mid-write never leaves half a file.
 const write = async (path: string, value: unknown): Promise<void> => {
   await mkdir(dir(), { recursive: true })
-  const tmp = `${path}.${process.pid}.tmp`
+  // One name per write: two saves of the same file at once would otherwise rename one temporary file twice.
+  const tmp = `${path}.${process.pid}.${randomUUID()}.tmp`
   await writeFile(tmp, JSON.stringify(value))
   await rename(tmp, path)
 }
