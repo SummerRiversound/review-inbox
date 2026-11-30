@@ -21,7 +21,7 @@ export type GqlMyPr = Item & Body & GqlDetails & {
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
   commits: { nodes: { commit: { committedDate: string; statusCheckRollup: { state: string } | null } }[] }
-  reviews: { nodes: { state: string; submittedAt: string | null; author: { login: string } | null }[] }
+  reviews: { nodes: { state: string; submittedAt: string | null; body?: string | null; author: { login: string } | null }[] }
 }
 
 export type GqlTouched = Item & Body & GqlDetails & { updatedAt: string }
@@ -44,7 +44,7 @@ export const TAB_QUERIES = {
     number title url body headRefName baseRefName isDraft createdAt updatedAt isInMergeQueue headRefOid mergeStateStatus repository { nameWithOwner defaultBranchRef { name } } reviewDecision mergeable
     ${DETAILS_FIELDS}
     commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
-    reviews(last: 30) { nodes { state submittedAt author { login } } } }`),
+    reviews(last: 30) { nodes { state submittedAt body author { login } } } }`),
   assigned: tabSearch(`... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }`),
   mentioned: tabSearch(
     `... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }
@@ -117,8 +117,15 @@ export function newReviews(pr: GqlMyPr, me: string): MyPr['newReviews'] {
   return pr.reviews.nodes
     .filter(r => r.state !== 'PENDING' && r.state !== 'DISMISSED' && r.author && r.author.login.toLowerCase() !== me.toLowerCase())
     .filter(r => r.submittedAt && Date.parse(r.submittedAt) > head)
-    .map(r => ({ by: r.author!.login, at: r.submittedAt! }))
+    .map(r => {
+      const body = (r.body ?? '').trim().split('\n')[0]!.slice(0, REVIEW_LINE)
+      return { by: r.author!.login, at: r.submittedAt!, verdict: REVIEW_VERDICTS[r.state] ?? 'commented', ...(body ? { body } : {}) }
+    })
 }
+
+// A review's first line, enough to tell what it asks without opening GitHub.
+const REVIEW_LINE = 200
+const REVIEW_VERDICTS: Record<string, NonNullable<MyPr['newReviews'][number]['verdict']>> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes', COMMENTED: 'commented' }
 
 export function toMyPrs(prs: GqlMyPr[], me: string): MyPr[] {
   return prs

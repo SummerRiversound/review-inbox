@@ -156,8 +156,8 @@ test('a review submitted after my latest commit shows as new, bots and thread re
     }),
   ], 'me')
   expect(pr!.newReviews).toEqual([
-    { by: 'review-bot', at: '2026-10-06T00:00:00Z' },
-    { by: 'kim', at: '2026-10-07T00:00:00Z' },
+    { by: 'review-bot', at: '2026-10-06T00:00:00Z', verdict: 'commented' },
+    { by: 'kim', at: '2026-10-07T00:00:00Z', verdict: 'approved' },
   ])
 })
 
