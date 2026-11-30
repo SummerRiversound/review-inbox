@@ -2,7 +2,8 @@ import { defineSettings } from '@getpaseo/plugin'
 import { z } from 'zod'
 
 // The mod's options under the same meaning: the search qualifiers every list adds, the gh account to
-// read GitHub as (empty: gh's active account), and auto review's switch, reviewer, daily limit, wait and skills.
+// read GitHub as (empty: gh's active account), and auto review's switch, reviewer, daily limit, wait, skills,
+// what a finished review becomes, the second reviewer, my own words to the reviewer and the severity names.
 export const inboxSettings = defineSettings({
   id: 'inbox',
   scope: 'host',
@@ -17,6 +18,13 @@ export const inboxSettings = defineSettings({
     daily: z.number().int().min(0).nullable().default(5),
     settleMinutes: z.number().int().min(0).default(30),
     skills: z.string().default(''),
+    // The mod's autoReviewPost: my pending review, posted as a comment, or posted with the verdict it suggests.
+    post: z.enum(['pending', 'comment', 'verdict']).default('pending'),
+    // The mod's autoReviewVerify: a second reviewer checks a draft's findings against the code before it is stored.
+    verify: z.boolean().default(false),
+    instructions: z.string().default(''),
+    // Four names, blocker to nit, comma-separated; empty keeps the language's own.
+    severityNames: z.string().default(''),
   }),
 })
 

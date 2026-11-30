@@ -13,18 +13,18 @@ Review Inbox lists the GitHub pull requests waiting for your review, your own op
 
 1. Every 10 minutes, or when you press refresh, the plugin reads your lists from GitHub with the `gh` command on the daemon machine.
 2. For each review request, Claude Sonnet writes a three-part summary through the `claude` command. When your review is asked again, it also says what changed since your last review.
-3. Auto review, when you turn it on, reviews requests asked of you directly, one at a time, once their last commit has settled for the wait you set, up to a daily limit. A Paseo background agent with the provider and model you choose reads the diff and the pull request's description, comments and checks, then the plugin saves its findings as a pending review on GitHub. A pending review is visible only to you until you submit it from GitHub. Drafts, team requests, pull requests opened by bots, and commits you already reviewed are skipped.
+3. Auto review, when you turn it on, reviews requests asked of you directly, one at a time, once their last commit has settled for the wait you set, up to a daily limit. A Paseo background agent with the provider and model you choose reads the diff and the pull request's description, comments and checks, then the plugin saves its findings as a pending review on GitHub. A pending review is visible only to you until you submit it from GitHub, unless you set finished reviews to be posted as a comment or with their verdict; a pull request that got new commits while the review ran is left pending. With the second reviewer on, a review with findings is checked against the code before it is saved. Drafts, team requests, pull requests opened by bots, and commits you already reviewed are skipped.
 
 ## Setup
 
 - GitHub CLI (`gh`) installed on the machine that runs the Paseo daemon and signed in with access to the repositories you review.
 - Claude Code installed and signed in on the same machine, as the `claude` command, for the summaries. Without it, rows show their titles only.
 - Paseo 0.17.5 or later. Tested on macOS.
-- Settings: search scope (GitHub search qualifiers such as `org:my-org`), the `gh` account to read as, auto review on or off, the reviewer's provider and model, reviews per day, the wait after the last commit, and skills for the reviewer to load. Auto review is off by default.
+- Settings: search scope (GitHub search qualifiers such as `org:my-org`), the `gh` account to read as, auto review on or off, the reviewer's provider and model, reviews per day, the wait after the last commit, skills for the reviewer to load, what a finished review becomes (left pending, posted as a comment, or posted with its verdict), the second reviewer, your own words to the reviewer, and the names of the four severities. Auto review is off by default, and finished reviews are left pending by default.
 
 ## Data and permissions
 
-- GitHub is read and written with your `gh` sign-in. The only write is auto review's pending review, which is not published.
+- GitHub is read and written with your `gh` sign-in. The only writes are auto review's: its pending review, and, when you set it, posting that review as a comment, an approval or a change request under your name.
 - Summaries send each pull request's repository, title, size, changed file paths and description to Anthropic through Claude Code under your Claude account, with no tools, none of your Claude Code settings, skills or MCP servers, and no saved session. They are billed to that account.
 - An auto review runs as a background agent of the provider you chose, with your own agent setup and tools, in a folder holding the diff, the description, the comments and the checks. That content goes to the provider. Permission requests during the run are refused, and a run stops after 30 minutes. It is billed to the provider account.
 - Lists, summaries and auto review state are saved on the daemon machine, in `plugin-data/review-inbox/` inside the daemon's Paseo home (`~/.paseo` by default). Each run folder is removed when its review ends.
@@ -34,4 +34,4 @@ Review Inbox lists the GitHub pull requests waiting for your review, your own op
 
 - Saved searches and GitHub notifications are not shown yet.
 - Lists are at most 10 minutes old unless you refresh.
-- Auto review starts one review at a time and posts nothing on its own.
+- Auto review starts one review at a time.

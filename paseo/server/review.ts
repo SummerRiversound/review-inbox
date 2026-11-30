@@ -17,6 +17,7 @@ import {
   myReview,
   nextJob,
   parseReview,
+  parseSeverityNames,
   placeFindings,
   type PrFile,
   reviewBody,
@@ -27,12 +28,14 @@ import {
   sinceArgs,
   startedToday,
   trackHeads,
+  verifierPrompt,
 } from '../shared/autoreview'
+import { autoPost, headArgs, writeArgs } from '../shared/direct'
 import type { Gh } from '../shared/fetch'
 import { type Language, MESSAGES } from '../shared/i18n'
 import { itemKey } from '../shared/inbox'
 import type { InboxConfig } from '../shared/settings'
-import type { AutoJob, AutoReviewFile, InboxFile, InboxItem } from '../shared/types'
+import type { AutoJob, AutoResult, AutoReviewFile, InboxFile, InboxItem, PostedReview } from '../shared/types'
 
 // One review run handed to an agent: its answer, the last message of its turn, or why there is none.
 export type Reviewer = (run: { folder: string; system: string; prompt: string; title: string; provider: string }) => Promise<{ answer: string } | { error: string }>
@@ -54,12 +57,12 @@ export type ReviewDeps = {
 export const autoSettings = (config: InboxConfig): AutoSettings => ({ isOn: config.autoReview, daily: config.daily ?? undefined, large: true, backlog: true, settleMs: config.settleMinutes * 60_000 })
 
 // What a finished, failed or skipped run leaves on its job; the run's own fields are cleared.
-type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'result' | 'staleFrom'>
+type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'result' | 'staleFrom'> & { posted?: PostedReview }
 const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, staleFrom: undefined }
 
 // The mod's auto review, run by the Paseo daemon: one review at a time, under the daily limit, by an agent
 // that has every tool of the person's setup. The plugin, not the agent, makes the pending review.
-// shortcut: no 👀 lock, second reviewer, auto post, carried review or local checkout yet; the mod still has them.
+// shortcut: no 👀 lock, carried review or local checkout yet; the mod still has them.
 export function createAutoReview(deps: ReviewDeps) {
   let isRunning = false
   const m = MESSAGES[deps.language]
@@ -99,21 +102,22 @@ export function createAutoReview(deps: ReviewDeps) {
       const context = (
         await Promise.all(CONTEXT_FILES.map(({ name }) => deps.gh(asks[name], env).then(async text => (await writeFile(join(folder, name), text), [name]), () => [])))
       ).flat()
-      const names = m.auto.severities
-      const facts = { folder, hasCheckout: false, context, language: m.model.language, severities: names }
+      const names = parseSeverityNames(config.severityNames, m.auto.severities)
+      const instructions = config.instructions.trim()
+      const facts = { folder, hasCheckout: false, context, language: m.model.language, severities: names, ...(instructions ? { instructions } : {}) }
       const skills = config.skills.trim() ? `Before you review, load and follow these skills: ${config.skills.trim()}.` : ''
+      const ask = async (prompt: string, title: string): Promise<AutoResult> => {
+        const out = await deps.reviewer({ folder, system: reviewerRules('all'), prompt: [prompt, skills].filter(Boolean).join('\n'), title, provider: config.reviewer })
+        if ('error' in out) throw new Error(out.error)
+        const answer = parseReview(out.answer)
+        if (!answer) throw new Error(m.auto.unreadable)
+        return answer
+      }
       // Counted as the reviewer starts, as the mod counts a spawned reviewer: a run GitHub stopped before this costs nothing.
       await edit(config, file => ({ ...file, day: new Date(deps.now()).toDateString(), started: startedToday(file, deps.now()) + 1 }))
-      const out = await deps.reviewer({
-        folder,
-        system: reviewerRules('all'),
-        prompt: [reviewerPrompt(item, facts), skills].filter(Boolean).join('\n'),
-        title: `Auto review ${item.repo} #${item.number}`,
-        provider: config.reviewer,
-      })
-      if ('error' in out) throw new Error(out.error)
-      const result = parseReview(out.answer)
-      if (!result) throw new Error(m.auto.unreadable)
+      const draft = await ask(reviewerPrompt(item, facts), `Auto review ${item.repo} #${item.number}`)
+      // As the mod: a draft with findings goes to a second reviewer first, and its answer is the one stored.
+      const result = config.verify && draft.findings.length > 0 ? await ask(verifierPrompt(draft, facts), `Check auto review ${item.repo} #${item.number}`) : draft
 
       // A pending review of mine that appeared while the reviewer read is adopted: GitHub allows one a PR.
       const now = await mine()
@@ -121,7 +125,19 @@ export function createAutoReview(deps: ReviewDeps) {
       const { comments, rest } = placeFindings(files, result.findings, names)
       const body = reviewBody(result.summary, result.findings, rest, head, contentKey(files), names)
       const id = Number((await deps.gh(createArgs(item), env, createInput(head, body, comments))).trim())
-      return { status: 'done', result, reviewId: id }
+      // Posted by itself as the setting says. A head that moved while the reviewer read, or a post GitHub refuses,
+      // leaves it my pending review on the head it read, as the mod leaves it.
+      const post = autoPost(config.post, result.verdict)
+      if (!post) return { status: 'done', result, reviewId: id }
+      const target = { repo: item.repo, number: item.number, title: item.title, sha: head, reviewId: id }
+      const isPosted = await (async () => {
+        if ((await deps.gh(headArgs(target), env)).trim() !== head) return false
+        await deps.gh(writeArgs(post, target, login), env)
+        return true
+      })().catch(() => false)
+      if (!isPosted) return { status: 'done', result, reviewId: id }
+      const verdict = post === 'post-comment' ? 'comment' : result.verdict
+      return { status: 'closed', reviewId: undefined, result: undefined, posted: { repo: item.repo, number: item.number, title: item.title, url: item.url, verdict, at: deps.now() } }
     } finally {
       await rm(folder, { recursive: true, force: true })
     }
@@ -150,7 +166,9 @@ export function createAutoReview(deps: ReviewDeps) {
       // Once more while attempts remain, else the job says why.
       return attempts < MAX_ATTEMPTS ? { status: undefined, attempts } : { status: 'failed', attempts, error: message }
     })
-    await setJob(config, key, item.headSha, { ...IDLE, ...outcome })
+    const { posted, ...fields } = outcome
+    await setJob(config, key, item.headSha, { ...IDLE, ...fields })
+    if (posted) await edit(config, file => ({ ...file, posted: [...(file.posted ?? []), posted] }))
   }
 
   // Ticks that come while a review runs are skipped: one review at a time.
