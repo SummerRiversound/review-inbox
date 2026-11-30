@@ -144,7 +144,7 @@ export type MyPr = CardDetails & {
   isBehind?: boolean
   ciPending: boolean
   // Reviews by others, bots included, left on the current head commit; a new push clears them.
-  newReviews: { by: string; at: string }[]
+  newReviews: { by: string; at: string; verdict?: 'approved' | 'changes' | 'commented'; body?: string }[]
   body?: string
   branch?: string
   base?: string

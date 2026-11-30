@@ -3,6 +3,7 @@ import { messages } from './client/messages'
 import { InboxPanel, InboxScreen } from './client/panel'
 import { InboxSettings } from './client/settings'
 import { InboxSidebarItem } from './client/sidebar'
+import { reviewBadgeItem } from './client/workspace'
 
 export default function contribute(client: PluginClientContext) {
   const title = messages.message('settings.title')
@@ -20,6 +21,7 @@ export default function contribute(client: PluginClientContext) {
       },
     }),
     client.addSettingsScreen({ id: 'inbox', title, icon: 'Inbox', Component: InboxSettings }),
+    client.addWorkspaceRowBadgeItem({ id: 'reviews', title: messages.message('link.badge'), icon: 'MessageSquare', Component: reviewBadgeItem(client) }),
   ]
   return () => removers.forEach(remove => remove())
 }
