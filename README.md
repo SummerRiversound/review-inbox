@@ -26,6 +26,18 @@ The last line opens the drawer. Options and updates are under [Install](#install
 
 The interface and the summaries come in nine languages; see [Language](#language).
 
+## Paseo plugin
+
+The same inbox is also a [Paseo](https://paseo.sh) plugin: a panel beside your agents, a review desk on its own screen, and your pull request's review state on the workspace that has its branch.
+
+![Review Inbox in Paseo: the review desk with sections, rows and the picked request](paseo/assets/card.png)
+
+```sh
+paseo plugin add summerriversound/review-inbox
+```
+
+It needs Paseo 0.17.5 or later and a signed-in `gh` on the machine that runs the Paseo daemon; summaries use the `claude` command there. The panel, the desk and the settings come in the same nine languages. [The plugin's overview](paseo/OVERVIEW.md) says what it reads, writes and sends.
+
 ## Requirements
 
 - Claude Code 2.1.287 or later, the first builds with mods (function-hook plugins). Tested on 2.1.292. Mods are in early access, and their API may change between releases.

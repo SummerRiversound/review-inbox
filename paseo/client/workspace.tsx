@@ -95,8 +95,13 @@ export function reviewBadgeItem(client: PluginClientContext) {
     const ids = agents.map(a => a.id).join(',')
     useEffect(() => {
       for (const agentId of ids ? ids.split(',') : []) {
-        const button = { title: label ?? t('link.pillTitle'), icon: signal ? ICONS[signal.kind] : 'MessageSquare', label: short ?? '', visible: short !== undefined, behavior: { kind: 'popover' as const, Content: Popover } }
         const pill = pills.get(agentId)
+        // Paseo refuses a pill without a label, so one is added only once there is something to say, and hidden after.
+        if (short === undefined) {
+          pill?.update({ visible: false })
+          continue
+        }
+        const button = { title: label ?? t('link.pillTitle'), icon: signal ? ICONS[signal.kind] : 'MessageSquare', label: short, visible: true, behavior: { kind: 'popover' as const, Content: Popover } }
         if (pill) pill.update(button)
         else pills.set(agentId, client.addComposerPill({ id: `reviews-${agentId}`, workspaceId, agentId, button }))
       }

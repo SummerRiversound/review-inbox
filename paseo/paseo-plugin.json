@@ -2,10 +2,52 @@
   "id": "review-inbox",
   "name": "Review Inbox",
   "description": "GitHub pull requests waiting for your review, summarized, with your own pull requests and issues, in one panel with a sidebar count.",
+  "icon": "assets/icon.png",
   "media": [
+    "assets/card.png",
+    "assets/demo.mp4",
+    "assets/desk.png",
+    "assets/workspace.png",
     "assets/panel.png",
-    "assets/my-work.png"
+    "assets/my-work.png",
+    "assets/settings.png",
+    "assets/dark.png",
+    "assets/phone.png"
   ],
+  "translations": {
+    "zh-CN": {
+      "name": "审查收件箱",
+      "description": "等你审查的 GitHub 拉取请求附带摘要，连同你自己的拉取请求和议题，汇集在一个面板中，并在侧边栏显示计数。"
+    },
+    "zh-TW": {
+      "name": "審查收件匣",
+      "description": "等你審查的 GitHub 拉取請求附上摘要，連同你自己的拉取請求和議題，集中在一個面板，並在側邊欄顯示計數。"
+    },
+    "ja": {
+      "name": "レビュー受信トレイ",
+      "description": "レビュー待ちの GitHub プルリクエストを要約付きで、自分のプルリクエストや issue と一緒に 1 つのパネルにまとめ、サイドバーに件数を表示します。"
+    },
+    "ko": {
+      "name": "리뷰 인박스",
+      "description": "내 리뷰를 기다리는 GitHub PR을 요약과 함께, 내 PR·이슈와 한 패널에 모으고 사이드바에 건수를 보여 줍니다."
+    },
+    "es": {
+      "name": "Bandeja de revisiones",
+      "description": "Los pull requests de GitHub que esperan tu revisión, resumidos, junto con tus propios pull requests e issues, en un panel con un contador en la barra lateral."
+    },
+    "pt-BR": {
+      "name": "Caixa de revisões",
+      "description": "Os pull requests do GitHub esperando sua revisão, resumidos, com seus próprios pull requests e issues, em um painel com um contador na barra lateral."
+    },
+    "de": {
+      "name": "Review-Posteingang",
+      "description": "GitHub-Pull-Requests, die auf dein Review warten, mit Zusammenfassung, dazu deine eigenen Pull Requests und Issues, in einem Panel mit einer Zahl in der Seitenleiste."
+    },
+    "fr": {
+      "name": "Boîte de réception des revues",
+      "description": "Les pull requests GitHub qui attendent votre revue, résumées, avec vos propres pull requests et issues, dans un panneau avec un compteur dans la barre latérale."
+    }
+  },
   "requirements": {
     "paseo": ">=0.17.5"
   }

@@ -26,6 +26,18 @@ A última linha abre a caixa de revisões. Opções e atualizações estão em [
 
 A interface e os resumos estão disponíveis em nove idiomas; veja [Idioma](#idioma).
 
+## Plugin para Paseo
+
+A mesma caixa de entrada também é um plugin do [Paseo](https://paseo.sh): um painel ao lado dos seus agentes, uma mesa de revisão em tela própria e o estado de revisão do seu pull request no workspace que tem o branch dele.
+
+![Review Inbox no Paseo: a mesa de revisão com seções, linhas e a solicitação escolhida](paseo/assets/card.png)
+
+```sh
+paseo plugin add summerriversound/review-inbox
+```
+
+Requer Paseo 0.17.5 ou posterior e `gh` com login na máquina que roda o daemon do Paseo; os resumos usam o comando `claude` dessa máquina. O painel, a mesa e as configurações vêm nos mesmos nove idiomas. [A visão geral do plugin](paseo/OVERVIEW.md) diz o que ele lê, grava e envia.
+
 ## Requisitos
 
 - Claude Code 2.1.287 ou posterior, as primeiras builds com mods (plugins com hooks de função). Testado na 2.1.292. Os mods estão em acesso antecipado, e a API deles pode mudar de uma versão para outra.

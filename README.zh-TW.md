@@ -26,6 +26,18 @@
 
 介面和摘要支援九種語言，請參閱[語言](#語言)。
 
+## Paseo 外掛
+
+同一個收件匣也可以作為 [Paseo](https://paseo.sh) 外掛使用：代理旁邊的面板、獨立畫面上的審查工作台，以及在簽出你拉取請求分支的工作區上顯示該拉取請求的審查狀態。
+
+![Paseo 中的審查收件匣：包含分組、列表與所選請求的審查工作台](paseo/assets/card.png)
+
+```sh
+paseo plugin add summerriversound/review-inbox
+```
+
+需要 Paseo 0.17.5 或更新版本，並在執行 Paseo 常駐程式的機器上登入 `gh`；摘要使用該機器上的 `claude` 指令。面板、工作台與設定同樣支援這九種語言。它讀取、寫入與傳送哪些內容，請見[外掛概覽](paseo/OVERVIEW.md)。
+
 ## 系統需求
 
 - Claude Code 2.1.287 或更新版本，也就是最早支援 mod（function-hook 外掛）的版本。已在 2.1.292 上測試。mod 目前仍處於搶先體驗（early access）階段，API 可能在不同版本之間變更。
