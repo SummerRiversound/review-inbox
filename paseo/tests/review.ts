@@ -16,12 +16,16 @@ const item = (n: number, over: Partial<InboxItem> = {}): InboxItem => ({
 const ANSWER = JSON.stringify({ verdict: 'comment', summary: 'Reads fine', findings: [{ severity: 'minor', path: 'a.ts', line: 1, body: 'Name it after what it holds' }] })
 
 // GitHub for one account `me`: the reviews already on each PR, and each pending review the plugin makes.
-function github(reviews: Record<number, object[]> = {}) {
+// `heads` is what GitHub says each PR's head is now, its job's head unless set.
+function github(reviews: Record<number, object[]> = {}, heads: Record<number, string> = {}) {
   const created: { pr: string; input: { commit_id: string; body: string; comments: { path: string; line: number }[] } }[] = []
+  const posted: string[] = []
   const gh: Gh = async (args, _env, stdin) => {
     const call = args.join(' ')
     const pr = Number(/pulls\/(\d+)|pr diff (\d+)/.exec(call)?.slice(1).find(Boolean))
     if (call === 'api user --jq .login') return 'me\n'
+    if (call === `api repos/o/r/pulls/${pr} --jq .head.sha`) return `${heads[pr] ?? `head${pr}`}\n`
+    if (/^api -X POST repos\/o\/r\/pulls\/\d+\/reviews\/\d+\/events/.test(call)) return void posted.push(call), '{}'
     if (call.startsWith('api -X POST')) {
       created.push({ pr: call, input: JSON.parse(stdin!) })
       ;(reviews[pr] ??= []).push({ id: 77, state: 'PENDING', commit_id: JSON.parse(stdin!).commit_id, login: 'me' })
@@ -32,7 +36,7 @@ function github(reviews: Record<number, object[]> = {}) {
     if (call.startsWith('pr diff')) return 'the diff'
     throw new Error('not here')
   }
-  return { gh, created }
+  return { gh, created, posted }
 }
 
 function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewer: Reviewer, start?: AutoReviewFile) {
@@ -54,12 +58,12 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
   return { tick, auto: () => auto!, runsDir, later: (ms: number) => (now += ms) }
 }
 
-// A reviewer that answers `answer` and keeps what it was handed, with the diff it found in its folder.
-function reviewerSaying(answer: { answer: string } | { error: string } = { answer: ANSWER }) {
+// A reviewer that answers `answer` and keeps what it was handed, with the diff it found in its folder; a second run answers `then`.
+function reviewerSaying(answer: { answer: string } | { error: string } = { answer: ANSWER }, then = answer) {
   const runs: { prompt: string; provider: string; diff: string; folder: string }[] = []
   const reviewer: Reviewer = async run => {
     runs.push({ prompt: run.prompt, provider: run.provider, diff: readFileSync(join(run.folder, 'pr.diff'), 'utf8'), folder: run.folder })
-    return answer
+    return runs.length === 1 ? answer : then
   }
   return { reviewer, runs }
 }
@@ -149,5 +153,76 @@ test('a review the daemon left running when it stopped starts again', async () =
   const s = setup([item(1)], {}, gh, reviewer, left)
   await s.tick()
   assert.equal(runs.length, 1)
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+})
+
+const CHANGES = JSON.stringify({ verdict: 'request-changes', summary: 'Breaks retries', findings: [{ severity: 'major', path: 'a.ts', line: 2, body: 'A failed request keeps its key' }] })
+
+test('my own words and severity names reach the reviewer, and the names reach the review', async () => {
+  const { gh, created } = github()
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], { instructions: 'Check money paths first.', severityNames: 'Blocker, Decide, Improve, Nit' }, gh, reviewer)
+  await s.tick()
+  assert.match(runs[0]!.prompt, /Check money paths first\./)
+  assert.match(runs[0]!.prompt, /minor "Improve"/)
+  assert.match(created[0]!.input.body, /Improve/)
+})
+
+test('with the second reviewer on, a draft with findings is checked and the checked answer becomes the review', async () => {
+  const { gh, created } = github()
+  const checked = JSON.stringify({ verdict: 'approve', summary: 'Holds up', findings: [] })
+  const { reviewer, runs } = reviewerSaying({ answer: CHANGES }, { answer: checked })
+  const s = setup([item(1)], { verify: true }, gh, reviewer)
+  await s.tick()
+  assert.equal(runs.length, 2)
+  assert.match(runs[1]!.prompt, /Check this draft review/)
+  assert.match(runs[1]!.prompt, /A failed request keeps its key/)
+  assert.equal(created.length, 1)
+  assert.equal(s.auto().jobs['o/r#1']!.result?.verdict, 'approve')
+})
+
+test('with the second reviewer on, a draft without findings is stored as it is', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying({ answer: JSON.stringify({ verdict: 'approve', summary: 'Fine', findings: [] }) })
+  const s = setup([item(1)], { verify: true }, gh, reviewer)
+  await s.tick()
+  assert.equal(runs.length, 1)
+})
+
+test('posted with its verdict, the review goes to GitHub as request changes and the job closes', async () => {
+  const { gh, posted } = github()
+  const { reviewer } = reviewerSaying({ answer: CHANGES })
+  const s = setup([item(1)], { post: 'verdict' }, gh, reviewer)
+  await s.tick()
+  assert.deepEqual(posted, ['api -X POST repos/o/r/pulls/1/reviews/77/events -f event=REQUEST_CHANGES'])
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'closed')
+  assert.deepEqual(s.auto().posted?.map(p => [p.number, p.verdict]), [[1, 'request-changes']])
+})
+
+test('posted as a comment, a request-changes review goes to GitHub as a comment', async () => {
+  const { gh, posted } = github()
+  const { reviewer } = reviewerSaying({ answer: CHANGES })
+  const s = setup([item(1)], { post: 'comment' }, gh, reviewer)
+  await s.tick()
+  assert.deepEqual(posted, ['api -X POST repos/o/r/pulls/1/reviews/77/events -f event=COMMENT'])
+})
+
+test('a head that moved while the reviewer read stops the post, and the review stays my pending one', async () => {
+  const { gh, posted } = github({}, { 1: 'newer' })
+  const { reviewer } = reviewerSaying({ answer: CHANGES })
+  const s = setup([item(1)], { post: 'verdict' }, gh, reviewer)
+  await s.tick()
+  assert.equal(posted.length, 0)
+  const job = s.auto().jobs['o/r#1']!
+  assert.equal(job.status, 'done')
+  assert.equal(job.reviewId, 77)
+})
+
+test('left pending, nothing is posted', async () => {
+  const { gh, posted } = github()
+  const { reviewer } = reviewerSaying({ answer: CHANGES })
+  const s = setup([item(1)], {}, gh, reviewer)
+  await s.tick()
+  assert.equal(posted.length, 0)
   assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
 })

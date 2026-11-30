@@ -1,5 +1,5 @@
 import { type PluginSurfaceProps, useSettings } from '@getpaseo/plugin/client'
-import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsSection, SettingsSwitch } from '@getpaseo/plugin/client/ui'
+import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsSection, SettingsSelect, SettingsSwitch } from '@getpaseo/plugin/client/ui'
 import { useState } from 'react'
 import { Text } from 'react-native'
 import { type InboxConfig, inboxSettings } from '../shared/settings'
@@ -19,13 +19,27 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
   const v = state.values
-  const text = (key: 'scope' | 'githubUser' | 'reviewer' | 'skills') => String(draft[key] ?? v[key]).trim()
+  const text = (key: 'scope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames') => String(draft[key] ?? v[key]).trim()
   const daily = wholeOr(String(draft.daily ?? v.daily ?? ''), null)
   const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
+  const flag = (key: 'autoReview' | 'verify') => (draft[key] === undefined ? v[key] : draft[key] === true)
+  const post = (draft.post ?? v.post) as InboxConfig['post']
   const next: InboxConfig | undefined =
     daily === undefined || settle === undefined
       ? undefined
-      : { scope: text('scope'), githubUser: text('githubUser'), autoReview: draft.autoReview === undefined ? v.autoReview : draft.autoReview === true, reviewer: text('reviewer') || v.reviewer, daily, settleMinutes: settle, skills: text('skills') }
+      : {
+          scope: text('scope'),
+          githubUser: text('githubUser'),
+          autoReview: flag('autoReview'),
+          reviewer: text('reviewer') || v.reviewer,
+          daily,
+          settleMinutes: settle,
+          skills: text('skills'),
+          post,
+          verify: flag('verify'),
+          instructions: text('instructions'),
+          severityNames: text('severityNames'),
+        }
   const set = (key: keyof InboxConfig) => (value: string | boolean) => setDraft(d => ({ ...d, [key]: value }))
   return (
     <>
@@ -37,11 +51,25 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
       </SettingsSection>
       <SettingsSection title={t('settings.auto')}>
         <SettingsCard>
-          <SettingsSwitch label={t('settings.autoOn')} hint={t('settings.autoHint')} value={next?.autoReview ?? v.autoReview} onValueChange={set('autoReview')} />
+          <SettingsSwitch label={t('settings.autoOn')} hint={t('settings.autoHint')} value={flag('autoReview')} onValueChange={set('autoReview')} />
           <SettingsInput label={t('settings.reviewer')} hint={t('settings.reviewerHint')} initialValue={v.reviewer} onChangeText={set('reviewer')} />
           <SettingsInput label={t('settings.daily')} hint={t('settings.dailyHint')} error={daily === undefined ? t('settings.invalidNumber') : null} initialValue={v.daily === null ? '' : String(v.daily)} onChangeText={set('daily')} />
           <SettingsInput label={t('settings.settle')} hint={t('settings.settleHint')} error={settle === undefined ? t('settings.invalidNumber') : null} initialValue={String(v.settleMinutes)} onChangeText={set('settleMinutes')} />
           <SettingsInput label={t('settings.skills')} hint={t('settings.skillsHint')} initialValue={v.skills} onChangeText={set('skills')} />
+          <SettingsSelect
+            label={t('settings.post')}
+            hint={t('settings.postHint')}
+            value={post}
+            options={[
+              { value: 'pending', label: t('settings.postPending') },
+              { value: 'comment', label: t('settings.postComment') },
+              { value: 'verdict', label: t('settings.postVerdict') },
+            ]}
+            onValueChange={set('post')}
+          />
+          <SettingsSwitch label={t('settings.verify')} hint={t('settings.verifyHint')} value={flag('verify')} onValueChange={set('verify')} />
+          <SettingsInput label={t('settings.instructions')} hint={t('settings.instructionsHint')} initialValue={v.instructions} onChangeText={set('instructions')} />
+          <SettingsInput label={t('settings.severityNames')} hint={t('settings.severityNamesHint')} initialValue={v.severityNames} onChangeText={set('severityNames')} />
         </SettingsCard>
       </SettingsSection>
       <SettingsAction
