@@ -45,6 +45,8 @@ test('a new review request is announced once, drafts only once ready, and the fi
   await run([item(1), item(2), item(3, { isDraft: true })])
   assert.deepEqual(sent.map(n => n.title), ['New · o/r #2'])
   assert.equal(sent[0]!.body, 'ann · S2')
+  // Pressing it opens the inbox screen on that request.
+  assert.deepEqual(sent[0]!.open, { type: 'screen', screenId: 'inbox', params: { focus: 'o/r#2' } })
   await run([item(1), item(2), item(3)])
   assert.deepEqual(sent.map(n => n.title), ['New · o/r #2', 'New · o/r #3'])
   await run([item(1), item(2), item(3)])

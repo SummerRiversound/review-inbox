@@ -1,18 +1,21 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useComposers, useTabState } from '@getpaseo/plugin/client'
+import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useComposers, useSettings, useTabState } from '@getpaseo/plugin/client'
 import { Icon, Loading, useToast } from '@getpaseo/plugin/client/ui'
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
 import { severityCounts } from '../shared/autoreview'
 import { GH_MISSING } from '../shared/fetch'
 import { ageColor, itemKey, reviewPrompt, waitingDays } from '../shared/inbox'
+import type { InboxView } from '../shared/rpc'
+import { inboxSettings } from '../shared/settings'
 import { atLeast, issueHide, prHide, REFERENCE_DAYS, reviewers, stateColor, taskOf, taskPrompts, workWhere } from '../shared/tabs'
 import type { AutoState, InboxItem, IssueItem, MyPr, MyPrState } from '../shared/types'
 import { cardKey, reviewGroups, workGroups } from '../shared/view'
 import { useHide, useInbox, useRefresh } from './inbox'
 import { useMessages } from './messages'
+import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 
 const TABS = ['review', 'work'] as const
 // My PRs on the desk, one section a state, in the order of what needs me first.
@@ -34,13 +37,13 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     status: { flex: 1, color: c.foregroundMuted, fontSize: 12 },
     error: { color: c.statusDanger, fontSize: 12, marginTop: 4 },
     seg: { flexDirection: 'row' as const, gap: 6, paddingHorizontal: pad, paddingBottom: 10 },
-    segItem: (on: boolean) => ({ flex: 1, minHeight: compact ? 44 : 32, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: 8, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.surface2 : 'transparent' }),
+    segItem: (on: boolean, hovered = false) => ({ flex: 1, minHeight: compact ? 44 : 32, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: 8, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.surface2 : hovered ? c.surface1 : 'transparent' }),
     segText: (on: boolean) => ({ color: on ? c.foreground : c.foregroundMuted, fontSize: 13, fontWeight: on ? ('600' as const) : ('400' as const) }),
     group: { marginHorizontal: pad, marginBottom: 10, borderWidth: 1, borderColor: c.border, borderRadius: 10, backgroundColor: c.surface1, overflow: 'hidden' as const },
     groupHead: { flex: 1, color: c.foreground, fontSize: 13, fontWeight: '600' as const },
     groupHeadRow: { flexDirection: 'row' as const, alignItems: 'center' as const, minHeight: compact ? 44 : 28, paddingHorizontal: 10, paddingTop: 4, paddingBottom: 2 },
     // The open or picked row: a darker surface and an accent edge, so the eye finds it in a long list.
-    row: (open: boolean, first: boolean) => ({ paddingLeft: 7, paddingRight: 10, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: c.border, borderLeftWidth: 3, borderLeftColor: open ? c.accent : 'transparent', backgroundColor: open ? c.surface2 : 'transparent' }),
+    row: (open: boolean, first: boolean, hovered = false) => ({ paddingLeft: 7, paddingRight: 10, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: c.border, borderLeftWidth: 3, borderLeftColor: open ? c.accent : 'transparent', backgroundColor: open || hovered ? c.surface2 : 'transparent' }),
     top: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, gap: 8, alignItems: 'center' as const },
     whereRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, flexShrink: 1 },
     where: { flexShrink: 1, color: c.foregroundMuted, fontSize: 12 },
@@ -65,9 +68,9 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     desk: { flex: 1, flexDirection: 'row' as const, borderTopWidth: 1, borderTopColor: c.border },
     sections: { width: 220, flexGrow: 0, flexShrink: 0, borderRightWidth: 1, borderRightColor: c.border, paddingVertical: 6 },
     sectionGap: { height: 10 },
-    deskHead: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, minHeight: compact ? 44 : 32, paddingHorizontal: 10, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface1 },
+    deskHead: (hovered: boolean) => ({ flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, minHeight: compact ? 44 : 32, paddingHorizontal: 10, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: hovered ? c.surface2 : c.surface1 }),
     deskHeadText: { color: c.foreground, fontSize: 13, fontWeight: '600' as const },
-    section: (on: boolean) => ({ flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, gap: 8, minHeight: 32, paddingVertical: 4, paddingHorizontal: 12, marginHorizontal: 6, borderRadius: 6, backgroundColor: on ? c.surface2 : 'transparent' }),
+    section: (on: boolean, hovered = false) => ({ flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, gap: 8, minHeight: 32, paddingVertical: 4, paddingHorizontal: 12, marginHorizontal: 6, borderRadius: 6, backgroundColor: on || hovered ? c.surface2 : 'transparent' }),
     sectionText: (on: boolean) => ({ flexShrink: 1, color: on ? c.foreground : c.foregroundMuted, fontSize: 13, fontWeight: on ? ('600' as const) : ('400' as const) }),
     count: (color: string) => ({ color, fontSize: 12, fontVariant: ['tabular-nums' as const] }),
     list: { width: 360, flexGrow: 0, flexShrink: 0, borderRightWidth: 1, borderRightColor: c.border },
@@ -76,6 +79,13 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     detailWhere: { color: c.foregroundMuted, fontSize: 12 },
     detailName: { color: c.foreground, fontSize: 17, fontWeight: '600' as const, marginTop: 4 },
     detailLead: { color: c.foreground, fontSize: 14, marginTop: 6 },
+    autoBar: { marginHorizontal: pad, marginBottom: 10, borderWidth: 1, borderColor: c.border, borderRadius: 10, backgroundColor: c.surface1, overflow: 'hidden' as const },
+    autoHead: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, minHeight: compact ? 44 : 32, paddingHorizontal: 10 },
+    autoHeadText: { flex: 1, color: c.foreground, fontSize: 12 },
+    autoBody: { paddingHorizontal: 10, paddingBottom: 10, gap: 4 },
+    kv: { flexDirection: 'row' as const, gap: 12 },
+    kvKey: { width: compact ? 130 : 200, color: c.foregroundMuted, fontSize: 12 },
+    kvValue: { flex: 1, color: c.foreground, fontSize: 12 },
     search: { flex: 1, minHeight: 32, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface1 },
   }
 }
@@ -110,9 +120,9 @@ function autoLine(state: AutoState | undefined, m: Messages, now: number): { tex
 
 function Button({ s, label, main = false, icon, onPress, color }: { s: Styles; label: string; main?: boolean; icon?: string; onPress: () => void; color?: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={s.button(main)}>
+    <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scale={0.95} style={({ hovered }) => [s.button(main), hovered && { opacity: 0.88 }]}>
       {icon ? <Icon name={icon} size={14} color={color} /> : <Text style={s.buttonText(main)}>{label}</Text>}
-    </Pressable>
+    </Press>
   )
 }
 
@@ -128,23 +138,25 @@ function Where({ s, where, flag, dot }: { s: Styles; where: string; flag?: strin
 }
 
 // One card: its top line, name and first line always; the rest only while it is open.
-function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, strong, name, line, children, label }: {
-  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; where: string; flag?: string; dot?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; children: ReactNode; label: string
+function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, strong, name, line, children, label, flash }: {
+  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; children: ReactNode; label: string
 }) {
+  const [hovered, setHovered] = useState(false)
   return (
-    <View style={s.row(open, first)}>
-      <Pressable accessibilityRole="button" aria-expanded={open} accessibilityLabel={label} onPress={onToggle}>
+    <View style={s.row(open, first, hovered)}>
+      <Flash trigger={flash} color={c.accent} />
+      <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={label} onPress={onToggle} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} scale={0.99}>
         <View style={s.top}>
           <Where s={s} where={where} flag={flag} dot={dot} />
           <View style={s.right}>
             <Text style={s.tag(tagColor, strong)}>{tag}</Text>
-            <Icon name={open ? 'ChevronUp' : 'ChevronDown'} size={14} color={c.foregroundMuted} />
+            <Chevron open={open} color={c.foregroundMuted} />
           </View>
         </View>
         <Text style={s.name} numberOfLines={open ? undefined : 2}>{name}</Text>
         {line ? <Text style={s.line} numberOfLines={open ? undefined : 1}>{line}</Text> : null}
-      </Pressable>
-      {open ? children : null}
+      </Press>
+      <Collapse open={open}>{children}</Collapse>
     </View>
   )
 }
@@ -157,17 +169,68 @@ function Group({ s, c, title, folded, onFold, children }: { s: Styles; c: Plugin
   if (children.length === 0) return null
   return (
     <View style={s.group}>
-      <Pressable accessibilityRole="button" aria-expanded={!folded} accessibilityLabel={title} onPress={onFold} style={s.groupHeadRow}>
+      <Press accessibilityRole="button" aria-expanded={!folded} accessibilityLabel={title} onPress={onFold} scale={0.99} style={({ hovered }) => [s.groupHeadRow, hovered && { backgroundColor: c.surface2 }]}>
         <Text style={s.groupHead} accessibilityRole="header">{title}</Text>
-        <Icon name={folded ? 'ChevronRight' : 'ChevronDown'} size={14} color={c.foregroundMuted} />
-      </Pressable>
-      {folded ? null : children}
+        <Chevron open={!folded} color={c.foregroundMuted} />
+      </Press>
+      <Collapse open={!folded}>{children}</Collapse>
+    </View>
+  )
+}
+
+// Whether auto review is on, with which reviewer, how many it started today and what it does now;
+// it folds open to every option it runs with and a way to the settings.
+function AutoBar({ s, c, view, openSettings }: { s: Styles; c: PluginTheme['colors']; view: InboxView; openSettings?: () => void }) {
+  const { t } = useMessages()
+  const settings = useSettings(inboxSettings)
+  const [open, setOpen] = useState(false)
+  if (settings.status !== 'ready') return null
+  const v = settings.values
+  const jobs = Object.entries(view.auto)
+  const running = jobs.find(([, a]) => a.kind === 'running')
+  const waiting = jobs.filter(([, a]) => a.kind === 'queued' || a.kind === 'settling').length
+  const today = view.autoToday ?? 0
+  const summary = v.autoReview
+    ? [
+        t('status.on'),
+        v.reviewer.split('/').pop() ?? v.reviewer,
+        v.daily === null ? t('status.todayAll', { count: today }) : t('status.today', { count: today, limit: v.daily }),
+        running ? t('status.reviewing', { target: running[0].replace('#', ' #') }) : waiting > 0 ? t('status.waiting', { count: waiting }) : '',
+      ]
+    : [t('status.off')]
+  const post = { pending: t('settings.postPending'), comment: t('settings.postComment'), verdict: t('settings.postVerdict') }[v.post]
+  const rows: [string, string][] = [
+    [t('settings.reviewer'), v.reviewer],
+    [t('settings.daily'), v.daily === null ? t('status.noLimit') : String(v.daily)],
+    [t('settings.settle'), String(v.settleMinutes)],
+    [t('settings.post'), post],
+    [t('settings.verify'), v.verify ? t('status.yes') : t('status.no')],
+    [t('settings.skills'), v.skills || t('status.none')],
+  ]
+  return (
+    <View style={s.autoBar}>
+      <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={t('status.details')} onPress={() => setOpen(!open)} scale={0.99} style={({ hovered }) => [s.autoHead, hovered && { backgroundColor: c.surface2 }]}>
+        <Pulse active={running !== undefined} color={!v.autoReview ? c.foregroundMuted : running ? c.statusWarning : c.statusSuccess} />
+        <Text style={s.autoHeadText} numberOfLines={1}>{summary.filter(Boolean).join(' · ')}</Text>
+        <Chevron open={open} color={c.foregroundMuted} />
+      </Press>
+      <Collapse open={open}>
+        <View style={s.autoBody}>
+          {v.autoReview ? rows.map(([key, value]) => (
+            <View key={key} style={s.kv}>
+              <Text style={s.kvKey}>{key}</Text>
+              <Text style={s.kvValue} numberOfLines={1}>{value}</Text>
+            </View>
+          )) : null}
+          {openSettings ? <View style={{ flexDirection: 'row', marginTop: 6 }}><Button s={s} label={t('status.openSettings')} onPress={openSettings} /></View> : null}
+        </View>
+      </Collapse>
     </View>
   )
 }
 
 // The inbox as one surface: the Explorer panel keeps what is open in its tab, the full screen for as long as it is shown.
-function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; layout: { compact: boolean }; state: TabState; setState: (next: TabState) => void; desk?: DeskProps }) {
+function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' }: { theme: PluginTheme; layout: { compact: boolean }; state: TabState; setState: (next: TabState) => void; desk?: DeskProps; openSettings?: () => void; flash?: string }) {
   const { m, t } = useMessages()
   const q = useInbox()
   const refresh = useRefresh()
@@ -179,6 +242,19 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
   // Where each section starts in the desk's list, so a section on the left can move the list to it.
   const listRef = useRef<ScrollView>(null)
   const offsets = useRef<Record<string, number>>({})
+  // Where each row and section header sits in the desk's list, so a notice's request can be scrolled to.
+  const rowAt = useRef<Record<string, { section: string; y: number }>>({})
+  const headHeight = useRef<Record<string, number>>({})
+  useEffect(() => {
+    if (!flash) return
+    const key = flash.slice(0, flash.lastIndexOf('@'))
+    // After the section has had time to unfold.
+    const timer = setTimeout(() => {
+      const row = rowAt.current[key]
+      if (row) listRef.current?.scrollTo({ y: Math.max(0, (offsets.current[row.section] ?? 0) + (headHeight.current[row.section] ?? 0) + row.y - 48), animated: true })
+    }, BASE + 80)
+    return () => clearTimeout(timer)
+  }, [flash])
 
   if (q.isPending) return <Loading />
   const view = q.data
@@ -289,8 +365,10 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
 
   // A card that needs me soon, by its wait or its state, keeps the colour its tag already has.
   const urgent = (card: Card) => (card.strong && card.tagColor !== c.foregroundMuted ? card.tagColor : undefined)
+  // The flash names a card key and when it was asked for, so the same card can be flashed again.
+  const flashOf = (key: string) => (flash.startsWith(`${key}@`) ? flash : '')
   const row = (card: Card, first: boolean) => (
-    <Row key={card.key} s={s} c={c} first={first} open={isOpen(card.key)} onToggle={() => toggle(card.key)} label={card.label}
+    <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key)} onToggle={() => toggle(card.key)} label={card.label}
       where={card.where} flag={card.flag} dot={urgent(card)} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line}>
       {card.detail}
     </Row>
@@ -304,10 +382,16 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
         <Pressable accessibilityRole="button" accessibilityLabel={t('refresh')} disabled={view.status === 'loading'} onPress={() => refresh.mutate()} hitSlop={12}>
           <Icon name="RefreshCw" size={14} color={view.status === 'loading' ? c.foregroundMuted : c.foreground} />
         </Pressable>
+        {openSettings ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('status.openSettings')} onPress={openSettings} hitSlop={12}>
+            <Icon name="Settings" size={14} color={c.foreground} />
+          </Pressable>
+        ) : null}
       </View>
       {view.status === 'error' && view.error !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : m.status.error(view.error)}</Text> : null}
     </View>
   )
+  const autoBar = <AutoBar s={s} c={c} view={view} openSettings={openSettings} />
 
   // The panel's two tabs, on the desk as well: each tab's sections are all in its list at once.
   const known = view.fetchedAt !== null
@@ -318,9 +402,9 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
         // Before a first fetch the counts are unknown, so the tabs show none.
         const label = (tab === 'review' ? m.tabs.review(known ? atLeast(reviewCount, view.capped.review === true) : '') : m.tabs.work(known ? atLeast(workCount, view.capped.mine === true || view.capped.issues === true) : '')).trim()
         return (
-          <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setState({ ...state, tab })} style={s.segItem(on)}>
+          <Press key={tab} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setState({ ...state, tab })} containerStyle={{ flex: 1 }} style={({ hovered }) => s.segItem(on, hovered)}>
             <Text style={s.segText(on)}>{label}</Text>
-          </Pressable>
+          </Press>
         )
       })}
     </View>
@@ -361,15 +445,16 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
     // Too narrow for three columns, the detail takes the list's place until Back.
     const wide = desk.width === 0 || desk.width >= DESK_WIDE
     const open = cards.find(card => card.key === desk.open) ?? (wide ? cards[0] : undefined)
-    const rowOf = (card: Card, first: boolean) => (
-      <Pressable key={card.key} accessibilityRole="button" accessibilityState={{ selected: card.key === open?.key }} accessibilityLabel={card.label} onPress={() => desk.show(card.key)} style={s.row(card.key === open?.key, first)}>
+    const rowOf = (card: Card, first: boolean, section?: string) => (
+      <Press key={card.key} onLayout={section ? e => { rowAt.current[card.key] = { section, y: e.nativeEvent.layout.y } } : undefined} accessibilityRole="button" accessibilityState={{ selected: card.key === open?.key }} accessibilityLabel={card.label} onPress={() => desk.show(card.key)} scale={0.99} style={({ hovered }) => s.row(card.key === open?.key, first, hovered)}>
+        <Flash trigger={flashOf(card.key)} color={c.accent} />
         <View style={s.top}>
           <Where s={s} where={card.where} flag={card.flag} dot={urgent(card)} />
           <Text style={s.tag(card.tagColor, card.strong)}>{card.tag}</Text>
         </View>
         <Text style={s.name} numberOfLines={2}>{card.name}</Text>
         {card.line ? <Text style={s.line} numberOfLines={1}>{card.line}</Text> : null}
-      </Pressable>
+      </Press>
     )
     // A section on the left moves the list to it; nothing is filtered away.
     const jump = (id: string) => {
@@ -380,6 +465,7 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
     return (
       <View style={s.screen}>
         {head}
+        {autoBar}
         {tabBar}
         <View style={s.desk} onLayout={e => desk.measure(e.nativeEvent.layout.width)}>
           <View style={s.sections}><ScrollView>
@@ -389,32 +475,32 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
                 {group.map(x => {
                   const on = !query && x.id === desk.section
                   return (
-                    <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={x.cards.length === 0} onPress={() => jump(x.id)} style={s.section(on)}>
+                    <Press key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={x.cards.length === 0} onPress={() => jump(x.id)} scale={0.98} style={({ hovered }) => s.section(on, hovered && x.cards.length > 0)}>
                       <Text style={s.sectionText(on)} numberOfLines={2}>{x.title}</Text>
                       {known ? <Text style={s.count(x.tone && x.cards.length > 0 ? x.tone : c.foregroundMuted)}>{x.cards.length}</Text> : null}
-                    </Pressable>
+                    </Press>
                   )
                 })}
               </View>
             ))}
           </ScrollView></View>
-          {wide || !open ? <View style={wide ? s.list : s.detail}><ScrollView ref={listRef}>
+          {wide || !open ? <View style={wide ? s.list : s.detail}><ScrollView ref={listRef}><Appear id={found ? 'search' : state.tab}>
             {found
               ? found.map((card, n) => rowOf(card, n === 0))
               : shown.map(x => (
                   <View key={x.id} onLayout={e => { offsets.current[x.id] = e.nativeEvent.layout.y }}>
-                    <Pressable accessibilityRole="button" aria-expanded={!desk.folded.includes(x.id)} accessibilityLabel={x.head} onPress={() => desk.fold(x.id)} style={s.deskHead}>
+                    <Press accessibilityRole="button" aria-expanded={!desk.folded.includes(x.id)} accessibilityLabel={x.head} onPress={() => desk.fold(x.id)} onLayout={e => { headHeight.current[x.id] = e.nativeEvent.layout.height }} scale={0.99} style={({ hovered }) => s.deskHead(hovered)}>
                       <Text style={s.deskHeadText}>{x.head}</Text>
-                      <Icon name={desk.folded.includes(x.id) ? 'ChevronRight' : 'ChevronDown'} size={14} color={c.foregroundMuted} />
-                    </Pressable>
-                    {desk.folded.includes(x.id) ? null : x.cards.map((card, n) => rowOf(card, n === 0))}
+                      <Chevron open={!desk.folded.includes(x.id)} color={c.foregroundMuted} />
+                    </Press>
+                    <Collapse open={!desk.folded.includes(x.id)}>{x.cards.map((card, n) => rowOf(card, n === 0, x.id))}</Collapse>
                   </View>
                 ))}
             {known && (found ? found.length === 0 : shown.length === 0) ? <Text style={s.empty}>{t('desk.empty')}</Text> : null}
-          </ScrollView></View> : null}
+          </Appear></ScrollView></View> : null}
           {wide || open ? <View style={s.detail}><ScrollView contentContainerStyle={s.detailBody}>
             {open ? (
-              <>
+              <Appear id={open.key}>
                 {wide ? null : (
                   <Pressable accessibilityRole="button" accessibilityLabel={t('desk.back')} onPress={() => desk.show('')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, marginBottom: 6 }}>
                     <Icon name="ChevronLeft" size={14} color={c.foregroundMuted} />
@@ -425,7 +511,7 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
                 <Text style={s.detailName}>{open.name}</Text>
                 {open.line ? <Text style={s.detailLead}>{open.line}</Text> : null}
                 {open.detail}
-              </>
+              </Appear>
             ) : known ? <Text style={s.empty}>{t('desk.pick')}</Text> : null}
           </ScrollView></View> : null}
         </View>
@@ -437,8 +523,9 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
   return (
     <View style={s.screen}>
       {head}
+      {autoBar}
       {tabBar}
-      <ScrollView>
+      <ScrollView><Appear id={state.tab}>
         {state.tab === 'review' ? (
           <>
             <Group s={s} c={c} folded={state.folded.includes('direct')} onFold={() => foldGroup('direct')} title={m.sections.direct(review.direct.length)}>{review.direct.map((i, n) => row(reviewCard(i), n === 0))}</Group>
@@ -459,7 +546,7 @@ function Inbox({ theme, layout, state, setState, desk }: { theme: PluginTheme; l
             <Text style={s.more}>{m.sections.hidden(hiddenCount)}</Text>
           </Pressable>
         ) : null}
-      </ScrollView>
+      </Appear></ScrollView>
     </View>
   )
 }
@@ -469,14 +556,26 @@ type DeskProps = { section: string; open: string; query: string; width: number; 
 // Sections, list and a readable detail side by side need about this much room.
 const DESK_WIDE = 960
 
-export function InboxPanel({ theme, layout, tab }: PluginWorkspacePanelProps) {
+export function InboxPanel({ theme, layout, tab, openSettings }: PluginWorkspacePanelProps & { openSettings?: () => void }) {
   const [state, setState] = useTabState(tab, tabState, START)
-  return <Inbox theme={theme} layout={layout} state={state} setState={setState} />
+  return <Inbox theme={theme} layout={layout} state={state} setState={setState} openSettings={openSettings} />
 }
 
 // The left menu's full screen: the desk on a wide window, the panel's folding list on a phone or a narrow one.
-export function InboxScreen({ theme, layout }: PluginScreenProps) {
+export function InboxScreen({ theme, layout, params, openSettings }: PluginScreenProps & { openSettings?: () => void }) {
   const [state, setState] = useState<TabState>(START)
+  const [flash, setFlash] = useState('')
+  // A pressed notice opens this screen on its request: the review tab, its section unfolded, the request open and flashed.
+  const focus = params.focus ?? ''
+  useEffect(() => {
+    if (!focus) return
+    const review = ['direct', 'team', 'drafts']
+    setState(s => ({ tab: 'review', open: s.open.includes(focus) ? s.open : [...s.open, focus], folded: s.folded.filter(id => !review.includes(id)) }))
+    setDesk(d => ({ ...d, open: focus, query: '', folded: d.folded.filter(id => !review.includes(id)) }))
+    setFlash(`${focus}@${Date.now()}`)
+    const timer = setTimeout(() => setFlash(''), 2500)
+    return () => clearTimeout(timer)
+  }, [focus])
   const [desk, setDesk] = useState({ section: '', open: '', query: '', width: 0, folded: [] as string[] })
   const props: DeskProps = {
     ...desk,
@@ -486,5 +585,5 @@ export function InboxScreen({ theme, layout }: PluginScreenProps) {
     measure: width => setDesk(d => (d.width === width ? d : { ...d, width })),
     fold: section => setDesk(d => ({ ...d, folded: d.folded.includes(section) ? d.folded.filter(x => x !== section) : [...d.folded, section] })),
   }
-  return <Inbox theme={theme} layout={layout} state={state} setState={setState} {...(layout.compact ? {} : { desk: props })} />
+  return <Inbox theme={theme} layout={layout} state={state} setState={setState} openSettings={openSettings} flash={flash} {...(layout.compact ? {} : { desk: props })} />
 }

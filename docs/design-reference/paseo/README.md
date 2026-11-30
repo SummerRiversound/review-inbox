@@ -32,3 +32,11 @@ Picked on 2026-11-30, after the desk read flat: section headers looked like the 
 16. The open or picked row has an accent edge on its left as well as the darker surface; the chosen tab has an accent border.
 17. Urgency shows where the eye scans: a dot in the tag's colour before a row that needs me soon, the left column's count in the colour of its most urgent row, and the auto review line in its verdict's colour. Re-requested is a small flag, not words in the source line.
 18. A section has one name everywhere: the desk's headers are the panel's group headers word for word, and the left column uses the start of the same name.
+
+## Motion and auto review status
+
+Picked on 2026-11-30, after folding and picking felt abrupt and the inbox gave no way to see auto review or reach its settings.
+
+19. Folds grow and shrink with a turning chevron, a picked row or a new tab fades up, presses dip and spring back, hovered rows tint. Every motion is short and decelerating, and Reduce Motion turns it off.
+20. A line above the tabs shows auto review's state and what it is doing, opens to the options it runs with, and leads to the settings, as does a gear beside refresh.
+21. A device notice for a new request opens the inbox screen on that request, unfolded, open and flashed twice.
