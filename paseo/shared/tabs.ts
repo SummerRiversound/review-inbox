@@ -22,7 +22,7 @@ export type GqlMyPr = Item & Body & GqlDetails & {
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
   commits: { nodes: { commit: { committedDate: string; statusCheckRollup: { state: string } | null } }[] }
   reviews: { nodes: { state: string; submittedAt: string | null; body?: string | null; author: { login: string } | null }[] }
-  latestOpinionatedReviews?: { nodes: { state: string }[] }
+  latestReviews?: { nodes: { state: string }[] }
   reviewThreads?: { nodes: { isResolved: boolean; comments: { nodes: { body: string }[] } }[] }
 }
 
@@ -47,7 +47,7 @@ export const TAB_QUERIES = {
     ${DETAILS_FIELDS}
     commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
     reviews(last: 30) { nodes { state submittedAt body author { login } } }
-    latestOpinionatedReviews(first: 50) { nodes { state } }
+    latestReviews(first: 50) { nodes { state } }
     reviewThreads(first: 100) { nodes { isResolved comments(first: 1) { nodes { body } } } } }`),
   assigned: tabSearch(`... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }`),
   mentioned: tabSearch(
@@ -108,9 +108,10 @@ const hasOpenFinding = (pr: GqlMyPr) =>
   (pr.reviewThreads?.nodes ?? []).some(t => !t.isResolved && BLOCKING.test(t.comments.nodes[0]?.body.split('\n')[0] ?? ''))
 
 // GitHub leaves the review decision empty where the branch needs no approval, so each reviewer's latest verdict stands in.
+// latestReviews, unlike latestOpinionatedReviews, drops a reviewer I asked again, so an approval I asked to be redone waits as on the PR page.
 const decisionOf = (pr: GqlMyPr) => {
   if (pr.reviewDecision) return pr.reviewDecision
-  const states = (pr.latestOpinionatedReviews?.nodes ?? []).map(r => r.state)
+  const states = (pr.latestReviews?.nodes ?? []).map(r => r.state)
   return states.includes('CHANGES_REQUESTED') ? 'CHANGES_REQUESTED' : states.includes('APPROVED') ? 'APPROVED' : null
 }
 
