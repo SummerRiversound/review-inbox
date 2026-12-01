@@ -2,6 +2,14 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.35.2 — 2026-12-02
+
+### Fixed
+
+- My PRs follow what reviewers said, not only GitHub's review decision. On a branch that needs no approval, where GitHub gives no decision, each reviewer's latest verdict decides: an approval shows **Approved** and a change request **Changes requested**. A reviewer you asked to look again after they approved counts as waiting until they review, as on the PR page.
+- A review thread nobody resolved whose first line marks it P0, P1 or P2, as review bots such as Codex post their must-fix findings, shows the PR as **Changes requested**. Resolved threads and P3 do not.
+- An auto review no longer starts on a commit the PR has already left. The head is read on GitHub first; when it moved, the job waits for the new head, uncounted against the daily limit.
+
 ## 0.35.1 — 2026-12-01
 
 ### Fixed

@@ -83,7 +83,7 @@ export function cacheKey(...parts: string[]): string {
 
 // Part of the shared inbox file's name, so a session still running an older release, which keeps writing its own file,
 // never hands a newer one its lists or errors. Raise it in a release that changes what the file holds or how it is fetched.
-export const INBOX_FORMAT = 4
+export const INBOX_FORMAT = 5
 
 export function toDetail(pr: GqlPr): PrDetail {
   return {
