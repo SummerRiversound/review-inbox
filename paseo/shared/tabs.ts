@@ -22,6 +22,8 @@ export type GqlMyPr = Item & Body & GqlDetails & {
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
   commits: { nodes: { commit: { committedDate: string; statusCheckRollup: { state: string } | null } }[] }
   reviews: { nodes: { state: string; submittedAt: string | null; body?: string | null; author: { login: string } | null }[] }
+  latestOpinionatedReviews?: { nodes: { state: string }[] }
+  reviewThreads?: { nodes: { isResolved: boolean; comments: { nodes: { body: string }[] } }[] }
 }
 
 export type GqlTouched = Item & Body & GqlDetails & { updatedAt: string }
@@ -44,7 +46,9 @@ export const TAB_QUERIES = {
     number title url body headRefName baseRefName isDraft createdAt updatedAt isInMergeQueue headRefOid mergeStateStatus repository { nameWithOwner defaultBranchRef { name } } reviewDecision mergeable
     ${DETAILS_FIELDS}
     commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
-    reviews(last: 30) { nodes { state submittedAt body author { login } } } }`),
+    reviews(last: 30) { nodes { state submittedAt body author { login } } }
+    latestOpinionatedReviews(first: 50) { nodes { state } }
+    reviewThreads(first: 100) { nodes { isResolved comments(first: 1) { nodes { body } } } } }`),
   assigned: tabSearch(`... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }`),
   mentioned: tabSearch(
     `... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }
@@ -97,16 +101,30 @@ export function referencesQuery(scope: string, touchedSince: string): string {
 // Ordered by what I have to do next.
 export const ORDER: MyPrState[] = ['changes', 'ci-failing', 'conflict', 'waiting', 'approved', 'queued', 'draft']
 
+// Reviewers and bots (Codex among them) often post a must-fix finding as a plain comment, which GitHub's review decision never counts,
+// so a thread nobody resolved whose first line marks it P0, P1 or P2 asks for changes too; P3 is optional.
+const BLOCKING = /\bP[0-2]\b/
+const hasOpenFinding = (pr: GqlMyPr) =>
+  (pr.reviewThreads?.nodes ?? []).some(t => !t.isResolved && BLOCKING.test(t.comments.nodes[0]?.body.split('\n')[0] ?? ''))
+
+// GitHub leaves the review decision empty where the branch needs no approval, so each reviewer's latest verdict stands in.
+const decisionOf = (pr: GqlMyPr) => {
+  if (pr.reviewDecision) return pr.reviewDecision
+  const states = (pr.latestOpinionatedReviews?.nodes ?? []).map(r => r.state)
+  return states.includes('CHANGES_REQUESTED') ? 'CHANGES_REQUESTED' : states.includes('APPROVED') ? 'APPROVED' : null
+}
+
 export function myPrState(pr: GqlMyPr): MyPrState {
+  const decision = decisionOf(pr)
   const ci = pr.commits.nodes[0]?.commit.statusCheckRollup?.state
   if (pr.isDraft) return 'draft'
   // Nothing left for me: GitHub merges it once the queue's checks pass, or drops it back to a state that is.
   if (pr.isInMergeQueue) return 'queued'
-  if (pr.reviewDecision === 'CHANGES_REQUESTED') return 'changes'
+  if (decision === 'CHANGES_REQUESTED' || hasOpenFinding(pr)) return 'changes'
   if (ci === 'FAILURE' || ci === 'ERROR') return 'ci-failing'
   // UNKNOWN is GitHub not having computed it yet, not a conflict.
   if (pr.mergeable === 'CONFLICTING') return 'conflict'
-  if (pr.reviewDecision === 'APPROVED') return 'approved'
+  if (decision === 'APPROVED') return 'approved'
   return 'waiting'
 }
 
