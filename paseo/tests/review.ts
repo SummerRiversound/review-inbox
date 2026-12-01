@@ -20,12 +20,18 @@ const ANSWER = JSON.stringify({ verdict: 'comment', summary: 'Reads fine', findi
 function github(reviews: Record<number, object[]> = {}, heads: Record<number, string> = {}) {
   const created: { pr: string; input: { commit_id: string; body: string; comments: { path: string; line: number }[] } }[] = []
   const posted: string[] = []
+  const deleted: string[] = []
   const gh: Gh = async (args, _env, stdin) => {
     const call = args.join(' ')
     const pr = Number(/pulls\/(\d+)|pr diff (\d+)/.exec(call)?.slice(1).find(Boolean))
     if (call === 'api user --jq .login') return 'me\n'
     if (call === `api repos/o/r/pulls/${pr} --jq .head.sha`) return `${heads[pr] ?? `head${pr}`}\n`
     if (/^api -X POST repos\/o\/r\/pulls\/\d+\/reviews\/\d+\/events/.test(call)) return void posted.push(call), '{}'
+    if (call.startsWith('api -X DELETE')) {
+      deleted.push(call)
+      reviews[pr] = (reviews[pr] ?? []).filter(r => !call.endsWith(`/reviews/${(r as { id: number }).id}`))
+      return '{}'
+    }
     if (call.startsWith('api -X POST')) {
       created.push({ pr: call, input: JSON.parse(stdin!) })
       ;(reviews[pr] ??= []).push({ id: 77, state: 'PENDING', commit_id: JSON.parse(stdin!).commit_id, login: 'me' })
@@ -36,7 +42,7 @@ function github(reviews: Record<number, object[]> = {}, heads: Record<number, st
     if (call.startsWith('pr diff')) return 'the diff'
     throw new Error('not here')
   }
-  return { gh, created, posted }
+  return { gh, created, posted, deleted }
 }
 
 function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewer: Reviewer, start?: AutoReviewFile) {
@@ -225,4 +231,37 @@ test('left pending, nothing is posted', async () => {
   await s.tick()
   assert.equal(posted.length, 0)
   assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+})
+
+test('under an auto post setting, the pending review a moved head stopped is replaced by a review of the new head, and that one is posted', async () => {
+  const items = [item(1)]
+  const heads: Record<number, string> = { 1: 'newer' }
+  const { gh, created, posted, deleted } = github({}, heads)
+  const { reviewer, runs } = reviewerSaying({ answer: CHANGES })
+  const s = setup(items, { post: 'verdict' }, gh, reviewer)
+  await s.tick()
+  assert.equal(posted.length, 0)
+
+  items[0] = item(1, { headSha: 'newer' })
+  await s.tick()
+  assert.equal(runs.length, 2)
+  assert.deepEqual(deleted, ['api -X DELETE repos/o/r/pulls/1/reviews/77'])
+  assert.deepEqual(created.map(c => c.input.commit_id), ['head1', 'newer'])
+  assert.deepEqual(posted, ['api -X POST repos/o/r/pulls/1/reviews/77/events -f event=REQUEST_CHANGES'])
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'closed')
+})
+
+test('a pending review on an older commit stays mine when reviews are left pending, or when the auto review did not make it', async () => {
+  const mine = () => ({ 1: [{ id: 6, state: 'PENDING', commit_id: 'old', login: 'me' }] })
+  for (const [post, start] of [
+    ['pending', { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, prev: { headSha: 'old', reviewId: 6 } } } }],
+    ['verdict', undefined],
+  ] as const) {
+    const { gh, created, deleted } = github(mine())
+    const { reviewer, runs } = reviewerSaying()
+    const s = setup([item(1)], { post }, gh, reviewer, start)
+    await s.tick()
+    assert.equal(runs.length + created.length + deleted.length, 0)
+    assert.equal(s.auto().jobs['o/r#1']!.status, 'stale')
+  }
 })
