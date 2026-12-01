@@ -88,6 +88,8 @@ export function createAutoReview(deps: ReviewDeps) {
     const env = await deps.env(config.githubUser)
     const login = (await deps.gh(['api', 'user', '--jq', '.login'], env)).trim()
     const mine = async () => myReview(jsonLines<GhReview>(await deps.gh(reviewsArgs(item), env)), login, head)
+    // The inbox can be a refresh behind: a head that already moved waits, uncounted, for the new head's job instead of a review of old code.
+    if ((await deps.gh(headArgs(item), env)).trim() !== head) return { status: undefined }
     // GitHub is asked first: another machine, or the mod, may have reviewed this head already. No model call either way.
     const before = await mine()
     if (before?.kind === 'pending' && before.commit !== head) {

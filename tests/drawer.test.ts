@@ -1071,16 +1071,30 @@ test('a post GitHub refuses keeps the auto review as my pending review, to post 
   await ui.unmount()
 })
 
+test('a head that moved before the review starts is not reviewed, and the job waits for the list to see the new head', { options: { autoReview: 'on', autoReviewPost: 'verdict' } }, async ($, on) => {
+  const g: Github = { created: [], head: 'h6', locks: [{ status: 201, at: Date.now() }], unlocked: [] }
+  const got = agents(on, () => ['a1'])
+  const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub(g) })
+  await tick()
+
+  expect(got.spawns).toHaveLength(0)
+  expect(g.created).toHaveLength(0)
+  const auto = JSON.parse(files.get(AUTO)!)
+  expect([auto.jobs['o/r#5'].status, auto.jobs['o/r#5'].headSha, auto.started]).toEqual([undefined, 'h5', undefined])
+  await ui.unmount()
+})
+
 test('a finished review whose PR got new commits while it ran is not posted, and stays my pending review on the head it read', { options: { autoReview: 'on', autoReviewPost: 'verdict' } }, async ($, on) => {
   const toasts: string[] = []
   on('ui.toast', async ($, e) => {
     toasts.push(e.text)
     return { value: undefined }
   })
-  const g: Github = { created: [], posted: [], head: 'h6', locks: [{ status: 201, at: Date.now() }], unlocked: [] }
+  const g: Github = { created: [], posted: [], locks: [{ status: 201, at: Date.now() }], unlocked: [] }
   agents(on, () => ['a1'])
   const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub(g) })
   await tick()
+  g.head = 'h6'
   await finish($, 'a1', JSON.stringify({ verdict: 'approve', summary: 'LGTM', findings: [] }))
 
   expect(g.created).toHaveLength(1)
@@ -1180,7 +1194,7 @@ const RUNS = '/home/me/.claude/plugins/data/review-inbox/runs'
 const queued = (more: Record<string, unknown> = {}) =>
   JSON.stringify({ enabledAt: Date.now() - 3_600_000, jobs: { 'o/r#5': { headSha: 'h5', firstSeenAt: Date.now() - 3_600_000, ...more } } })
 // `locks`: GitHub's answer to each 👀 added, in turn; none fails the add, as on a repository that takes no reactions.
-// `head`: the PR's head commit when a finished review is about to post, h5 (the one reviewed) unless set.
+// `head`: the PR's head commit as GitHub reports it now, before the review starts and before it posts; h5 (the one reviewed) unless set.
 type Github = { reviews?: string; created?: string[]; createFails?: boolean; posted?: string[]; postFails?: boolean; head?: string; calls?: string[]; deleted?: string[]; locks?: { status: number; at: number }[]; unlocked?: string[] }
 const PATCH = '@@ -1,2 +1,3 @@\n one\n+two\n three'
 const autoGithub = (g: Github) => (args: string, stdin?: string) => {
