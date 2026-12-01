@@ -55,6 +55,7 @@ import {
   carried,
   deleteReviewArgs,
   isLockPath,
+  replacesPending,
   lockArgs,
   lockPath,
   myReview,
@@ -912,13 +913,14 @@ async function startRun($: EngineInterface, key: string) {
     const env = await ghEnv($)
     const mineNow = myReview(jsonLines<GhReview>(await gh($, reviewsArgs(item), env)), await loginName($), item.headSha)
     const files = jsonLines<PrFile>(await gh($, filesArgs(item), env))
-    // My pending review on an older commit: carried when the content is unchanged, else the card offers Review again. No model call either way.
+    // My pending review on an older commit: carried when the content is unchanged; else, under an auto post setting, the one the
+    // auto review left there is deleted and this head reviewed and posted; else the card offers Review again.
     if (mineNow?.kind === 'pending' && mineNow.commit !== item.headSha) {
       const prev = (await read($, autoReview)).jobs[key]?.prev
       if (prev?.reviewId === mineNow.id && prev.contentKey === contentKey(files)) return await carryReview($, key, item, prev, files, env)
-      return void (await setJob($, key, { ...IDLE, status: 'stale', reviewId: mineNow.id, staleFrom: mineNow.commit }, item.headSha))
-    }
-    if (mineNow) return void (await setJob($, key, { ...IDLE, status: 'done', ...(mineNow.kind === 'pending' ? { reviewId: mineNow.id } : {}) }, item.headSha))
+      if (!replacesPending(config.autoPost, prev, mineNow)) return void (await setJob($, key, { ...IDLE, status: 'stale', reviewId: mineNow.id, staleFrom: mineNow.commit }, item.headSha))
+      await gh($, deleteReviewArgs(item, mineNow.id), env)
+    } else if (mineNow) return void (await setJob($, key, { ...IDLE, status: 'done', ...(mineNow.kind === 'pending' ? { reviewId: mineNow.id } : {}) }, item.headSha))
     const lock = await takeLock($, item, env)
     if ('elsewhere' in lock) return void (await setJob($, key, { ...IDLE, elsewhere: { since: lock.elsewhere, until: Date.now() + ELSEWHERE_MS } }, item.headSha))
     // Stored before anything can fail, so every way out of the run takes it off again.
@@ -1001,7 +1003,7 @@ async function finishRun($: EngineInterface, agentId: string, answer: string, to
     // Posted by itself as autoReviewPost says; a post GitHub refuses leaves it my pending review, to post from the card.
     const post = reviewId > 0 ? autoPost(config.autoPost, result.verdict) : undefined
     // GitHub takes a review of an older commit, so a head that moved while the reviewer read stops the post, as it stops a card's;
-    // the review stays pending on the head it read, and its card offers Review again.
+    // the review stays pending on the head it read, and the new head's run replaces it.
     const target = { repo: pr.repo, number: pr.number, title: '', sha: job.headSha, reviewId }
     const refused = post
       ? await (async () => {

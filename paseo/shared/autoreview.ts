@@ -1,4 +1,4 @@
-import type { AutoResult, AutoReviewFile, AutoState, Finding, InboxItem, RepoPaths, Severity, Verdict } from './types'
+import type { AutoJob, AutoResult, AutoReviewFile, AutoState, Finding, InboxItem, RepoPaths, Severity, Verdict } from './types'
 import { itemKey } from './inbox'
 import { AUTO_MARK } from './style'
 
@@ -514,6 +514,11 @@ export function myReview(reviews: GhReview[], login: string, head: string): { ki
   if (pending) return { kind: 'pending', id: pending.id, commit: pending.commit_id }
   return mine.some(r => r.commit_id === head) ? { kind: 'reviewed' } : undefined
 }
+
+// Under an auto post setting, my pending review on an older commit that the auto review made there (its post stopped by new commits,
+// or refused) gives way to a review of the head; one it did not make, or any under the pending setting, stays mine.
+export const replacesPending = (post: string | undefined, prev: AutoJob['prev'], pending: { id: number }) =>
+  (post === 'comment' || post === 'verdict') && prev?.reviewId === pending.id
 
 // Every token the run read or wrote, cached or not.
 export const tokensOf = (usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number }) =>

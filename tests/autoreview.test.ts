@@ -28,6 +28,7 @@ import {
   parseReview,
   placeFindings,
   readLock,
+  replacesPending,
   reviewBody,
   reviewerPrompt,
   reviewerSpec,
@@ -251,6 +252,15 @@ test('my review of this head, or my pending review on any commit, stops a new on
   expect(myReview([r(1, 'COMMENTED', 'old'), r(2, 'APPROVED', 'h', 'other')], 'me', 'h')).toBeUndefined()
   expect(myReview([r(1, 'COMMENTED', 'h')], 'me', 'h')).toEqual({ kind: 'reviewed' })
   expect(myReview([r(1, 'COMMENTED', 'h'), r(3, 'PENDING', 'old')], 'me', 'h')).toEqual({ kind: 'pending', id: 3, commit: 'old' })
+})
+
+test('under an auto post setting only, the pending review the auto review left on an older commit gives way to a new review', () => {
+  const prev = { headSha: 'old', reviewId: 3 }
+  expect(replacesPending('verdict', prev, { id: 3 })).toBe(true)
+  expect(replacesPending('comment', prev, { id: 3 })).toBe(true)
+  expect(replacesPending('pending', prev, { id: 3 })).toBe(false)
+  expect(replacesPending('verdict', prev, { id: 4 })).toBe(false)
+  expect(replacesPending('verdict', undefined, { id: 3 })).toBe(false)
 })
 
 test('the reviewer reads and searches only, keeps CLAUDE.md, and preloads the listed skills', () => {

@@ -9,6 +9,7 @@ import {
   contextArgs,
   createArgs,
   createInput,
+  deleteReviewArgs,
   diffArgs,
   filesArgs,
   type GhReview,
@@ -20,6 +21,7 @@ import {
   parseSeverityNames,
   placeFindings,
   type PrFile,
+  replacesPending,
   reviewBody,
   reviewerPrompt,
   reviewerRules,
@@ -80,7 +82,7 @@ export function createAutoReview(deps: ReviewDeps) {
       return job?.headSha === head ? { ...file, jobs: { ...file.jobs, [key]: { ...job, ...fields } } } : undefined
     })
 
-  const run = async (config: InboxConfig, item: InboxItem): Promise<Outcome> => {
+  const run = async (config: InboxConfig, item: InboxItem, prev: AutoJob['prev']): Promise<Outcome> => {
     const key = itemKey(item)
     const head = item.headSha
     const env = await deps.env(config.githubUser)
@@ -88,8 +90,11 @@ export function createAutoReview(deps: ReviewDeps) {
     const mine = async () => myReview(jsonLines<GhReview>(await deps.gh(reviewsArgs(item), env)), login, head)
     // GitHub is asked first: another machine, or the mod, may have reviewed this head already. No model call either way.
     const before = await mine()
-    if (before?.kind === 'pending' && before.commit !== head) return { status: 'stale', reviewId: before.id, staleFrom: before.commit }
-    if (before) return { status: 'done', ...(before.kind === 'pending' ? { reviewId: before.id } : {}) }
+    if (before?.kind === 'pending' && before.commit !== head) {
+      if (!replacesPending(config.post, prev, before)) return { status: 'stale', reviewId: before.id, staleFrom: before.commit }
+      // GitHub takes one pending review a PR, so the one the older commit stopped goes before this head is reviewed.
+      await deps.gh(deleteReviewArgs(item, before.id), env)
+    } else if (before) return { status: 'done', ...(before.kind === 'pending' ? { reviewId: before.id } : {}) }
 
     const files = jsonLines<PrFile>(await deps.gh(filesArgs(item), env))
     const folder = join(deps.runsDir, runName(key, head))
@@ -126,7 +131,7 @@ export function createAutoReview(deps: ReviewDeps) {
       const body = reviewBody(result.summary, result.findings, rest, head, contentKey(files), names)
       const id = Number((await deps.gh(createArgs(item), env, createInput(head, body, comments))).trim())
       // Posted by itself as the setting says. A head that moved while the reviewer read, or a post GitHub refuses,
-      // leaves it my pending review on the head it read, as the mod leaves it.
+      // leaves it my pending review on the head it read, as the mod leaves it; the next head's run replaces it.
       const post = autoPost(config.post, result.verdict)
       if (!post) return { status: 'done', result, reviewId: id }
       const target = { repo: item.repo, number: item.number, title: item.title, sha: head, reviewId: id }
@@ -160,7 +165,7 @@ export function createAutoReview(deps: ReviewDeps) {
     const job = file.jobs[key]!
     await deps.saveAuto(config, { ...file, jobs: { ...file.jobs, [key]: { ...job, status: 'running', startedAt: now } } })
 
-    const outcome = await run(config, item).catch((error: unknown): Outcome => {
+    const outcome = await run(config, item, job.prev).catch((error: unknown): Outcome => {
       const attempts = (job.attempts ?? 0) + 1
       const message = error instanceof Error ? error.message : String(error)
       // Once more while attempts remain, else the job says why.
