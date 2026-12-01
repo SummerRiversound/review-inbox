@@ -47,6 +47,28 @@ test('my PRs put what needs me first: changes requested, CI failing, conflict, t
   expect(bandCounts(0, prs.filter(p => p.number === 8), []).prTodo).toBe(0)
 })
 
+test('an unresolved P0-P2 finding asks for changes even on an approved PR, while resolved or P3 findings keep the approval', async () => {
+  const thread = (body: string, isResolved = false) => ({ isResolved, comments: { nodes: [{ body }] } })
+  const approved = (number: number, ...threads: ReturnType<typeof thread>[]) =>
+    gqlPr({ number, reviewDecision: 'APPROVED', reviewThreads: { nodes: threads } })
+  const prs = toMyPrs([
+    approved(1, thread('⚠️ **P1** A save is rejected with a false 409\n- details')),
+    approved(2, thread('**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Keep the base**')),
+    approved(3, thread('⚠️ **P0** Data loss', true), thread('💬 **P3** A dropped save is silent')),
+    // Only the first line carries the priority, so P1 named further down is not one.
+    approved(4, thread('Could this follow the spec?\nSection P1 says otherwise')),
+    gqlPr({ number: 5, reviewThreads: { nodes: [thread('⚠️ **P1** Blocks the merge')] } }),
+  ], 'me')
+  expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'changes', 2: 'changes', 3: 'approved', 4: 'approved', 5: 'changes' })
+})
+
+test('where GitHub gives no review decision, as on a branch needing no approval, each reviewer\'s latest verdict decides', async () => {
+  const latest = (number: number, ...states: string[]) =>
+    gqlPr({ number, latestOpinionatedReviews: { nodes: states.map(state => ({ state })) } })
+  const prs = toMyPrs([latest(1, 'APPROVED', 'APPROVED'), latest(2, 'APPROVED', 'CHANGES_REQUESTED'), latest(3)], 'me')
+  expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'approved', 2: 'changes', 3: 'waiting' })
+})
+
 test('the oldest waiting PR comes first, and running CI is shown alongside the state', async () => {
   const prs = toMyPrs([
     gqlPr({ number: 1, createdAt: '2026-10-05T00:00:00Z', ci: 'PENDING' }),
