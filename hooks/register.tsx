@@ -911,6 +911,8 @@ async function startRun($: EngineInterface, key: string) {
   if (!item) return void (await setJob($, key, IDLE))
   try {
     const env = await ghEnv($)
+    // The list can be a refresh behind: a head that already moved waits, uncounted, for the new head's job instead of a review of old code.
+    if ((await gh($, headArgs(item), env)).trim() !== item.headSha) return void (await setJob($, key, IDLE, item.headSha))
     const mineNow = myReview(jsonLines<GhReview>(await gh($, reviewsArgs(item), env)), await loginName($), item.headSha)
     const files = jsonLines<PrFile>(await gh($, filesArgs(item), env))
     // My pending review on an older commit: carried when the content is unchanged; else, under an auto post setting, the one the

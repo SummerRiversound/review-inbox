@@ -45,6 +45,9 @@ function github(reviews: Record<number, object[]> = {}, heads: Record<number, st
   return { gh, created, posted, deleted }
 }
 
+// A reviewer during whose read the PR gets the new head `newer`.
+const pushedDuring = (reviewer: Reviewer, heads: Record<number, string>): Reviewer => async run => ((heads[1] = 'newer'), reviewer(run))
+
 function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewer: Reviewer, start?: AutoReviewFile) {
   let now = Date.parse('2026-11-10T09:00:00Z')
   let auto = start
@@ -213,10 +216,24 @@ test('posted as a comment, a request-changes review goes to GitHub as a comment'
   assert.deepEqual(posted, ['api -X POST repos/o/r/pulls/1/reviews/77/events -f event=COMMENT'])
 })
 
-test('a head that moved while the reviewer read stops the post, and the review stays my pending one', async () => {
-  const { gh, posted } = github({}, { 1: 'newer' })
-  const { reviewer } = reviewerSaying({ answer: CHANGES })
+test('a head that moved before the review starts is not reviewed, and the job waits for the inbox to see the new head', async () => {
+  const { gh, created } = github({}, { 1: 'newer' })
+  const { reviewer, runs } = reviewerSaying()
   const s = setup([item(1)], { post: 'verdict' }, gh, reviewer)
+  await s.tick()
+  assert.equal(runs.length, 0)
+  assert.equal(created.length, 0)
+  assert.equal(s.auto().started, undefined)
+  const job = s.auto().jobs['o/r#1']!
+  assert.equal(job.status, undefined)
+  assert.equal(job.attempts, undefined)
+})
+
+test('a head that moved while the reviewer read stops the post, and the review stays my pending one', async () => {
+  const heads: Record<number, string> = {}
+  const { gh, posted } = github({}, heads)
+  const { reviewer } = reviewerSaying({ answer: CHANGES })
+  const s = setup([item(1)], { post: 'verdict' }, gh, pushedDuring(reviewer, heads))
   await s.tick()
   assert.equal(posted.length, 0)
   const job = s.auto().jobs['o/r#1']!
@@ -235,10 +252,10 @@ test('left pending, nothing is posted', async () => {
 
 test('under an auto post setting, the pending review a moved head stopped is replaced by a review of the new head, and that one is posted', async () => {
   const items = [item(1)]
-  const heads: Record<number, string> = { 1: 'newer' }
+  const heads: Record<number, string> = {}
   const { gh, created, posted, deleted } = github({}, heads)
   const { reviewer, runs } = reviewerSaying({ answer: CHANGES })
-  const s = setup(items, { post: 'verdict' }, gh, reviewer)
+  const s = setup(items, { post: 'verdict' }, gh, pushedDuring(reviewer, heads))
   await s.tick()
   assert.equal(posted.length, 0)
 
