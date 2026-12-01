@@ -2,6 +2,12 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.35.1 — 2026-12-01
+
+### Fixed
+
+- An auto review set to post itself (`autoReviewPost` `comment` or `verdict`) no longer stays pending for good when the PR got new commits while it ran. Once the new commits settle, the pending review it left on the older commit is deleted and the new head is reviewed and posted. A pending review you wrote yourself, or one left under the `pending` setting, still stays where it is with `Review again` on its card.
+
 ## 0.35.0 — 2026-11-30
 
 ### Added
