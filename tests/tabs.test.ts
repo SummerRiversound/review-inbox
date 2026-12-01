@@ -64,9 +64,17 @@ test('an unresolved P0-P2 finding asks for changes even on an approved PR, while
 
 test('where GitHub gives no review decision, as on a branch needing no approval, each reviewer\'s latest verdict decides', async () => {
   const latest = (number: number, ...states: string[]) =>
-    gqlPr({ number, latestOpinionatedReviews: { nodes: states.map(state => ({ state })) } })
-  const prs = toMyPrs([latest(1, 'APPROVED', 'APPROVED'), latest(2, 'APPROVED', 'CHANGES_REQUESTED'), latest(3)], 'me')
-  expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'approved', 2: 'changes', 3: 'waiting' })
+    gqlPr({ number, latestReviews: { nodes: states.map(state => ({ state })) } })
+  const prs = toMyPrs([latest(1, 'APPROVED', 'COMMENTED'), latest(2, 'APPROVED', 'CHANGES_REQUESTED'), latest(3, 'COMMENTED', 'DISMISSED'), latest(4)], 'me')
+  expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'approved', 2: 'changes', 3: 'waiting', 4: 'waiting' })
+})
+
+test('a reviewer I asked to review again no longer counts their earlier approval, as on the PR page', async () => {
+  // GitHub leaves a reviewer asked again out of latestReviews until they review again; latestOpinionatedReviews still holds the old approval.
+  const [pr] = toMyPrs([
+    gqlPr({ latestReviews: { nodes: [{ state: 'COMMENTED' }] }, latestOpinionatedReviews: { nodes: [{ state: 'APPROVED' }] } } as Partial<GqlMyPr>),
+  ], 'me')
+  expect(pr!.state).toBe('waiting')
 })
 
 test('the oldest waiting PR comes first, and running CI is shown alongside the state', async () => {
