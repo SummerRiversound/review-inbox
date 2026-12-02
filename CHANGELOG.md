@@ -2,6 +2,17 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.36.0 — 2026-12-02
+
+### Added
+
+- A PR re-requested on the very commit you last reviewed now says so on its card: `re-requested · no new commits since my review (<commit>)`. The card also counts the thread replies others left since your review, which is usually why the author asked again.
+- `unchangedRerequests` sets what such a request does. `show` (the default) lists and counts it like any request. `quiet` lists it after the others and leaves it out of the band count and the new-request toast. `hide` puts it away until a new commit. Under `quiet` and `hide`, the next commit is announced like a new request. The Paseo plugin has the same choice in its settings.
+
+### Fixed
+
+- Replying in a review thread no longer counts as reviewing. GitHub files each lone reply as a review on the head of that moment, so a commit you only answered on read as reviewed: the card lost its "Since my last review" summary and auto review skipped that commit. Your last review is now the last one that was more than thread replies.
+
 ## 0.35.2 — 2026-12-02
 
 ### Fixed
