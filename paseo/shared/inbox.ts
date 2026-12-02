@@ -22,7 +22,16 @@ export type PrDetail = {
   changedFiles: number
   reviewRequests: { login?: string; name?: string; slug?: string }[]
   files?: { path: string }[]
-  reviews?: { state?: string; author: { login: string } | null; commit?: { oid: string } | null }[]
+  reviews?: Review[]
+}
+
+// One submitted review; `comments` tells a lone thread reply, which GitHub files as a review too, from a real one.
+export type Review = {
+  state?: string
+  body?: string
+  author: { login: string } | null
+  commit?: { oid: string } | null
+  comments?: { totalCount: number; nodes: { replyTo: { id: string } | null }[] }
 }
 
 type Reviewer = { login?: string; name?: string; slug?: string } | null
@@ -41,7 +50,7 @@ export type GqlPr = SearchHit & GqlDetails & {
   commits?: { nodes: { commit: { committedDate: string } }[] }
   files: { nodes: { path: string }[] } | null
   reviewRequests: { nodes: { requestedReviewer: Reviewer }[] }
-  reviews: { nodes: { state?: string; author: { login: string } | null; commit: { oid: string } | null }[] }
+  reviews: { nodes: Review[] }
   timelineItems: { nodes: { createdAt?: string; requestedReviewer?: Reviewer }[] }
 }
 
@@ -57,7 +66,7 @@ export const INBOX_QUERY = `query($q: String!, ${PAGE_ARGS}) {
         files(first: 80) { nodes { path } }
         commits(last: 1) { nodes { commit { committedDate } } }
         reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Team { name slug } } } }
-        reviews(last: 50) { nodes { state author { login } commit { oid } } }
+        reviews(last: 50) { nodes { state body author { login } commit { oid } comments(first: 10) { totalCount nodes { replyTo { id } } } } }
         timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 50) {
           nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { login } ... on Team { slug } } } }
         }
@@ -83,7 +92,7 @@ export function cacheKey(...parts: string[]): string {
 
 // Part of the shared inbox file's name, so a session still running an older release, which keeps writing its own file,
 // never hands a newer one its lists or errors. Raise it in a release that changes what the file holds or how it is fetched.
-export const INBOX_FORMAT = 5
+export const INBOX_FORMAT = 6
 
 export function toDetail(pr: GqlPr): PrDetail {
   return {
@@ -256,10 +265,52 @@ export function itemKey(item: Pick<InboxItem, 'repo' | 'number'>): string {
   return `${item.repo}#${item.number}`
 }
 
+// GitHub files a lone thread reply as a COMMENTED review with no body, on whatever commit is the head then;
+// replying is not reviewing that commit. Comments past the first page count as not replies, so a doubt keeps the review.
+const isReplyOnly = (r: Review) =>
+  r.state === 'COMMENTED' && !r.body?.trim() && !!r.comments && r.comments.totalCount > 0 && r.comments.totalCount === r.comments.nodes.length && r.comments.nodes.every(c => c.replyTo !== null)
+
+const isMe = (r: Review, me: string) => r.author?.login.toLowerCase() === me.toLowerCase()
+
+// Where my latest submitted review is in the list, thread replies left out; -1 when I never submitted one.
+const lastReviewAt = (reviews: Review[], me: string) => reviews.map(r => r.state !== 'PENDING' && isMe(r, me) && !isReplyOnly(r)).lastIndexOf(true)
+
 // The commit my latest submitted review was left on; undefined when I never submitted one.
 export function lastReviewedSha(reviews: PrDetail['reviews'], me: string): string | undefined {
-  const mine = (reviews ?? []).filter(r => r.state !== 'PENDING' && r.author?.login.toLowerCase() === me.toLowerCase())
-  return mine.at(-1)?.commit?.oid
+  const list = reviews ?? []
+  return list[lastReviewAt(list, me)]?.commit?.oid
+}
+
+// Thread replies others left after my latest review: often why a request comes back without a new commit.
+export function repliesSince(reviews: PrDetail['reviews'], me: string): number {
+  const list = reviews ?? []
+  const at = lastReviewAt(list, me)
+  if (at < 0) return 0
+  return list.slice(at + 1).filter(r => !isMe(r, me) && isReplyOnly(r)).reduce((n, r) => n + r.comments!.totalCount, 0)
+}
+
+// The unchangedRerequests option: what a request again on the very commit I reviewed does.
+// show: listed and counted like any request; quiet: listed last, out of the count and the new-request notices; hide: away until a new commit.
+export type UnchangedRerequests = 'show' | 'quiet' | 'hide'
+
+export const parseUnchanged = (option: string | undefined): UnchangedRerequests => (option === 'quiet' || option === 'hide' ? option : 'show')
+
+// What the rule reads; any card can be asked, and only a review request I reviewed has `reviewedSha`.
+type Shas = { reviewedSha?: string; headSha?: string }
+
+// Asked again with no commit since my review: nothing new in the code.
+export const isUnchangedRerequest = (item: Shas) => item.reviewedSha !== undefined && item.reviewedSha === item.headSha
+
+// Out of the count and the new-request notices under quiet and hide.
+export const isMuted = (item: Shas, mode: UnchangedRerequests) => mode !== 'show' && isUnchangedRerequest(item)
+
+// Away under hide only; a new commit brings it back.
+export const isAwayUnchanged = (item: Shas, mode: UnchangedRerequests) => mode === 'hide' && isUnchangedRerequest(item)
+
+// Muted requests after the other cards, each part in its own order.
+export function mutedLast<T extends object>(cards: T[], mode: UnchangedRerequests): T[] {
+  const muted = (c: T) => isMuted(c as Shas, mode)
+  return [...cards.filter(c => !muted(c)), ...cards.filter(muted)]
 }
 
 // Hidden until the PR gets a new commit.
@@ -267,16 +318,17 @@ export function isHidden(hidden: Record<string, string>, item: InboxItem): boole
   return hidden[itemKey(item)] === item.headSha
 }
 
-// The keys a session has shown as ready; a draft is left out so it announces once it is ready.
-export function shownReady(items: InboxItem[]): string[] {
-  return items.filter(i => !i.isDraft).map(itemKey)
+// The keys a session has shown as ready; a draft is left out so it announces once it is ready,
+// and a muted request so it announces once a new commit lands.
+export function shownReady(items: InboxItem[], mode: UnchangedRerequests): string[] {
+  return items.filter(i => !i.isDraft && !isMuted(i, mode)).map(itemKey)
 }
 
 // A session's first look has nothing to compare against, so it announces nothing.
-export function newArrivals(seen: string[] | undefined, items: InboxItem[]): InboxItem[] {
+export function newArrivals(seen: string[] | undefined, items: InboxItem[], mode: UnchangedRerequests): InboxItem[] {
   if (seen === undefined) return []
   const known = new Set(seen)
-  return items.filter(i => !i.isDraft && !known.has(itemKey(i)))
+  return items.filter(i => !i.isDraft && !isMuted(i, mode) && !known.has(itemKey(i)))
 }
 
 export function sinceRules(language: Language): string {

@@ -28,6 +28,8 @@ export const zhCN: Messages = {
   },
   card: {
     rerequest: '已重新请求',
+    rerequestUnchanged: sha => `已重新请求 · 我审查 (${sha}) 后没有新提交`,
+    repliesSince: n => `我审查后有 ${n} 条讨论回复`,
     waiting: days => `已等待 ${days} 天`,
     ago: days => (days === 0 ? '今天' : `${days} 天前`),
     direct: '直接请求',

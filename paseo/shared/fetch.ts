@@ -1,5 +1,5 @@
 import { BODY_CHARS } from './notes'
-import { headCommittedAt, INBOX_QUERY, itemKey, lastReviewedSha, requestedAt, requestedTeam, reusableSummary, searchQuery, sortItems, toDetail } from './inbox'
+import { headCommittedAt, INBOX_QUERY, itemKey, lastReviewedSha, repliesSince, requestedAt, requestedTeam, reusableSummary, searchQuery, sortItems, toDetail } from './inbox'
 import type { GqlPr, PrDetail, SearchHit, Summary } from './inbox'
 import { readPages, SEARCH_LIMIT } from './pages'
 import type { Page, Pages } from './pages'
@@ -100,6 +100,7 @@ export async function fetchInbox(
         const summary = reusableSummary(prev, head) ?? (await summarizer.summary(pr, detail, prev))
         const reviewedSha = lastReviewedSha(detail.reviews, me)
         const team = requestedTeam(detail.reviewRequests, me)
+        const replies = repliesSince(detail.reviews, me)
         const sinceLastReview =
           !reviewedSha || reviewedSha === head
             ? undefined
@@ -116,6 +117,7 @@ export async function fetchInbox(
           isRerequest: reviewedSha !== undefined,
           ...(reviewedSha ? { reviewedSha } : {}),
           ...(sinceLastReview ? { sinceLastReview } : {}),
+          ...(replies > 0 ? { repliesSince: replies } : {}),
           ...(pr.body ? { body: pr.body.slice(0, BODY_CHARS) } : {}),
           author: pr.author?.login ?? 'ghost',
           ...(pr.author?.__typename === 'Bot' ? { isBot: true as const } : {}),

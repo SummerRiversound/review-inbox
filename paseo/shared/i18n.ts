@@ -40,6 +40,8 @@ const en = {
   },
   card: {
     rerequest: 're-requested',
+    rerequestUnchanged: (sha: string) => `re-requested · no new commits since my review (${sha})`,
+    repliesSince: (n: number) => `${count(n, 'thread reply', 'thread replies')} since my review`,
     waiting: (days: number) => count(days, 'day'),
     ago: (days: number) => (days === 0 ? 'today' : `${count(days, 'day')} ago`),
     direct: 'direct request',

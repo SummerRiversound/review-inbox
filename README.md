@@ -79,6 +79,7 @@ Set on the install screen; change them later in `/config`. A change applies righ
 | `motion` | `auto` | `off` stops the band's count flash. `auto` stops it too when Claude Code's reduced motion setting (`prefersReducedMotion`) is on. It also stops the spinner on the auto review line. |
 | `directActions` | `off` | `on` adds buttons that write to GitHub from a card. See Direct GitHub actions below. |
 | `reviewSkill` | empty | A skill `Review with Claude` asks Claude to review with, such as `my-review`: each request then reads `Review <PR> with the /my-review skill.` A PR with your pending review is still refined as before. Empty asks for a plain review. |
+| `unchangedRerequests` | `show` | What a PR re-requested on the very commit you last reviewed does. `show` lists and counts it like any request. `quiet` lists it after the others, leaves it out of the band count and sends no new-request notice. `hide` puts it away until a new commit. A new commit makes it a normal re-request again. |
 | `autoReview` | `off` | `on` reviews PRs that ask for you in the background and keeps each review as your pending review until you post it. **It uses noticeably more tokens.** This is only where it starts: once you press the `Auto review` button atop the To review tab, which asks first before it turns on, the button alone turns it on and off. See Auto review below. |
 | `autoReviewPost` | `pending` | What a finished review becomes: `pending` keeps it as your pending review to post from the card, `comment` posts it as a comment, `verdict` posts it with the verdict it suggests, approve and request changes included. Anything but `pending` posts under your name without asking. |
 | `autoReviewModel` | `sonnet` | The model the reviewer runs on: `sonnet` or `opus`, which reviews deeper and costs more. |
@@ -139,7 +140,7 @@ One card per PR waiting for your review: a one-sentence summary, why the PR exis
 - `Review with Claude` marks the card `Added` and keeps the drawer open, so you can pick several PRs. When you close the drawer (Esc or ×), a review request for each added PR goes into your prompt: the request and the PR's link, nothing else. Nothing is sent until you press Enter. A PR your draft already asks for shows as `Added` when the drawer opens.
 - `▸ All actions`, above the cards, opens `Review with Claude` and the review buttons under `▸ Actions` for every card at once, so you need not press each one. Drafts are left out.
 - `Hide`, under `▸ Actions` beside `Note`, hides the card until the PR gets a new commit.
-- `re-requested` marks a PR you already reviewed that asks for you again, with a short summary of what changed since your last review.
+- `re-requested` marks a PR you already reviewed that asks for you again, with a short summary of what changed since your last review. When there is no new commit since your review, it reads `re-requested · no new commits since my review (<commit>)`, and the card counts the thread replies others left since then; `unchangedRerequests` sets how loud that case is. Replying in a thread is not reviewing: your last review is the last one that was more than thread replies.
 - Cards are grouped into direct requests, team requests and drafts.
 
 ![Review on two cards marks them Added, Hide hides a third, and Esc puts both review requests into the prompt](docs/images/en/review.gif)

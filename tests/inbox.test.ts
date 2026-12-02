@@ -4,6 +4,7 @@ import type { InboxItem } from '../types'
 import { MESSAGES } from '../paseo/shared/i18n'
 import {
   INBOX_QUERY, REFRESH_MS, detailsOf, headCommittedAt, detailsText, RETRY_MS, TORN_MS, ageColor, cacheKey, searchQuery, failedSummary, minutesSince, requestedAt, shownReady, isHidden, isTorn, reusableSummary, shouldFetch, lastReviewedSha, newArrivals, parseSummary, requestedTeam, reviewPrompt, reviewPrompts, parseReviewSkill, hasRequest, sinceRules, sortItems, summaryRules,
+  repliesSince, isUnchangedRerequest, mutedLast, parseUnchanged,
 } from '../paseo/shared/inbox'
 
 const { en, ko } = MESSAGES
@@ -100,6 +101,42 @@ test('my last review is the latest one I left, whoever else reviewed after', asy
   expect(lastReviewedSha([], 'me')).toBeUndefined()
 })
 
+// GitHub files a lone thread reply as a COMMENTED review with no body, on whatever commit is the head then.
+const reply = (login: string, oid: string, replies = 1) =>
+  ({ state: 'COMMENTED', body: '', author: { login }, commit: { oid }, comments: { totalCount: replies, nodes: Array.from({ length: replies }, () => ({ replyTo: { id: 'c' } })) } })
+
+test('a thread reply is not my last review, so a commit I only answered on still reads as not reviewed', async () => {
+  const approved = { state: 'APPROVED', body: '', author: { login: 'me' }, commit: { oid: 'a' }, comments: { totalCount: 0, nodes: [] } }
+  expect(lastReviewedSha([approved, reply('me', 'b')], 'me')).toBe('a')
+  const inline = { state: 'COMMENTED', body: '', author: { login: 'me' }, commit: { oid: 'c' }, comments: { totalCount: 2, nodes: [{ replyTo: { id: 'x' } }, { replyTo: null }] } }
+  expect(lastReviewedSha([approved, inline], 'me')).toBe('c')
+  expect(lastReviewedSha([approved, { ...reply('me', 'd'), body: 'Looks good now' }], 'me')).toBe('d')
+  expect(lastReviewedSha([reply('me', 'b')], 'me')).toBeUndefined()
+})
+
+test('the thread replies since my review count what others answered after it, not before and not mine', async () => {
+  const mine = { state: 'CHANGES_REQUESTED', body: 'Please fix', author: { login: 'me' }, commit: { oid: 'a' }, comments: { totalCount: 3, nodes: [] } }
+  expect(repliesSince([reply('ann', 'a'), mine, reply('ann', 'a', 2), reply('me', 'a'), reply('bob', 'a')], 'me')).toBe(3)
+  expect(repliesSince([mine], 'me')).toBe(0)
+  expect(repliesSince([reply('ann', 'a')], 'me')).toBe(0)
+})
+
+test('a request again on the very commit I reviewed is unchanged; quiet and hide leave it out of the notices until a new commit', async () => {
+  const unchanged = item({ number: 1, isRerequest: true, reviewedSha: 'h1' })
+  const moved = item({ number: 2, isRerequest: true, reviewedSha: 'h0' })
+  expect([unchanged, moved, item({ number: 3 })].map(isUnchangedRerequest)).toEqual([true, false, false])
+
+  expect(newArrivals([], [unchanged, moved], 'show').map(i => i.number)).toEqual([1, 2])
+  for (const mode of ['quiet', 'hide'] as const) {
+    expect(newArrivals([], [unchanged, moved], mode).map(i => i.number)).toEqual([2])
+    const seen = shownReady([unchanged, moved], mode)
+    expect(newArrivals(seen, [{ ...unchanged, headSha: 'h2' }, moved], mode).map(i => i.number)).toEqual([1])
+  }
+  expect(mutedLast([unchanged, moved], 'quiet').map(i => i.number)).toEqual([2, 1])
+  expect(mutedLast([unchanged, moved], 'show').map(i => i.number)).toEqual([1, 2])
+  expect([undefined, 'quiet', 'hide', 'loud'].map(parseUnchanged)).toEqual(['show', 'quiet', 'hide', 'show'])
+})
+
 test('a hidden PR comes back once it gets a new commit', async () => {
   expect(isHidden({ 'r#1': 'h1' }, item({}))).toBe(true)
   expect(isHidden({ 'r#1': 'h1' }, item({ headSha: 'h2' }))).toBe(false)
@@ -107,8 +144,8 @@ test('a hidden PR comes back once it gets a new commit', async () => {
 
 test('only PRs not seen before are announced, never on the first run or for drafts', async () => {
   const list = [item({ number: 1 }), item({ number: 2 }), item({ number: 3, isDraft: true })]
-  expect(newArrivals(undefined, list)).toEqual([])
-  expect(newArrivals(['r#1'], list).map(i => i.number)).toEqual([2])
+  expect(newArrivals(undefined, list, 'show')).toEqual([])
+  expect(newArrivals(['r#1'], list, 'show').map(i => i.number)).toEqual([2])
 })
 
 test('only a session that finds the shared inbox stale and unclaimed goes to GitHub', async () => {
@@ -144,8 +181,8 @@ test('an unchanged PR keeps its summary; a failed one is retried three times, th
 })
 
 test('a draft that becomes ready is announced then', async () => {
-  const seen = shownReady([item({ number: 1, isDraft: true })])
-  expect(newArrivals(seen, [item({ number: 1 })]).map(i => i.number)).toEqual([1])
+  const seen = shownReady([item({ number: 1, isDraft: true })], 'show')
+  expect(newArrivals(seen, [item({ number: 1 })], 'show').map(i => i.number)).toEqual([1])
 })
 
 test('waiting counts from the latest request to me or a team still on the PR, not from creation', async () => {

@@ -70,6 +70,13 @@
       "description": "A skill Review with Claude asks Claude to review with, such as my-review; empty asks for a plain review",
       "default": ""
     },
+    "unchangedRerequests": {
+      "type": "string",
+      "title": "Re-requests with no new commits",
+      "description": "What a PR re-requested on the very commit you last reviewed does: show lists and counts it like any request, quiet lists it after the others without counting it in the band or announcing it, hide puts it away until a new commit",
+      "options": ["show", "quiet", "hide"],
+      "default": "show"
+    },
     "autoReview": {
       "type": "string",
       "title": "Auto review",

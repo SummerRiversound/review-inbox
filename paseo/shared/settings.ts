@@ -25,6 +25,8 @@ export const inboxSettings = defineSettings({
     instructions: z.string().default(''),
     // Four names, blocker to nit, comma-separated; empty keeps the language's own.
     severityNames: z.string().default(''),
+    // The mod's unchangedRerequests: a request again on the very commit I reviewed.
+    unchangedRerequests: z.enum(['show', 'quiet', 'hide']).default('show'),
   }),
 })
 

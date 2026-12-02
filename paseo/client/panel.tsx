@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
 import { severityCounts } from '../shared/autoreview'
 import { GH_MISSING } from '../shared/fetch'
-import { ageColor, itemKey, reviewPrompt, waitingDays } from '../shared/inbox'
+import { ageColor, isUnchangedRerequest, itemKey, reviewPrompt, waitingDays } from '../shared/inbox'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
 import { atLeast, issueHide, prHide, REFERENCE_DAYS, reviewers, stateColor, taskOf, taskPrompts, workWhere } from '../shared/tabs'
@@ -288,13 +288,15 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const reviewId = done?.kind === 'done' || done?.kind === 'stale' ? done.reviewId : undefined
     const since = item.sinceLastReview ? `${m.card.sinceMyReview}: ${item.sinceLastReview}` : undefined
     const where = [`${item.repo} #${item.number}`, item.team ?? ''].filter(Boolean).join(' · ')
-    const flag = item.isRerequest ? m.card.rerequest : undefined
+    const flag = isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : item.isRerequest ? m.card.rerequest : undefined
+    const replies = item.isRerequest && item.repliesSince ? m.card.repliesSince(item.repliesSince) : undefined
     return {
       key, where, flag, tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
       name: item.title, line: since ?? (item.summary !== item.title ? item.summary : undefined), label: [item.title, where, flag, m.card.waiting(days)].filter(Boolean).join(', '),
       text: `${item.repo} #${item.number} ${item.title} ${item.author}`,
       detail: (
         <>
+          {replies ? <Text style={s.line}>{replies}</Text> : null}
           {since ? <><Text style={s.label}>{m.card.summary}</Text><Text style={s.line}>{item.summary}</Text></> : null}
           {item.why ? <><Text style={s.label}>{m.card.why}</Text><Text style={s.line}>{item.why}</Text></> : null}
           {item.impact.length > 0 ? <Text style={s.label}>{m.card.impact}</Text> : null}
