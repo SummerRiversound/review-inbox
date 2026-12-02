@@ -31,6 +31,8 @@ export const de: Messages = {
   },
   card: {
     rerequest: 'erneut angefragt',
+    rerequestUnchanged: sha => `erneut angefragt · keine neuen Commits seit meinem Review (${sha})`,
+    repliesSince: n => (n === 1 ? '1 Thread-Antwort seit meinem Review' : `${n} Thread-Antworten seit meinem Review`),
     waiting: days => `seit ${count(days, 'Tag', 'Tagen')}`,
     ago: days => (days === 0 ? 'heute' : `vor ${count(days, 'Tag', 'Tagen')}`),
     direct: 'direkte Anfrage',

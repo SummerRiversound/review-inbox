@@ -28,6 +28,8 @@ export const ja: Messages = {
   },
   card: {
     rerequest: '再リクエスト',
+    rerequestUnchanged: sha => `再リクエスト · 自分のレビュー (${sha}) 以降の新しいコミットなし`,
+    repliesSince: n => `自分のレビュー以降のスレッド返信 ${n} 件`,
     waiting: (days: number) => `${days}日経過`,
     ago: (days: number) => (days === 0 ? '今日' : `${days}日前`),
     direct: '直接リクエスト',

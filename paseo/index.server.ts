@@ -61,7 +61,7 @@ export default function contribute(server: PluginServerContext) {
     const now = Date.now()
     const jobs = (await loadAuto(c)) ?? { jobs: {} }
     const auto = autoStates(jobs, file?.items ?? [], autoSettings(c), now)
-    return toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), notifies: notifications !== undefined })
+    return toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), unchanged: c.unchangedRerequests, notifies: notifications !== undefined })
   })
   // Hides one card, or with no key shows every hidden card again.
   server.handle(hideRpc, async ({ key, value }) => {

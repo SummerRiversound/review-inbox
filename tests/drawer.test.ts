@@ -231,6 +231,37 @@ test('a review request linked in this session\'s prompt moves to in progress her
   await ui.unmount()
 })
 
+const unchanged = (number: number): InboxItem => ({ ...item(number), isRerequest: true, reviewedSha: 'a', repliesSince: 2 })
+
+test('a request again on the commit I reviewed says so on its card, with the thread replies since, and counts in the band', async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [unchanged(1), item(2)] })
+
+  expect(await shown(ui, /re-requested · no new commits since my review \(a\)/)).toBe(true)
+  expect(await shown(ui, /2 thread replies since my review/)).toBe(true)
+  await ui.unmount()
+  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  expect(await shown(band, /To review 2/)).toBe(true)
+  await band.unmount()
+})
+
+test('under quiet a request again on the commit I reviewed stays listed but leaves the band', { options: { unchangedRerequests: 'quiet' } }, async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [unchanged(1), item(2)] })
+
+  expect(await shown(ui, /#1/)).toBe(true)
+  await ui.unmount()
+  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  expect(await shown(band, /To review 1/)).toBe(true)
+  await band.unmount()
+})
+
+test('under hide a request again on the commit I reviewed is away until its next commit', { options: { unchangedRerequests: 'hide' } }, async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [unchanged(1), item(2)] })
+
+  expect(await shown(ui, /#1/)).toBe(false)
+  expect(await shown(ui, /#2/)).toBe(true)
+  await ui.unmount()
+})
+
 test('a stuck PR or an assigned issue has a button naming its next step and the folder it would be worked in; pressing it adds the card', async ($, on) => {
   const label = async (key: string) => (await ui.find({ key }))?.props.label
   const repos = { 'o/r': { path: '/home/me/code/r', at: Date.now() } }

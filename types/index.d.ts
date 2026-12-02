@@ -44,6 +44,7 @@ export type InboxItem = CardDetails & {
   isRerequest: boolean
   reviewedSha?: string
   sinceLastReview?: string
+  repliesSince?: number
   // The start of the PR's description, for search.
   body?: string
   // Opened by a GitHub App such as Dependabot; auto review leaves it alone.

@@ -16,11 +16,26 @@ const issue = (n: number, kind: IssueItem['kind']): IssueItem => ({ kind, repo: 
 test('review requests group as the mod groups them, and a hidden one stays out until its head moves', () => {
   const items = [item(1), item(2, { team: 'platform' }), item(3, { isDraft: true }), item(4)]
   const hidden = { 'o/r#4': 'h4' }
-  const g = reviewGroups({ items, hidden })
+  const g = reviewGroups({ items, hidden, unchanged: 'show' })
   assert.deepEqual([g.direct, g.team, g.drafts].map(list => list.map(i => i.number)), [[1], [2], [3]])
   assert.equal(g.hidden, 1)
-  assert.equal(sidebarCount({ items, hidden }), 2)
-  assert.deepEqual(reviewGroups({ items: [item(4, { headSha: 'new' })], hidden }).direct.map(i => i.number), [4])
+  assert.equal(sidebarCount({ items, hidden, unchanged: 'show' }), 2)
+  assert.deepEqual(reviewGroups({ items: [item(4, { headSha: 'new' })], hidden, unchanged: 'show' }).direct.map(i => i.number), [4])
+})
+
+test('a request again on the commit I reviewed is counted under show, listed last and uncounted under quiet, and away under hide', () => {
+  const unchanged = item(1, { isRerequest: true, reviewedSha: 'h1' })
+  const items = [unchanged, item(2)]
+  const at = (unchanged: 'show' | 'quiet' | 'hide') => ({ items, hidden: {}, unchanged })
+  assert.deepEqual(reviewGroups(at('show')).direct.map(i => i.number), [1, 2])
+  assert.equal(sidebarCount(at('show')), 2)
+  assert.deepEqual(reviewGroups(at('quiet')).direct.map(i => i.number), [2, 1])
+  assert.equal(sidebarCount(at('quiet')), 1)
+  // Away until a new commit, and not among the cards Show hidden brings back, since that clears my own hides only.
+  assert.deepEqual(reviewGroups(at('hide')).direct.map(i => i.number), [2])
+  assert.equal(reviewGroups(at('hide')).hidden, 0)
+  assert.equal(sidebarCount(at('hide')), 1)
+  assert.deepEqual(reviewGroups({ ...at('hide'), items: [{ ...unchanged, headSha: 'h9' }] }).direct.map(i => i.number), [1])
 })
 
 test('my work splits my PRs, my issues and mentions of my work, without what I hid', () => {
@@ -51,4 +66,17 @@ test('a new review request is announced once, drafts only once ready, and the fi
   assert.deepEqual(sent.map(n => n.title), ['New · o/r #2', 'New · o/r #3'])
   await run([item(1), item(2), item(3)])
   assert.equal(sent.length, 2)
+})
+
+test('under quiet a request again on the commit I reviewed sends no notice, and its next commit does', async () => {
+  let seen: string[] | undefined = []
+  const sent: Notice[] = []
+  const store = { load: async () => seen, save: async (_: unknown, keys: string[]) => void (seen = keys) }
+  const config = { ...DEFAULT_CONFIG, unchangedRerequests: 'quiet' as const }
+  const run = (items: InboxItem[]) => announce(config, { items, fetchedAt: 1 } satisfies InboxFile, store, async n => void sent.push(n), (repo, n) => `New · ${repo} #${n}`)
+
+  await run([item(1, { isRerequest: true, reviewedSha: 'h1' })])
+  assert.equal(sent.length, 0)
+  await run([item(1, { isRerequest: true, reviewedSha: 'h1', headSha: 'h2' })])
+  assert.deepEqual(sent.map(n => n.title), ['New · o/r #1'])
 })

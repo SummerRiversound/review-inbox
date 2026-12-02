@@ -24,6 +24,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
   const flag = (key: 'autoReview' | 'verify') => (draft[key] === undefined ? v[key] : draft[key] === true)
   const post = (draft.post ?? v.post) as InboxConfig['post']
+  const unchanged = (draft.unchangedRerequests ?? v.unchangedRerequests) as InboxConfig['unchangedRerequests']
   const next: InboxConfig | undefined =
     daily === undefined || settle === undefined
       ? undefined
@@ -39,6 +40,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           verify: flag('verify'),
           instructions: text('instructions'),
           severityNames: text('severityNames'),
+          unchangedRerequests: unchanged,
         }
   const set = (key: keyof InboxConfig) => (value: string | boolean) => setDraft(d => ({ ...d, [key]: value }))
   return (
@@ -47,6 +49,17 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
         <SettingsCard>
           <SettingsInput label={t('settings.scope')} hint={t('settings.scopeHint')} initialValue={v.scope} placeholder="org:my-org" onChangeText={set('scope')} />
           <SettingsInput label={t('settings.account')} hint={t('settings.accountHint')} initialValue={v.githubUser} onChangeText={set('githubUser')} />
+          <SettingsSelect
+            label={t('settings.unchanged')}
+            hint={t('settings.unchangedHint')}
+            value={unchanged}
+            options={[
+              { value: 'show', label: t('settings.unchangedShow') },
+              { value: 'quiet', label: t('settings.unchangedQuiet') },
+              { value: 'hide', label: t('settings.unchangedHide') },
+            ]}
+            onValueChange={set('unchangedRerequests')}
+          />
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t('settings.auto')}>

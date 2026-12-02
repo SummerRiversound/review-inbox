@@ -19,6 +19,8 @@ export const inboxView = z.object({
   autoToday: z.number().optional(),
   // What I hid, by hide key, until the card changes.
   hidden: z.record(z.string(), z.string()),
+  // The unchangedRerequests setting: what a request again on the very commit I reviewed does.
+  unchanged: z.enum(['show', 'quiet', 'hide']),
   // The server sends a device notification for each new request; without it the app shows a toast.
   notifies: z.boolean(),
 })

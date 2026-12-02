@@ -110,13 +110,18 @@ import {
   detailsText,
   failedSummary,
   hasRequest,
+  isAwayUnchanged,
   isHidden,
+  isMuted,
   isTorn,
+  isUnchangedRerequest,
   itemKey,
   minutesSince,
+  mutedLast,
   newArrivals,
   parseReviewSkill,
   parseSummary,
+  parseUnchanged,
   requestedAt,
   reviewPrompts,
   shouldFetch,
@@ -127,7 +132,7 @@ import {
   summaryRules,
   waitingDays,
 } from '../paseo/shared/inbox'
-import type { PendingReview, PrDetail, SearchHit, Summary } from '../paseo/shared/inbox'
+import type { PendingReview, PrDetail, SearchHit, Summary, UnchangedRerequests } from '../paseo/shared/inbox'
 import { isLanguage, MESSAGES, pickLanguage } from '../paseo/shared/i18n'
 import { isSnoozed, keptNotes, matches, snoozeUntil } from '../paseo/shared/notes'
 import { hereFirst, isHere, liveSessions, mainCheckout, mappedPath, olderSessions, parseRepoPaths, placeOf, remember, repoOf, shouldReload, thisRepos, workingOn } from '../paseo/shared/sessions'
@@ -251,12 +256,13 @@ type Options = {
   autoReviewBacklog?: string
   autoReviewMaxTurns?: string
   autoReviewTools?: string
+  unchangedRerequests?: string
 }
 
 // A band count that goes down shows in the success color this long; no tween, nothing moves.
 const FLASH_MS = 250
 
-let config = { scope: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
+let config = { scope: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
 // Off by the motion option, or under auto by Claude Code's prefersReducedMotion setting.
 let isStill = false
 let lastBand: BandCounts | undefined
@@ -1198,7 +1204,7 @@ async function show($: EngineInterface, file: InboxFile) {
   // A stale file is about to be fetched again; taking it as the baseline would announce its news one by one after the fetch.
   if (isFirstLook && Date.now() - file.fetchedAt > config.refreshMs) return
   const last = isFirstLook ? await readJson($, shownFile(), {} as Shown) : undefined
-  const fresh = newArrivals(shownKeys ?? last?.reviews, file.items)
+  const fresh = newArrivals(shownKeys ?? last?.reviews, file.items, config.unchanged)
   const prNews = prs ? prAlerts(shownPrKeys ?? last?.prs, prs) : []
   const newIssues = issueList ? issueAlerts(shownIssueKeys ?? last?.issues, issueList) : []
   if (isFirstLook) {
@@ -1216,7 +1222,7 @@ async function show($: EngineInterface, file: InboxFile) {
     }
     if (newIssues.length > 3) toast($, m.toast.moreIssueAlerts(newIssues.length - 3))
   }
-  shownKeys = shownReady(file.items)
+  shownKeys = shownReady(file.items, config.unchanged)
   if (prs) shownPrKeys = prSeenKeys(prs)
   if (issueList) shownIssueKeys = issueList.map(issueKey)
   const shown: Shown = { reviews: shownKeys, prs: shownPrKeys, issues: shownIssueKeys }
@@ -1245,7 +1251,7 @@ async function show($: EngineInterface, file: InboxFile) {
 // What the band counts, after hides and snoozes: compared with the last count to flash a drop.
 async function bandNow($: EngineInterface): Promise<BandCounts> {
   const away = awayTests(await read($, hidden), await read($, notes), Date.now())
-  const reviews = (await read($, items)).filter(i => !i.isDraft && !away.review(i))
+  const reviews = (await read($, items)).filter(i => !i.isDraft && !away.review(i) && !isMuted(i, config.unchanged))
   const searches = bandSearchCount(searchGroups(m, (await read($, actions)).groups).groups, await read($, groupResults))
   return bandCounts(reviews.length, (await read($, mine)).filter(pr => !away.pr(pr)), (await read($, issues)).filter(i => !away.issue(i)), searches)
 }
@@ -1575,6 +1581,7 @@ export const register: Register = (on, options) => {
     motion: opts.motion === 'off' ? 'off' : 'auto',
     directActions: opts.directActions === 'on',
     reviewSkill: parseReviewSkill(opts.reviewSkill),
+    unchanged: parseUnchanged(opts.unchangedRerequests),
     auto: { isOn: opts.autoReview === 'on', daily: parseDaily(opts.autoReviewDaily), large: opts.autoReviewLarge !== 'off', backlog: opts.autoReviewBacklog !== 'off', settleMs: parseSettle(opts.autoReviewSettleMinutes) },
     autoModel: opts.autoReviewModel === 'opus' ? 'opus' : 'sonnet',
     autoVerify: opts.autoReviewVerify === 'on',
@@ -1733,7 +1740,7 @@ export const register: Register = (on, options) => {
       spinTimer = tickMs === undefined ? undefined : { ms: tickMs, timer: $.clock.every(tickMs, () => void update($, spin, n => n + 1)) }
     }
     const away = awayTests(await read($, hidden), await read($, notes), now)
-    const reviews = everything.filter(i => !i.isDraft && !away.review(i))
+    const reviews = everything.filter(i => !i.isDraft && !away.review(i) && !isMuted(i, config.unchanged))
     const band = await bandNow($)
     const counts = bandLabels(band, m, await read($, capped))
     if (counts.length === 0) return below
@@ -1824,7 +1831,7 @@ export const register: Register = (on, options) => {
     const asked = version !== undefined && (await read($, reloadAsked)) === version
     // This session's repositories come first in every group; the scope buttons narrow the tabs to them.
     const here = thisRepos(live[selfId], ghRepo)
-    const shownReviews = hereFirst(everything.filter(i => !away.review(i)), here)
+    const shownReviews = hereFirst(everything.filter(i => !away.review(i) && !isAwayUnchanged(i, config.unchanged)), here)
     const shownPrs = hereFirst(allPrs.filter(pr => !away.pr(pr)), here)
     const shownIssues = hereFirst(allIssues.filter(i => !away.issue(i)), here)
     const allShown = [...shownReviews, ...shownPrs, ...shownIssues]
@@ -1841,7 +1848,8 @@ export const register: Register = (on, options) => {
     // Size is known for review requests only, so the other tabs keep their own order under it.
     const chosen = await read($, sort)
     const order: Sort = chosen === 'size' && active !== 'review' ? 'default' : chosen
-    const sorted = <T,>(cards: T[]) => sortCards(cards, order)
+    // A muted request goes after the other cards in any order.
+    const sorted = <T extends object>(cards: T[]) => mutedLast(sortCards(cards, order), config.unchanged)
     const pageStarts = await read($, pages)
     // What the cards of one drawing may take, and what they took.
     let budget: Size = { nodes: Infinity, chars: Infinity, text: Infinity }
@@ -2173,7 +2181,7 @@ export const register: Register = (on, options) => {
                 {newDot(item.updatedAt)}
                 {item.repo} #{item.number}
                 {hereTag(item.repo)}
-                {item.isRerequest && <Text color="suggestion"> {m.card.rerequest}</Text>}
+                {item.isRerequest && <Text color="suggestion"> {isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : m.card.rerequest}</Text>}
               </Text>
               <Text dimColor>
                 <Text color={item.isDraft ? 'inactive' : days >= 3 ? ageColor(days) : undefined}>
@@ -2190,6 +2198,7 @@ export const register: Register = (on, options) => {
             </Text>
             {detailsLine(item)}
             {autoLine(item)}
+            {item.isRerequest && !!item.repliesSince && <Text color="suggestion">{m.card.repliesSince(item.repliesSince)}</Text>}
 
             {item.sinceLastReview && (
               <Box flexDirection="column" marginTop={1}>
@@ -2365,7 +2374,7 @@ export const register: Register = (on, options) => {
             : m.status.updated(minutes)
 
     const direct = myIssues.filter(i => i.kind !== 'reference')
-    const band = bandCounts(shownReviews.filter(i => !i.isDraft).length, shownPrs, shownIssues, bandSearchCount(groups, results))
+    const band = bandCounts(shownReviews.filter(i => !i.isDraft && !isMuted(i, config.unchanged)).length, shownPrs, shownIssues, bandSearchCount(groups, results))
     const isZero = state.kind === 'ready' && state.updatedAt !== undefined && Object.values(band).every(n => n === 0)
     const tabCards: { repo: string }[] = active === 'review' ? shownReviews : [...shownPrs, ...shownIssues]
     const unreadCount = `${openThreads.filter(t => t.unread).length}`
@@ -2388,7 +2397,7 @@ export const register: Register = (on, options) => {
       )
 
     // A category with a header that folds it, and `action` at the header's right; an empty one is left out.
-    const section = <T,>(id: string, label: string, cards: T[], render: (item: T) => RenderChildren, action?: RenderChildren) => {
+    const section = <T extends object>(id: string, label: string, cards: T[], render: (item: T) => RenderChildren, action?: RenderChildren) => {
       if (cards.length === 0) return undefined
       // The posted auto reviews are a log, newest first, whatever the cards' order.
       const list = id === 'review:auto' ? cards : sorted(cards)

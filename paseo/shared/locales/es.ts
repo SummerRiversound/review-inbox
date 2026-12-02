@@ -30,6 +30,8 @@ export const es: Messages = {
   },
   card: {
     rerequest: 'revisión solicitada de nuevo',
+    rerequestUnchanged: sha => `revisión solicitada de nuevo · sin commits nuevos desde mi revisión (${sha})`,
+    repliesSince: n => (n === 1 ? '1 respuesta en hilos desde mi revisión' : `${n} respuestas en hilos desde mi revisión`),
     waiting: (days: number) => count(days, 'día'),
     ago: (days: number) => (days === 0 ? 'hoy' : `hace ${count(days, 'día')}`),
     direct: 'solicitud directa',

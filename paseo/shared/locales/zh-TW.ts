@@ -28,6 +28,8 @@ export const zhTW: Messages = {
   },
   card: {
     rerequest: '已重新請求',
+    rerequestUnchanged: sha => `已重新請求 · 我審查 (${sha}) 後沒有新提交`,
+    repliesSince: n => `我審查後有 ${n} 則討論回覆`,
     waiting: days => `已等待 ${days} 天`,
     ago: days => (days === 0 ? '今天' : `${days} 天前`),
     direct: '直接請求',

@@ -3,7 +3,7 @@ import { SidebarRow, useToast } from '@getpaseo/plugin/client/ui'
 import { useEffect, useRef } from 'react'
 import { Text, View } from 'react-native'
 import { ageColor, newArrivals, shownReady, waitingDays } from '../shared/inbox'
-import { reviewGroups } from '../shared/view'
+import { counted } from '../shared/view'
 import { useInbox } from './inbox'
 import { useMessages } from './messages'
 
@@ -18,12 +18,11 @@ export function InboxSidebarItem({ theme, currentScreen, openScreen }: PluginSid
   const items = view?.items
   useEffect(() => {
     if (items === undefined || view?.fetchedAt == null) return
-    if (view.notifies !== true) for (const item of newArrivals(seen.current, items)) toast.show(`${m.toast.newRequest} · ${item.repo} #${item.number}`)
-    seen.current = shownReady(items)
-  }, [items, view?.fetchedAt, view?.notifies, toast, m])
+    if (view.notifies !== true) for (const item of newArrivals(seen.current, items, view.unchanged)) toast.show(`${m.toast.newRequest} · ${item.repo} #${item.number}`)
+    seen.current = shownReady(items, view.unchanged)
+  }, [items, view?.fetchedAt, view?.notifies, view?.unchanged, toast, m])
 
-  const groups = view === undefined ? undefined : reviewGroups(view)
-  const waiting = groups === undefined ? [] : [...groups.direct, ...groups.team]
+  const waiting = view === undefined ? [] : counted(view)
   const oldest = Math.max(-1, ...waiting.map(i => waitingDays(i.requestedAt, Date.now())))
   const tone = oldest < 0 ? 'subtle' : ageColor(oldest)
   const c = theme.colors
