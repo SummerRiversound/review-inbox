@@ -1,5 +1,5 @@
 import type { Capped, IssueItem, MyPr, MyPrState, Sort, TaskKind } from './types'
-import type { Messages } from './i18n'
+import { type Messages, MESSAGES } from './i18n'
 import { DETAILS_FIELDS, detailsOf, hasRequest } from './inbox'
 import type { GqlDetails } from './inbox'
 import { PAGE, PAGE_ARGS } from './pages'
@@ -104,8 +104,24 @@ export const ORDER: MyPrState[] = ['changes', 'ci-failing', 'conflict', 'waiting
 // Reviewers and bots (Codex among them) often post a must-fix finding as a plain comment, which GitHub's review decision never counts,
 // so a thread nobody resolved whose first line marks it P0, P1 or P2 asks for changes too; P3 is optional.
 const BLOCKING = /\bP[0-2]\b/
-const hasOpenFinding = (pr: GqlMyPr) =>
-  (pr.reviewThreads?.nodes ?? []).some(t => !t.isResolved && BLOCKING.test(t.comments.nodes[0]?.body.split('\n')[0] ?? ''))
+// A review written without P marks counts too when it carries the auto review's own marks for a blocker or major finding, in any language it
+// posts in: `**<severity> · ` opening a comment, or a `### <severity>` heading in a review body.
+const SEVERE = [...new Set(Object.values(MESSAGES).flatMap(m => [m.auto.severities.blocker, m.auto.severities.major]))]
+const isSevereMark = (line: string) => SEVERE.some(name => line.startsWith(`**${name} · `) || (/^#{1,6}\s/.test(line) && line.replace(/^#{1,6}\s+/, '') === name))
+const opensBlocking = (line: string) => BLOCKING.test(line) || isSevereMark(line)
+// A review body has no resolve button: each reviewer's latest review that says something stands until they review again.
+// A thread reply is a review of its own with an empty body, so it does not stand in for the review before it.
+const hasBlockingReview = (pr: GqlMyPr, me: string) => {
+  const latest = new Map<string, GqlMyPr['reviews']['nodes'][number]>()
+  for (const r of pr.reviews.nodes) {
+    const who = r.author?.login
+    if (!who || who === me || r.state === 'PENDING' || (r.state === 'COMMENTED' && !r.body?.trim())) continue
+    latest.set(who, r)
+  }
+  return [...latest.values()].some(r => r.state === 'COMMENTED' && (r.body ?? '').split('\n').some(line => /^\W*P[0-2]\b/u.test(line.trim()) || isSevereMark(line.trim())))
+}
+const hasOpenFinding = (pr: GqlMyPr, me: string) =>
+  (pr.reviewThreads?.nodes ?? []).some(t => !t.isResolved && opensBlocking(t.comments.nodes[0]?.body.split('\n')[0] ?? '')) || hasBlockingReview(pr, me)
 
 // GitHub leaves the review decision empty where the branch needs no approval, so each reviewer's latest verdict stands in.
 // latestReviews, unlike latestOpinionatedReviews, drops a reviewer I asked again, so an approval I asked to be redone waits as on the PR page.
@@ -115,13 +131,13 @@ const decisionOf = (pr: GqlMyPr) => {
   return states.includes('CHANGES_REQUESTED') ? 'CHANGES_REQUESTED' : states.includes('APPROVED') ? 'APPROVED' : null
 }
 
-export function myPrState(pr: GqlMyPr): MyPrState {
+export function myPrState(pr: GqlMyPr, me = ''): MyPrState {
   const decision = decisionOf(pr)
   const ci = pr.commits.nodes[0]?.commit.statusCheckRollup?.state
   if (pr.isDraft) return 'draft'
   // Nothing left for me: GitHub merges it once the queue's checks pass, or drops it back to a state that is.
   if (pr.isInMergeQueue) return 'queued'
-  if (decision === 'CHANGES_REQUESTED' || hasOpenFinding(pr)) return 'changes'
+  if (decision === 'CHANGES_REQUESTED' || hasOpenFinding(pr, me)) return 'changes'
   if (ci === 'FAILURE' || ci === 'ERROR') return 'ci-failing'
   // UNKNOWN is GitHub not having computed it yet, not a conflict.
   if (pr.mergeable === 'CONFLICTING') return 'conflict'
@@ -155,7 +171,7 @@ export function toMyPrs(prs: GqlMyPr[], me: string): MyPr[] {
       url: pr.url,
       createdAt: pr.createdAt,
       ...(pr.updatedAt ? { updatedAt: pr.updatedAt } : {}),
-      state: myPrState(pr),
+      state: myPrState(pr, me),
       ...(pr.headRefOid ? { headSha: pr.headRefOid } : {}),
       ...(pr.mergeStateStatus === 'BEHIND' ? { isBehind: true } : {}),
       ciPending: ['PENDING', 'EXPECTED'].includes(pr.commits.nodes[0]?.commit.statusCheckRollup?.state ?? ''),

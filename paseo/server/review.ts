@@ -1,6 +1,6 @@
 /// <reference types="node" />
-import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import {
   autoStates,
   type AutoSettings,
@@ -15,6 +15,8 @@ import {
   type GhReview,
   jsonLines,
   MAX_ATTEMPTS,
+  MAX_FILES,
+  type OpenPr,
   myReview,
   nextJob,
   parseReview,
@@ -25,9 +27,12 @@ import {
   reviewBody,
   reviewerPrompt,
   reviewerRules,
+  reviewProblem,
   reviewsArgs,
+  ruleDocPaths,
   runName,
   sinceArgs,
+  stackOf,
   startedToday,
   trackHeads,
   verifierPrompt,
@@ -40,7 +45,15 @@ import type { InboxConfig } from '../shared/settings'
 import type { AutoJob, AutoResult, AutoReviewFile, InboxFile, InboxItem, PostedReview } from '../shared/types'
 
 // One review run handed to an agent: its answer, the last message of its turn, or why there is none.
-export type Reviewer = (run: { folder: string; system: string; prompt: string; title: string; provider: string }) => Promise<{ answer: string } | { error: string }>
+// `check` says why an answer cannot stand, so the reviewer can correct it before its turn ends.
+export type Reviewer = (run: {
+  folder: string
+  system: string
+  prompt: string
+  title: string
+  provider: string
+  check: (answer: AutoResult) => string | undefined
+}) => Promise<{ answer: string } | { error: string }>
 
 export type ReviewDeps = {
   gh: Gh
@@ -61,6 +74,31 @@ export const autoSettings = (config: InboxConfig): AutoSettings => ({ isOn: conf
 // What a finished, failed or skipped run leaves on its job; the run's own fields are cleared.
 type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'result' | 'staleFrom'> & { posted?: PostedReview }
 const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, staleFrom: undefined }
+
+// The first lines of every task: nobody answers a permission request here, so the run folder is where to look.
+const runFolderFirst = (folder: string) =>
+  `Nobody can answer a permission request in this run: gh commands that change anything, and every command that writes, are refused. Read the run folder ${folder} first; it holds what GitHub has on this pull request.`
+
+// At most this many GitHub reads at once while the run folder is filled.
+const AT_ONCE = 8
+async function inTurns<T>(tasks: (() => Promise<T>)[]): Promise<T[]> {
+  const out: T[] = []
+  for (let i = 0; i < tasks.length; i += AT_ONCE) out.push(...(await Promise.all(tasks.slice(i, i + AT_ONCE).map(t => t()))))
+  return out
+}
+
+const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
+export const contentArgs = (repo: string, path: string, head: string) => ['api', '-H', 'Accept: application/vnd.github.raw', `repos/${repo}/contents/${encodePath(path)}?ref=${head}`]
+export const openPrsArgs = (repo: string) => ['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '200', '--json', 'number,title,url,baseRefName,headRefName']
+export const myCommentsArgs = (repo: string, number: number, login: string) => [
+  'api',
+  '--paginate',
+  `repos/${repo}/pulls/${number}/comments`,
+  '--jq',
+  `.[] | select(.user.login == ${JSON.stringify(login)}) | {url: .html_url, path, line: (.line // .original_line), conclusion: (.body | split("\\n")[0])} | tojson`,
+]
+// The lower pull requests of a stack whose comments of mine are read: the nearest ones.
+const STACK_READS = 5
 
 // The mod's auto review, run by the Paseo daemon: one review at a time, under the daily limit, by an agent
 // that has every tool of the person's setup. The plugin, not the agent, makes the pending review.
@@ -109,15 +147,51 @@ export function createAutoReview(deps: ReviewDeps) {
       const context = (
         await Promise.all(CONTEXT_FILES.map(({ name }) => deps.gh(asks[name], env).then(async text => (await writeFile(join(folder, name), text), [name]), () => [])))
       ).flat()
+      // The changed files and the rule documents at the head, read one by one: a shallow fetch, not a checkout.
+      const description = await readFile(join(folder, 'description.md'), 'utf8').catch(() => '')
+      const wanted = [...new Set([...files.slice(0, MAX_FILES).map(f => f.filename), ...ruleDocPaths(await readFile(join(folder, 'pr.diff'), 'utf8'), description)])]
+      const fetched = await inTurns(
+        wanted
+          .filter(path => !path.split('/').includes('..'))
+          .map(path => async () => {
+            const text = await deps.gh(contentArgs(item.repo, path, head), env).catch(() => undefined)
+            if (text === undefined) return false
+            await mkdir(dirname(join(folder, 'repo', path)), { recursive: true })
+            await writeFile(join(folder, 'repo', path), text)
+            return true
+          }),
+      )
+      // The stack this pull request is part of, with my comments on the ones below it, so a shared cause is raised once.
+      const stack = await (async () => {
+        const open = JSON.parse(await deps.gh(openPrsArgs(item.repo), env)) as OpenPr[]
+        const { below, above } = stackOf(open, item.number)
+        if (below.length + above.length === 0) return false
+        const card = ({ number, title, url }: OpenPr) => ({ number, title, url })
+        const lower = await inTurns(
+          below.slice(0, STACK_READS).map(pr => async () => ({ ...card(pr), myComments: jsonLines(await deps.gh(myCommentsArgs(item.repo, pr.number, login), env).catch(() => '')) })),
+        )
+        await writeFile(join(folder, 'stack.json'), JSON.stringify({ below: lower, above: above.map(card) }, null, 2))
+        return true
+      })().catch(() => false)
       const names = parseSeverityNames(config.severityNames, m.auto.severities)
+      const check = (answer: AutoResult) => reviewProblem(answer, names)
       const instructions = config.instructions.trim()
-      const facts = { folder, hasCheckout: false, context, language: m.model.language, severities: names, ...(instructions ? { instructions } : {}) }
+      const facts = {
+        folder,
+        hasCheckout: false,
+        hasFiles: fetched.some(Boolean),
+        context: [...context, ...(stack ? ['stack.json'] : [])],
+        language: m.model.language,
+        severities: names,
+        ...(instructions ? { instructions } : {}),
+      }
       const skills = config.skills.trim() ? `Before you review, load and follow these skills: ${config.skills.trim()}.` : ''
       const ask = async (prompt: string, title: string): Promise<AutoResult> => {
-        const out = await deps.reviewer({ folder, system: reviewerRules('all'), prompt: [prompt, skills].filter(Boolean).join('\n'), title, provider: config.reviewer })
+        const out = await deps.reviewer({ folder, system: reviewerRules('daemon'), prompt: [runFolderFirst(folder), prompt, skills].filter(Boolean).join('\n'), title, provider: config.reviewer, check })
         if ('error' in out) throw new Error(out.error)
         const answer = parseReview(out.answer)
-        if (!answer) throw new Error(m.auto.unreadable)
+        const problem = answer && check(answer)
+        if (!answer || problem) throw new Error(problem ? `${m.auto.unreadable}: ${problem}` : m.auto.unreadable)
         return answer
       }
       // Counted as the reviewer starts, as the mod counts a spawned reviewer: a run GitHub stopped before this costs nothing.
@@ -170,8 +244,9 @@ export function createAutoReview(deps: ReviewDeps) {
     const outcome = await run(config, item, job.prev).catch((error: unknown): Outcome => {
       const attempts = (job.attempts ?? 0) + 1
       const message = error instanceof Error ? error.message : String(error)
-      // Once more while attempts remain, else the job says why.
-      return attempts < MAX_ATTEMPTS ? { status: undefined, attempts } : { status: 'failed', attempts, error: message }
+      console.error(`[review-inbox] auto review of ${key} failed (attempt ${attempts}):`, message)
+      // Once more while attempts remain, else the job says why; either way the job keeps the reason.
+      return attempts < MAX_ATTEMPTS ? { status: undefined, attempts, error: message } : { status: 'failed', attempts, error: message }
     })
     const { posted, ...fields } = outcome
     await setJob(config, key, item.headSha, { ...IDLE, ...fields })

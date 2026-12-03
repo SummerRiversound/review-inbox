@@ -8,6 +8,8 @@ A release is not done until all four steps are:
 3. `claude plugin marketplace update review-inbox`
 4. `claude plugin update review-inbox@review-inbox`, which applies after a restart.
 
+A release that changes how my PRs are judged (`paseo/shared/tabs.ts`) is checked against GitHub before step 1: open My work and compare every open PR of mine with its page on GitHub (approved, changes requested, conflict, draft, waiting). A PR that reads differently is a bug to fix, and its state goes into `tests/tabs.test.ts` as a case.
+
 ## Pictures in the README
 
 The pictures are recordings and screenshots of the drawer, and nothing in the repo makes them: when the drawer's wording, a button or a tab changes, re-record by hand. A release that changes what a picture shows (a button name, a tab, a label the README text also names) is not ready until the picture matches.
