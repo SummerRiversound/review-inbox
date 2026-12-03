@@ -80,6 +80,21 @@ test('a review written without P marks asks for changes by its blocker or major 
   expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'changes', 2: 'changes', 3: 'approved', 4: 'changes', 5: 'waiting', 6: 'changes', 7: 'waiting' })
 })
 
+test('a review body asks for changes only by a mark that opens its line, and only while a thread it opened is still unresolved', async () => {
+  const said = (login: string, body: string, id?: string) => ({ ...review(login), body, ...(id ? { id } : {}) })
+  const opened = (reviewId: string, isResolved: boolean) => ({ isResolved, comments: { nodes: [{ body: 'Keep the base', pullRequestReview: { id: reviewId } }] } })
+  const table = '| 💡 P2 수정 권장 | 1 |'
+  const prs = toMyPrs([
+    // Saying no P1 issue was found names P1 mid-sentence; it is not a finding.
+    gqlPr({ number: 1, reviews: { nodes: [said('bob', '- 확인된 P1/P2/P3 문제는 없습니다.')] } }),
+    gqlPr({ number: 2, reviews: { nodes: [said('bob', table, 'r1')] }, reviewThreads: { nodes: [opened('r1', true)] } }),
+    gqlPr({ number: 3, reviews: { nodes: [said('bob', table, 'r1')] }, reviewThreads: { nodes: [opened('r1', true), opened('r1', false)] } }),
+    // A body whose findings have no thread of their own stands, whatever another review's threads say.
+    gqlPr({ number: 4, reviews: { nodes: [said('bob', table, 'r1')] }, reviewThreads: { nodes: [opened('r0', true)] } }),
+  ], 'me')
+  expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'waiting', 2: 'waiting', 3: 'changes', 4: 'changes' })
+})
+
 test('where GitHub gives no review decision, as on a branch needing no approval, each reviewer\'s latest verdict decides', async () => {
   const latest = (number: number, ...states: string[]) =>
     gqlPr({ number, latestReviews: { nodes: states.map(state => ({ state })) } })

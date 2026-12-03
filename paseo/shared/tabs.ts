@@ -21,9 +21,9 @@ export type GqlMyPr = Item & Body & GqlDetails & {
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
   commits: { nodes: { commit: { committedDate: string; statusCheckRollup: { state: string } | null } }[] }
-  reviews: { nodes: { state: string; submittedAt: string | null; body?: string | null; author: { login: string } | null }[] }
+  reviews: { nodes: { id?: string; state: string; submittedAt: string | null; body?: string | null; author: { login: string } | null }[] }
   latestReviews?: { nodes: { state: string }[] }
-  reviewThreads?: { nodes: { isResolved: boolean; comments: { nodes: { body: string }[] } }[] }
+  reviewThreads?: { nodes: { isResolved: boolean; comments: { nodes: { body: string; pullRequestReview?: { id: string } | null }[] } }[] }
 }
 
 export type GqlTouched = Item & Body & GqlDetails & { updatedAt: string }
@@ -46,9 +46,9 @@ export const TAB_QUERIES = {
     number title url body headRefName baseRefName isDraft createdAt updatedAt isInMergeQueue headRefOid mergeStateStatus repository { nameWithOwner defaultBranchRef { name } } reviewDecision mergeable
     ${DETAILS_FIELDS}
     commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
-    reviews(last: 30) { nodes { state submittedAt body author { login } } }
+    reviews(last: 30) { nodes { id state submittedAt body author { login } } }
     latestReviews(first: 50) { nodes { state } }
-    reviewThreads(first: 100) { nodes { isResolved comments(first: 1) { nodes { body } } } } }`),
+    reviewThreads(first: 100) { nodes { isResolved comments(first: 1) { nodes { body pullRequestReview { id } } } } } }`),
   assigned: tabSearch(`... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }`),
   mentioned: tabSearch(
     `... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }
@@ -108,8 +108,11 @@ const BLOCKING = /\bP[0-2]\b/
 // posts in: `**<severity> · ` opening a comment, or a `### <severity>` heading in a review body.
 const SEVERE = [...new Set(Object.values(MESSAGES).flatMap(m => [m.auto.severities.blocker, m.auto.severities.major]))]
 const isSevereMark = (line: string) => SEVERE.some(name => line.startsWith(`**${name} · `) || (/^#{1,6}\s/.test(line) && line.replace(/^#{1,6}\s+/, '') === name))
+// Only symbols, emoji or table pipes may come before the mark: \W also matches Hangul, which read "확인된 P1 문제는 없습니다" as a P1.
+const PRIORITY_MARK = /^[\p{P}\p{S}\p{M}\s]*P[0-2]\b/u
 const opensBlocking = (line: string) => BLOCKING.test(line) || isSevereMark(line)
-// A review body has no resolve button: each reviewer's latest review that says something stands until they review again.
+// A review body has no resolve button: each reviewer's latest review that says something stands until they review again,
+// or until every thread that review opened is resolved, as when the body only tallies the findings it posted as threads.
 // A thread reply is a review of its own with an empty body, so it does not stand in for the review before it.
 const hasBlockingReview = (pr: GqlMyPr, me: string) => {
   const latest = new Map<string, GqlMyPr['reviews']['nodes'][number]>()
@@ -118,7 +121,12 @@ const hasBlockingReview = (pr: GqlMyPr, me: string) => {
     if (!who || who === me || r.state === 'PENDING' || (r.state === 'COMMENTED' && !r.body?.trim())) continue
     latest.set(who, r)
   }
-  return [...latest.values()].some(r => r.state === 'COMMENTED' && (r.body ?? '').split('\n').some(line => /^\W*P[0-2]\b/u.test(line.trim()) || isSevereMark(line.trim())))
+  const threads = pr.reviewThreads?.nodes ?? []
+  const answered = (r: GqlMyPr['reviews']['nodes'][number]) => {
+    const own = threads.filter(t => r.id && t.comments.nodes[0]?.pullRequestReview?.id === r.id)
+    return own.length > 0 && own.every(t => t.isResolved)
+  }
+  return [...latest.values()].some(r => r.state === 'COMMENTED' && !answered(r) && (r.body ?? '').split('\n').some(line => PRIORITY_MARK.test(line.trim()) || isSevereMark(line.trim())))
 }
 const hasOpenFinding = (pr: GqlMyPr, me: string) =>
   (pr.reviewThreads?.nodes ?? []).some(t => !t.isResolved && opensBlocking(t.comments.nodes[0]?.body.split('\n')[0] ?? '')) || hasBlockingReview(pr, me)
