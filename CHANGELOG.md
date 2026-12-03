@@ -2,6 +2,13 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.36.2 — 2026-12-04
+
+### Fixed
+
+- My PRs no longer read as changes requested for a review that says it found no P1 issue. A P0-P2 mark in a review body counts only when nothing but symbols, emoji or spaces comes before it on its line.
+- A review body that lists findings it also posted as threads stops asking for changes once every one of those threads is resolved, instead of standing until that reviewer reviews again.
+
 ## 0.36.1 — 2026-12-03
 
 ### Fixed
