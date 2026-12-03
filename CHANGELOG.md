@@ -2,6 +2,16 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.36.1 — 2026-12-03
+
+### Fixed
+
+- Auto review counts only its own findings toward the verdict. Other reviewers' open findings and failing or running checks are stated on the summary's second line as facts, and a review no longer says what its verdict would become if something turned out true. A rule the reviewer cannot read becomes a question that does not block, and the review approves.
+- An auto review answer whose verdict does not follow from its own findings, or whose verdict line counts more or fewer findings than it has, is read as no answer and tried once more.
+- In a stack of PRs, a cause shared across the stack is raised once, on the lowest PR, and linked from the ones above.
+- My PRs read as changes requested when a review without P marks carries auto review's own blocker or major marks, until the thread is resolved or that reviewer reviews again.
+- Paseo plugin: before the reviewer starts, its folder holds the PR state, the changed files and the rule documents at the head, and the stack around the PR, so it no longer stalls on permission requests nobody can answer. It may read that folder and run read-only `gh`, `rg` and `jq`; anything else is refused. It answers through a checked tool, and a failed answer is recorded on the job before the retry.
+
 ## 0.36.0 — 2026-12-02
 
 ### Added
