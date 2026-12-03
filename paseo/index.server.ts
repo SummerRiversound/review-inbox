@@ -1,5 +1,5 @@
 import type { PluginHandlerContext, PluginServerContext } from '@getpaseo/plugin/server'
-import { paseoReviewer } from './server/agent'
+import { paseoReviewer, reviewTools } from './server/agent'
 import { gh, ghEnv } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { announce, type Notice } from './server/notify'
@@ -48,9 +48,12 @@ export default function contribute(server: PluginServerContext) {
   }
 
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
+  // An auto reviewer opened in its run folder also gets the tool it answers with.
   server.addHook('agent.open.before', async ({ request }, { paseo }) => {
     keep(paseo)
-    return request.provider === 'claude' ? { ...request, env: { ...request.env, [PASEO_ENV]: '1' } } : request
+    const tools = reviewTools(request.cwd)
+    const marked = request.provider === 'claude' ? { ...request, env: { ...request.env, [PASEO_ENV]: '1' } } : request
+    return tools.length > 0 ? { ...marked, tools: [...request.tools, ...tools] } : marked
   })
   server.addHook('agent.turn.after', async (_, { paseo }) => keep(paseo))
 

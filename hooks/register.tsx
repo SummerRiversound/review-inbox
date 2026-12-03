@@ -71,6 +71,7 @@ import {
   TURNS_DEFAULT,
   parseSeverityNames,
   parseReview,
+  reviewProblem,
   parseSkills,
   placeFindings,
   reviewBody,
@@ -978,7 +979,9 @@ async function finishRun($: EngineInterface, agentId: string, answer: string, to
     await removeRun($, job)
     return void (await setJob($, key, { ...IDLE, status: 'failed', error: m.auto.stopped }, job.headSha))
   }
-  const result = parseReview(answer)
+  // An answer whose verdict or counts its own findings do not bear out is read as no answer, and tried again.
+  const parsed = parseReview(answer)
+  const result = parsed && !reviewProblem(parsed, severityNames()) ? parsed : undefined
   if (!result) {
     const rows = await $.session.messages({ agentId }).catch(() => undefined)
     return Array.isArray(rows) && ranOutOfTurns(rows) ? failRun($, key, m.auto.turnLimit(config.autoTurns), true) : failRun($, key, m.auto.unreadable)

@@ -32,6 +32,10 @@ import {
   reviewBody,
   reviewerPrompt,
   reviewerSpec,
+  reviewProblem,
+  ruleDocPaths,
+  stackOf,
+  SUBMIT_TOOL,
   setupList,
   settingRowKey,
   verifierPrompt,
@@ -357,8 +361,10 @@ test('the task hands over what the card flagged to check, what GitHub has on the
 })
 
 test('the run folder gets the description, the conversation, the line comments and the checks at the head, each from its own gh call', () => {
-  expect(CONTEXT_FILES.map(f => f.name)).toEqual(['description.md', 'conversation.json', 'line-comments.jsonl', 'checks.json'])
+  expect(CONTEXT_FILES.map(f => f.name)).toEqual(['pr.json', 'description.md', 'conversation.json', 'line-comments.jsonl', 'checks.json'])
   const args = contextArgs({ repo: 'o/r', number: 5 }, 'h5')
+  expect(args['pr.json'].slice(0, 5)).toEqual(['pr', 'view', '5', '--repo', 'o/r'])
+  expect(['state', 'mergedAt', 'baseRefName', 'headRefOid', 'mergeable'].every(f => args['pr.json'][6]!.split(',').includes(f))).toBe(true)
   expect(args['description.md']).toEqual(['pr', 'view', '5', '--repo', 'o/r', '--json', 'body', '--jq', '.body'])
   expect(args['checks.json'][1]).toBe('repos/o/r/commits/h5/check-runs')
 })
@@ -418,7 +424,7 @@ test('the built-in rules carry a way to review and a way to write for the reader
   expect(REVIEWER_RULES.includes('Read the code each finding points to again before you keep it')).toBe(true)
   expect(REVIEWER_RULES.includes('blocker: hard to undo after merging or harmful in production')).toBe(true)
   expect(REVIEWER_RULES.includes('A blocker is closed in this pull request')).toBe(true)
-  expect(REVIEWER_RULES.includes('counting only the severities that call for the verdict')).toBe(true)
+  expect(REVIEWER_RULES.includes('counting only your own findings of the severities that call for the verdict')).toBe(true)
   // How to write: the verdict alone on the first line without a greeting, a conclusion line then its reason a finding, what breaks and what to decide rather than how the code works, no file or line on a comment that already sits on the code, no account of the work.
   expect(REVIEWER_RULES.includes("The summary's first line is the verdict alone, in bold, as your own decision and with no greeting")).toBe(true)
   expect(REVIEWER_RULES.includes('Each finding body puts its conclusion alone on the first line')).toBe(true)
@@ -432,7 +438,7 @@ test('the built-in rules carry a way to review and a way to write for the reader
 
 test('the built-in rules keep to what this pull request must fix', () => {
   expect(REVIEWER_RULES.includes('first check whether each finding of my last review is closed in the code')).toBe(true)
-  expect(REVIEWER_RULES.includes('what another reviewer or bot already raised on the same line, though an open blocker of theirs still counts toward your verdict')).toBe(true)
+  expect(REVIEWER_RULES.includes('what another reviewer or bot already raised on the same line.')).toBe(true)
   expect(REVIEWER_RULES.includes('what the description defers to a later pull request or issue')).toBe(true)
   expect(REVIEWER_RULES.includes('a problem that predates it, unless the change breaks what it promises')).toBe(true)
   expect(REVIEWER_RULES.includes('A merge conflict with the base branch is not a finding')).toBe(true)
@@ -490,4 +496,73 @@ test('a setting is written to its own /config row, which carries the marketplace
   expect(settingRowKey(['review-inbox@fork.autoReviewModel', 'review-inbox@review-inbox.autoReviewModel'], 'autoReviewModel')).toBe('review-inbox@review-inbox.autoReviewModel')
   expect(settingRowKey(['review-inbox@fork.autoReviewModel'], 'autoReviewModel')).toBe('review-inbox@fork.autoReviewModel')
   expect(settingRowKey(['review-inbox@fork.autoReviewTools'], 'autoReviewModel')).toBe('review-inbox.autoReviewModel')
+})
+
+test('the verdict counts only my own findings: other reviewers and the checks go on the second line as facts, and no verdict is conditional', () => {
+  expect(REVIEWER_RULES.includes("verdict: counts only your own findings, never another reviewer's or the checks")).toBe(true)
+  expect(REVIEWER_RULES.includes('the second line states as plain facts what the verdict does not count')).toBe(true)
+  expect(REVIEWER_RULES.includes('Never write a conditional verdict')).toBe(true)
+  expect(REVIEWER_RULES.includes('open blocker')).toBe(false)
+  expect(REVIEWER_RULES.includes('"comment" |')).toBe(false)
+})
+
+test('a rule the reviewer cannot read itself becomes a question that does not block, not a grade taken from a quote of it', () => {
+  expect(REVIEWER_RULES.includes("is not taken from another reviewer's quote of it or from the description's claims")).toBe(true)
+  expect(REVIEWER_RULES.includes('which does not block, and the review approves')).toBe(true)
+})
+
+test('the daemon reviewer answers through the submit tool, with any remark in its note, and is told what is blocked', () => {
+  const daemon = reviewerRules('daemon')
+  expect(daemon.includes(`calling the ${SUBMIT_TOOL} tool once`)).toBe(true)
+  expect(daemon.includes('in note, which is never posted')).toBe(true)
+  expect(daemon.includes('Nobody can answer a permission request')).toBe(true)
+  expect(daemon.includes('Reply with one JSON object')).toBe(false)
+  expect(REVIEWER_RULES.includes(SUBMIT_TOOL)).toBe(false)
+})
+
+test('a stacked pull request is told to raise a shared cause once, on the lowest one, and to link it higher up', () => {
+  expect(REVIEWER_RULES.includes('A cause shared across the stack is raised once, on the lowest pull request')).toBe(true)
+  expect(REVIEWER_RULES.includes('one line in the summary links that comment instead')).toBe(true)
+})
+
+const names = { blocker: 'blocker', major: 'major', minor: 'minor', nit: 'nit' }
+const finding = (severity: 'blocker' | 'major' | 'minor' | 'nit') => ({ severity, path: 'a.ts', line: 1, body: 'x' })
+
+test('an answer whose verdict does not follow from its own findings is refused', () => {
+  expect(reviewProblem({ verdict: 'request-changes', summary: '**Requesting changes.**', findings: [finding('minor')] }, names)).toBeDefined()
+  expect(reviewProblem({ verdict: 'approve', summary: '**Approving.**', findings: [finding('major')] }, names)).toBeDefined()
+  expect(reviewProblem({ verdict: 'approve', summary: '**Approving.**', findings: [finding('minor'), finding('nit')] }, names)).toBeUndefined()
+  expect(reviewProblem({ verdict: 'request-changes', summary: '**Requesting changes (1 blocker).**', findings: [finding('blocker'), finding('minor')] }, names)).toBeUndefined()
+})
+
+test("a verdict line that counts another reviewer's findings as mine is refused, whichever side of the name the count stands", () => {
+  expect(reviewProblem({ verdict: 'request-changes', summary: '**Requesting changes (2 blockers).**', findings: [finding('blocker')] }, names)).toBeDefined()
+  const ko = { blocker: '블로커', major: '결정 필요', minor: '보완', nit: 'nit' }
+  expect(reviewProblem({ verdict: 'request-changes', summary: '**변경 요청 (블로커 1건, 결정 필요 2건).**', findings: [finding('blocker'), finding('major'), finding('major')] }, ko)).toBeUndefined()
+  expect(reviewProblem({ verdict: 'request-changes', summary: '**변경 요청 (블로커 1건 결정 필요 2건).**', findings: [finding('blocker'), finding('major'), finding('major')] }, ko)).toBeUndefined()
+  expect(reviewProblem({ verdict: 'request-changes', summary: '**변경 요청 (결정 필요 1건).**', findings: [finding('major'), finding('major')] }, ko)).toBeDefined()
+})
+
+test('a stack is read from base and head branches: the ones below run down to the lowest, nearest first, and the ones above are every one built on it', () => {
+  const pr = (number: number, base: string, head: string) => ({ number, title: `t${number}`, url: `u${number}`, baseRefName: base, headRefName: head })
+  const open = [pr(1, 'main', 'a'), pr(2, 'a', 'b'), pr(3, 'b', 'c'), pr(4, 'c', 'd'), pr(5, 'main', 'x'), pr(6, 'b', 'e')]
+  const at = (n: number) => {
+    const { below, above } = stackOf(open, n)
+    return { below: below.map(p => p.number), above: above.map(p => p.number) }
+  }
+  expect(at(3)).toEqual({ below: [2, 1], above: [4] })
+  expect(at(1)).toEqual({ below: [], above: [2, 3, 6, 4] })
+  expect(at(5)).toEqual({ below: [], above: [] })
+  // Two pull requests whose branches point at each other do not loop.
+  expect(stackOf([pr(7, 'p', 'q'), pr(8, 'q', 'p')], 7)).toEqual({ below: [pr(8, 'q', 'p')], above: [] })
+})
+
+test('the rule documents fetched are the root ones and the decision records the diff or description names by path', () => {
+  const diff = 'diff --git a/docs/adr/0007-retry.md b/docs/adr/0007-retry.md\n+See `docs/decisions/cache.md` and ../secret/adr.md'
+  const paths = ruleDocPaths(diff, 'Follows (docs/ADR-0003-auth.md).')
+  expect(paths.slice(0, 4)).toEqual(['AGENTS.md', 'CLAUDE.md', 'CODING_GUIDELINES.md', 'CONTRIBUTING.md'])
+  expect(paths.includes('docs/adr/0007-retry.md')).toBe(true)
+  expect(paths.includes('docs/decisions/cache.md')).toBe(true)
+  expect(paths.includes('docs/ADR-0003-auth.md')).toBe(true)
+  expect(paths.some(p => p.includes('..'))).toBe(false)
 })

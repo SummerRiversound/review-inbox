@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createAutoReview, type Reviewer } from '../server/review'
+import { SUBMIT_TOOL } from '../shared/autoreview'
 import type { Gh } from '../shared/fetch'
 import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
 import type { AutoReviewFile, InboxItem } from '../shared/types'
@@ -281,4 +282,59 @@ test('a pending review on an older commit stays mine when reviews are left pendi
     assert.equal(runs.length + created.length + deleted.length, 0)
     assert.equal(s.auto().jobs['o/r#1']!.status, 'stale')
   }
+})
+
+test('before the reviewer starts, the run folder holds the PR state, the changed files and rule documents at the head, and the stack below it', async () => {
+  const base = github()
+  const gh: Gh = async (args, env, stdin) => {
+    const call = args.join(' ')
+    if (call.startsWith('pr view 1 --repo o/r --json state,')) return '{"state":"OPEN","mergedAt":null,"baseRefName":"feat/a"}'
+    if (call === 'api -H Accept: application/vnd.github.raw repos/o/r/contents/a.ts?ref=head1') return 'export const a = 1\n'
+    if (call === 'api -H Accept: application/vnd.github.raw repos/o/r/contents/AGENTS.md?ref=head1') return 'Never mock our own components.\n'
+    if (call.startsWith('pr list --repo o/r --state open')) {
+      const pr = (number: number, baseRefName: string, headRefName: string) => ({ number, title: `PR ${number}`, url: `u${number}`, baseRefName, headRefName })
+      return JSON.stringify([pr(9, 'main', 'feat/a'), pr(1, 'feat/a', 'feat/b'), pr(4, 'main', 'other')])
+    }
+    if (call.startsWith('api --paginate repos/o/r/pulls/9/comments')) return '{"url":"c9","path":"a.ts","line":1,"conclusion":"Assert before the value is used"}\n'
+    return base.gh(args, env, stdin)
+  }
+  const seen: { system: string; prompt: string; files: Record<string, string | undefined> } [] = []
+  const read = (folder: string, path: string) => (existsSync(join(folder, path)) ? readFileSync(join(folder, path), 'utf8') : undefined)
+  const reviewer: Reviewer = async run => {
+    seen.push({ system: run.system, prompt: run.prompt, files: Object.fromEntries(['pr.json', 'repo/a.ts', 'repo/AGENTS.md', 'repo/CLAUDE.md', 'stack.json'].map(p => [p, read(run.folder, p)])) })
+    return { answer: ANSWER }
+  }
+  const s = setup([item(1)], {}, gh, reviewer)
+  await s.tick()
+
+  const [run] = seen
+  assert.match(run!.files['pr.json']!, /"baseRefName":"feat\/a"/)
+  assert.equal(run!.files['repo/a.ts'], 'export const a = 1\n')
+  assert.equal(run!.files['repo/AGENTS.md'], 'Never mock our own components.\n')
+  assert.equal(run!.files['repo/CLAUDE.md'], undefined)
+  const stack = JSON.parse(run!.files['stack.json']!)
+  assert.deepEqual(stack.below.map((p: { number: number }) => p.number), [9])
+  assert.equal(stack.below[0].myComments[0].url, 'c9')
+  assert.deepEqual(stack.above, [])
+  // The task opens with what is blocked and where to read, and names the fetched files.
+  assert.match(run!.prompt.split('\n')[0]!, /^Nobody can answer a permission request in this run: .*Read the run folder .+ first/)
+  assert.match(run!.prompt, /stack\.json \(/)
+  assert.match(run!.prompt, /the rest of the repository is not there/)
+  assert.ok(run!.system.includes(SUBMIT_TOOL))
+})
+
+test('an answer whose verdict line counts more than its own findings is a failure the job records, and is tried once more', async () => {
+  const { gh, created } = github()
+  const counted = JSON.stringify({ verdict: 'request-changes', summary: '**Requesting changes (2 major).**', findings: [{ severity: 'major', path: 'a.ts', line: 1, body: 'Decide the retry budget' }] })
+  const { reviewer, runs } = reviewerSaying({ answer: counted }, { answer: CHANGES })
+  const s = setup([item(1)], {}, gh, reviewer)
+  await s.tick()
+  const job = s.auto().jobs['o/r#1']!
+  assert.equal(job.attempts, 1)
+  assert.match(job.error ?? '', /counts 2 major but there are 1/)
+  assert.equal(created.length, 0)
+  await s.tick()
+  assert.equal(runs.length, 2)
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+  assert.equal(s.auto().jobs['o/r#1']!.error, undefined)
 })
