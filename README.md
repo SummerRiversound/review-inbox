@@ -289,7 +289,7 @@ The mod reaches GitHub only through your own `gh`, sends PR text to Claude to wr
 - **Reads environment variables**: `CLAUDE_CONFIG_DIR`, `HOME` and `USERPROFILE` to find that folder; `GH_REPO` to know this session's repository, as `gh` does; `LC_ALL`, `LC_MESSAGES` and `LANG` only when `language` is `auto`. It sets none.
 - **Reads Claude Code settings**: the `language` key only when `language` is `auto`, and the `prefersReducedMotion` key only when `motion` is `auto`.
 - **Reads and fills your prompt** only around the drawer: it reads the draft when the drawer opens, to mark the PRs it already asks for, and when the drawer closes it adds the requests for the PRs you added, on new lines after the draft.
-- **Changes its own settings** only when you ask: a value you pick under `Settings ▸` is written with `$.config.set`, as `/config` writes it. It adds two tools Claude can call, `auto_review_settings` to read the auto review settings and `set_auto_review_setting` to change one, which refuses a setting or value the list does not have.
+- **Changes its own settings** only when you ask: a value you pick under `Settings ▸` is written with `$.config.set`, as `/config` writes it. It adds two tools Claude can call, `auto_review_settings` to read the auto review settings and `set_auto_review_setting` to change one, which refuses a setting or value the list does not have. In a session whose `/config` lists no plugin rows (`claude -p`, an app or SDK host), `set_auto_review_setting` saves the value with `claude plugin configure <id> --values-stdin` instead, finding `<id>` with `claude plugin list --json`; the new value applies once Claude Code restarts.
 
 ## How it works
 

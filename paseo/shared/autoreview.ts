@@ -279,11 +279,20 @@ export type AutoSettingKey = (typeof AUTO_SETTINGS)[number]['key']
 export const choicesOf = (setting: (typeof AUTO_SETTINGS)[number]) => (setting.takes.includes(' | ') ? setting.takes.split(' | ') : undefined)
 
 // The /config row of a field: `review-inbox.<field>`, or `review-inbox@<marketplace>.<field>` when another plugin named review-inbox is also on; the published marketplace's row wins over a fork's.
-export function settingRowKey(keys: readonly string[], field: string): string {
+// None in a session whose /config lists no plugin rows (`claude -p`, an app or SDK host).
+export function settingRowKey(keys: readonly string[], field: string): string | undefined {
   const plain = `review-inbox.${field}`
   if (keys.includes(plain)) return plain
   const own = keys.filter(k => k.startsWith('review-inbox@') && k.endsWith(`.${field}`))
-  return own.find(k => k.startsWith('review-inbox@review-inbox.')) ?? own[0] ?? plain
+  return own.find(k => k.startsWith('review-inbox@review-inbox.')) ?? own[0]
+}
+
+// The id `claude plugin configure` takes, from `claude plugin list --json`: the review-inbox that is on, the published marketplace's before a fork's.
+export function installedId(listJson: string): string | undefined {
+  const on = (JSON.parse(listJson) as { id: string; enabled?: boolean; projectEnabled?: boolean }[])
+    .filter(p => p.id.startsWith('review-inbox@') && (p.enabled || p.projectEnabled))
+    .map(p => p.id)
+  return on.find(id => id === 'review-inbox@review-inbox') ?? on[0]
 }
 
 // One line a setting; the engine hands an unset one over as its default, so a value equal to it is marked as the default.

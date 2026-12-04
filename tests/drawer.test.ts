@@ -1172,6 +1172,37 @@ test('the set tool changes a setting the way /config does and refuses a setting 
   await ui.unmount()
 })
 
+test('in a session whose /config lists no plugin rows the set tool saves the setting with claude plugin configure, for after a restart', async ($, on) => {
+  const sets: string[] = []
+  on('config.set', async ($, e) => {
+    sets.push(e.key)
+    return { deny: `no /config row with key ${e.key}` }
+  })
+  on('config.list', async () => ({ value: [{ key: 'theme', label: 'Theme', kind: 'choice', value: 'dark', provider: { plugin: 'engine', tier: 'core' }, isLocked: false }] }))
+  const saved: { args: string; stdin?: string }[] = []
+  const installed = JSON.stringify([
+    { id: 'review-inbox@old', enabled: false },
+    { id: 'other@review-inbox', enabled: true },
+    { id: 'review-inbox@review-inbox', enabled: true },
+  ])
+  const run = (args: string, stdin?: string) => {
+    if (args === 'claude plugin list --json') return { exitCode: 0, stdout: installed }
+    if (!args.startsWith('claude plugin configure')) return undefined
+    saved.push({ args, stdin })
+    return stdin?.includes('"999"') ? { exitCode: 1, stderr: 'Failed to save configuration: Auto review wait must be one of: 0, 10, 30, 60, 120\n' } : { exitCode: 0, stdout: 'Configuration saved.' }
+  }
+  const ui = await opened($, on, [], [], 'review', { run })
+  const set = (setting: string, value: string) => $.tool.call({ tool: 'mcp__review-inbox__set_auto_review_setting', setting, value } as never)
+
+  const answer = await set('autoReviewSettleMinutes', '30')
+  expect(answer.deny).toBeUndefined()
+  expect(JSON.stringify(answer)).toContain('restart')
+  expect(saved).toEqual([{ args: 'claude plugin configure review-inbox@review-inbox --values-stdin', stdin: '{"autoReviewSettleMinutes":"30"}' }])
+  expect(sets).toEqual([])
+  expect((await set('autoReviewInstructions', '999')).deny).toBe('Failed to save configuration: Auto review wait must be one of: 0, 10, 30, 60, 120')
+  await ui.unmount()
+})
+
 test('a setting the engine refuses is left as it was, with the reason in a toast', async ($, on) => {
   const toasts: string[] = []
   on('ui.toast', async ($, e) => {

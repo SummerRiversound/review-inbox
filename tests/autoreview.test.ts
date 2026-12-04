@@ -495,7 +495,7 @@ test('a setting is written to its own /config row, which carries the marketplace
   expect(settingRowKey(['theme', 'review-inbox.autoReviewModel'], 'autoReviewModel')).toBe('review-inbox.autoReviewModel')
   expect(settingRowKey(['review-inbox@fork.autoReviewModel', 'review-inbox@review-inbox.autoReviewModel'], 'autoReviewModel')).toBe('review-inbox@review-inbox.autoReviewModel')
   expect(settingRowKey(['review-inbox@fork.autoReviewModel'], 'autoReviewModel')).toBe('review-inbox@fork.autoReviewModel')
-  expect(settingRowKey(['review-inbox@fork.autoReviewTools'], 'autoReviewModel')).toBe('review-inbox.autoReviewModel')
+  expect(settingRowKey(['theme', 'review-inbox@fork.autoReviewTools'], 'autoReviewModel')).toBeUndefined()
 })
 
 test('the verdict counts only my own findings: other reviewers and the checks go on the second line as facts, and no verdict is conditional', () => {

@@ -289,7 +289,7 @@ GitHub が通知を渡すのは gh のサインインとクラシックトーク
 - **環境変数の読み取り**: そのフォルダを見つけるために `CLAUDE_CONFIG_DIR`、`HOME`、`USERPROFILE` を、`gh` と同じくこのセッションのリポジトリを知るために `GH_REPO` を読みます。`LC_ALL`、`LC_MESSAGES`、`LANG` は `language` が `auto` のときだけ読みます。環境変数を設定することはありません。
 - **Claude Code の設定の読み取り**: `language` が `auto` のときだけ `language` キーを、`motion` が `auto` のときだけ `prefersReducedMotion` キーを読みます。
 - **入力欄の読み取りと入力**: ドロワーの開閉時だけ行います。ドロワーを開くときは、すでに依頼している PR に印を付けるために下書きを読み、閉じるときは、追加した PR の依頼を下書きの後ろに改行して追加します。
-- **自分の設定の変更**: 頼まれたときだけ行います。`設定 ▸` で選んだ値は `/config` と同じく `$.config.set` で書きます。Claude が呼べるツールを二つ追加します。自動レビューの設定を読む `auto_review_settings` と一つを変える `set_auto_review_setting` で、一覧にない設定や値は拒否します。
+- **自分の設定の変更**: 頼まれたときだけ行います。`設定 ▸` で選んだ値は `/config` と同じく `$.config.set` で書きます。Claude が呼べるツールを二つ追加します。自動レビューの設定を読む `auto_review_settings` と一つを変える `set_auto_review_setting` で、一覧にない設定や値は拒否します。 `/config` にプラグインの行がないセッション（`claude -p`、アプリや SDK が起動したセッション）では、`set_auto_review_setting` が代わりに `claude plugin configure <id> --values-stdin` で保存し、`<id>` は `claude plugin list --json` から見つけます。新しい値は Claude Code を再起動すると適用されます。
 
 ## 仕組み
 

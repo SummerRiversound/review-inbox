@@ -88,6 +88,7 @@ import {
   AUTO_SETTINGS,
   choicesOf,
   settingRowKey,
+  installedId,
   severityCounts,
   sinceArgs,
   startedToday,
@@ -783,12 +784,18 @@ async function fillSetup($: EngineInterface) {
 }
 
 // Writes one auto review setting as /config does; the engine then loads the mod again with it.
-async function setAutoSetting($: EngineInterface, key: AutoSettingKey, value: string): Promise<string | undefined> {
-  const answer = await $.config
-    .list()
-    .then(rows => $.config.set({ key: settingRowKey(rows.map(row => row.key), key), value }))
-    .catch((error: unknown) => ({ deny: error instanceof Error ? error.message : String(error) }))
-  return answer.deny
+// A session whose /config lists no plugin rows saves it with the CLI instead, applied from the next start.
+async function setAutoSetting($: EngineInterface, key: AutoSettingKey, value: string): Promise<{ deny?: string; isLater?: boolean }> {
+  try {
+    const row = settingRowKey((await $.config.list()).map(r => r.key), key)
+    if (row) return await $.config.set({ key: row, value })
+    const id = installedId((await $.process.run(['claude', 'plugin', 'list', '--json'])).stdout)
+    if (!id) return { deny: 'no installed review-inbox is on, so the setting has nowhere to be saved' }
+    const run = await $.process.run(['claude', 'plugin', 'configure', id, '--values-stdin'], { stdin: JSON.stringify({ [key]: value }) })
+    return run.exitCode === 0 ? { isLater: true } : { deny: (run.stderr || run.stdout).trim().split('\n')[0] || 'claude plugin configure failed' }
+  } catch (error) {
+    return { deny: error instanceof Error ? error.message : String(error) }
+  }
 }
 
 // Refuses a setting the list does not have, or a value outside its choices.
@@ -1715,8 +1722,11 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: SETTING_TOOLS.set }, async ($, e) => {
     // The tool's arguments arrive beside its name.
     const { setting, value } = e as unknown as { setting: string; value?: string }
-    const refused = checkSetting(setting, value ?? '') ?? (await setAutoSetting($, setting as AutoSettingKey, value ?? ''))
-    return refused ? { deny: refused } : { result: `${setting} is now ${value || 'empty'}; it applies at once.` }
+    const refused = checkSetting(setting, value ?? '')
+    if (refused) return { deny: refused }
+    const { deny, isLater } = await setAutoSetting($, setting as AutoSettingKey, value ?? '')
+    if (deny) return { deny }
+    return { result: isLater ? `${setting} is saved as ${value || 'empty'}; it applies once Claude Code restarts.` : `${setting} is now ${value || 'empty'}; it applies at once.` }
   })
 
   on('command.run', { command: 'review-inbox' }, async ($, e) => {
@@ -2801,7 +2811,7 @@ export const register: Register = (on, options) => {
                       AUTO_SETTINGS.map(s => {
                         const value = optionValues[s.key]?.trim() || s.fallback
                         const save = (next: string) =>
-                          void setAutoSetting($, s.key, next).then(refused => refused && toast($, m.auto.settingRefused(refused)))
+                          void setAutoSetting($, s.key, next).then(({ deny }) => deny && toast($, m.auto.settingRefused(deny)))
                         const choices = choicesOf(s)
                         const field = choices ? (
                           <Select
