@@ -40,7 +40,7 @@ Paseo 0.17.5 以降と、Paseo デーモンが動くマシンでサインイン�
 
 ## 動作要件
 
-- Claude Code 2.1.287 以降。mod（function-hook プラグイン）に対応した最初のビルドです。2.1.292 で動作を確認しています。mod はアーリーアクセス段階のため、リリース間で API が変わる可能性があります。
+- Claude Code 2.1.287 以降。mod（function-hook プラグイン）に対応した最初のビルドです。2.1.334 で動作を確認しています。mod はアーリーアクセス段階のため、リリース間で API が変わる可能性があります。
 - [GitHub CLI](https://cli.github.com/)（`gh`）が `PATH` 上にあり、レビュー対象のリポジトリにアクセスできるアカウントでログイン済み（`gh auth login`）であること。
 - GitHub Enterprise Server の場合: Claude Code を起動する環境で `GH_HOST` を設定してください。すべての `gh` 呼び出しがそのホストに送られます。
 

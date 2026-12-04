@@ -40,7 +40,7 @@ Necesita Paseo 0.17.5 o posterior y `gh` con sesión iniciada en la máquina que
 
 ## Requisitos
 
-- Claude Code 2.1.287 o posterior, las primeras compilaciones con mods (plugins de hooks de función). Probado en 2.1.292. Los mods están en acceso anticipado y su API puede cambiar entre versiones.
+- Claude Code 2.1.287 o posterior, las primeras compilaciones con mods (plugins de hooks de función). Probado en 2.1.334. Los mods están en acceso anticipado y su API puede cambiar entre versiones.
 - [GitHub CLI](https://cli.github.com/) (`gh`) en tu `PATH`, con la sesión iniciada (`gh auth login`) y acceso a los repositorios que revisas.
 - GitHub Enterprise Server: define `GH_HOST` en el entorno desde el que se inicia Claude Code; todas las llamadas a `gh` van a ese host.
 

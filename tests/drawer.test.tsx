@@ -16,6 +16,13 @@ const PANE = {
   props: { title: 'Review inbox', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 80 }, view: {} },
 } as const
 
+const BAND = {
+  plugin: 'review-inbox',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 9 }, view: {} },
+} as const
+
 const INBOX = `/home/me/.claude/plugins/data/review-inbox/inbox-${cacheKey('', '', 'en')}-f${INBOX_FORMAT}.json`
 // The name every release before formats were numbered reads and writes.
 const LEGACY_INBOX = `/home/me/.claude/plugins/data/review-inbox/inbox-${cacheKey('', '', 'en')}.json`
@@ -28,6 +35,10 @@ const pr = (number: number, as: string, body?: string): MyPr =>
   ({ repo: 'o/r', number, title: `t${number}`, url: `u${number}`, createdAt: '2026-10-01T00:00:00Z', ciPending: false, newReviews: [], axes: axesFor(as), ...(body ? { body } : {}) })
 const issue = (number: number, kind: IssueItem['kind']): IssueItem =>
   ({ kind, repo: 'o/i', number, title: `i${number}`, url: `i${number}`, at: '2026-10-01T00:00:00Z' })
+
+// /review-inbox <args>, as typed at the prompt.
+const command = ($: Parameters<TestBody>[0], args: string) =>
+  $.command.run({ command: 'review-inbox', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } })
 
 // The tab each list is on.
 const TAB_OF: Record<string, string> = { mine: 'work', issues: 'work', searches: 'browse', activity: 'browse' }
@@ -64,8 +75,6 @@ async function opened(
   on('session.id', async () => ({ value: 'self' }))
   on('session.cwd', async () => ({ value: '/work/review-inbox' }))
   on('ui.panes', async () => ({ value: [] }))
-  // Stands for the engine, which draws an empty row above the prompt when no plugin beneath the band draws there.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e) => h($.ui.resolve(e).Box, null))
   on('command.register', async () => ({ value: { command: 'review-inbox' } }))
   const store = new Map([[INBOX, JSON.stringify({ items: more.items ?? [], mine, issues, groups: more.groups ?? {}, activity: more.activity, fetchedAt: Date.now() })]])
   if (more.sessions) store.set(SESSIONS, JSON.stringify(more.sessions))
@@ -240,7 +249,7 @@ test('a request again on the commit I reviewed says so on its card, with the thr
   expect(await shown(ui, /re-requested · no new commits since my review \(a\)/)).toBe(true)
   expect(await shown(ui, /2 thread replies since my review/)).toBe(true)
   await ui.unmount()
-  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  const band = await $.ui.mount(BAND)
   expect(await shown(band, /To review 2/)).toBe(true)
   await band.unmount()
 })
@@ -250,7 +259,7 @@ test('under quiet a request again on the commit I reviewed stays listed but leav
 
   expect(await shown(ui, /#1/)).toBe(true)
   await ui.unmount()
-  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  const band = await $.ui.mount(BAND)
   expect(await shown(band, /To review 1/)).toBe(true)
   await band.unmount()
 })
@@ -612,7 +621,7 @@ const opensWith = (title: string, number: number): InboxItem => ({ ...item(numbe
 function opener(on: On) {
   on('prompt.read', async () => ({ value: { text: '', cursor: 0 } }))
   on('ui.open', async () => ({ value: { isPlaced: true as const } }))
-  return ($: Parameters<TestBody>[0]) => $.command.run({ command: 'review-inbox', args: '', presentation: { columns: 100 } } as never)
+  return ($: Parameters<TestBody>[0]) => command($, '')
 }
 
 test('defaultSearch fills the search each time the drawer opens, and clearing it shows every card until the next open', { options: { defaultSearch: 'login' } }, async ($, on) => {
@@ -740,7 +749,7 @@ test('/review-inbox buttons names the file and each entry left out with its reas
 
   expect(await shown(ui, /typo: unknown variable PrLink/)).toBe(true)
   expect(await shown(ui, /See \/review-inbox buttons/)).toBe(true)
-  const { text } = await $.command.run({ command: 'review-inbox', args: 'buttons' })
+  const { text } = await command($, 'buttons')
   expect(text).toContain('My buttons: ~/.claude/plugins/data/review-inbox/actions.json')
   expect(text).toContain('Of my own: 0 buttons, 0 saved searches')
   expect(text).toContain('typo: unknown variable PrLink')
@@ -756,8 +765,8 @@ test('a clean actions.json leaves the drawer quiet, and add-button and add-searc
   const ui = await opened($, on, [pr(1, 'changes')], [], 'mine')
 
   expect(await shown(ui, /review-inbox buttons/)).toBe(false)
-  expect((await $.command.run({ command: 'review-inbox', args: 'add-button' })).text).toBe('Added to your prompt; press Enter to send it.')
-  await $.command.run({ command: 'review-inbox', args: ' add-search ' })
+  expect((await command($, 'add-button')).text).toBe('Added to your prompt; press Enter to send it.')
+  await command($, ' add-search ')
   expect(fills[0]).toStartWith('Add a button to my review inbox by editing /home/me/.claude/plugins/data/review-inbox/actions.json')
   expect(fills[1]).toStartWith('Add a saved search to my review inbox')
   await ui.unmount()
@@ -797,7 +806,7 @@ test('a saved search counted in the band adds Saved searches N to it; the others
   }
   const pane = await opened($, on, [pr(1, 'changes')], [], 'mine', { files: { [ACTIONS]: JSON.stringify(own) }, groups })
   await pane.unmount()
-  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  const band = await $.ui.mount(BAND)
 
   expect(await shown(band, /My PRs · my turn 1/)).toBe(true)
   expect(await shown(band, /Saved searches 3/)).toBe(true)
@@ -807,12 +816,12 @@ test('a saved search counted in the band adds Saved searches N to it; the others
 test('the band keeps what a plugin beneath it draws above the prompt', async ($, on) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e) => {
     const { Text } = $.ui.resolve(e)
-    return h(Text, null, 'next: run the tests')
+    return <Text>next: run the tests</Text>
   })
   const pane = await opened($, on, [pr(1, 'changes')], [], 'mine')
   await pane.unmount()
 
-  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  const band = await $.ui.mount(BAND)
 
   expect(await shown(band, /My PRs · my turn 1/)).toBe(true)
   expect(await shown(band, /next: run the tests/)).toBe(true)
@@ -822,12 +831,12 @@ test('the band keeps what a plugin beneath it draws above the prompt', async ($,
 test('the band draws what a plugin beneath it draws above its own rows, so a plan band stays on top', async ($, on) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e) => {
     const { Text } = $.ui.resolve(e)
-    return h(Text, null, 'next: run the tests')
+    return <Text>next: run the tests</Text>
   })
   const pane = await opened($, on, [pr(1, 'changes')], [], 'mine')
   await pane.unmount()
 
-  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  const band = await $.ui.mount(BAND)
   const texts = (await band.findAll({ type: 'Text' })).map(t => t.text ?? '')
   const beneath = texts.findIndex(t => /next: run the tests/.test(t))
   const own = texts.findIndex(t => /My PRs · my turn 1/.test(t))
@@ -1129,7 +1138,7 @@ test('Set up with Claude and /review-inbox auto-review-config put one line into 
   })
   const ui = await opened($, on, [], [], 'review')
 
-  expect((await $.command.run({ command: 'review-inbox', args: 'auto-review-config' })).text).toBe('Added to your prompt; press Enter to send it.')
+  expect((await command($, 'auto-review-config')).text).toBe('Added to your prompt; press Enter to send it.')
   await ui.press({ key: 'auto-settings' })
   await ui.press({ key: 'auto-setup' })
   expect(fills).toHaveLength(2)
@@ -1239,7 +1248,7 @@ test('with autoReviewPost on verdict a finished review is posted with the verdic
   const [posted] = JSON.parse(files.get(AUTO)!).posted
   expect([posted.repo, posted.number, posted.title, posted.url, posted.verdict]).toEqual(['o/r', 5, recent(5).title, recent(5).url, 'request-changes'])
   await ui.unmount()
-  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  const band = await $.ui.mount(BAND)
   expect(await shown(band, /auto-reviewed 1/)).toBe(true)
   await band.unmount()
 })
@@ -1315,8 +1324,8 @@ test('with autoReviewVerify on a draft with findings goes to a second reviewer t
   const checked = { verdict: 'comment', summary: 'A small thing.', findings: [{ severity: 'minor', path: 'a.ts', line: 2, body: 'two reads oddly' }] }
   await finish($, 'a2', JSON.stringify(checked))
   expect(g.created).toHaveLength(1)
-  expect(g.created[0]!.includes('**minor · two reads oddly**')).toBe(true)
-  expect(g.created[0]!.includes('off by one')).toBe(false)
+  expect(g.created![0]!.includes('**minor · two reads oddly**')).toBe(true)
+  expect(g.created![0]!.includes('off by one')).toBe(false)
   const job = JSON.parse(files.get(AUTO)!).jobs['o/r#5']
   expect([job.status, job.result.verdict, job.tokens, job.draft]).toEqual(['done', 'comment', 84_000, undefined])
   await ui.unmount()
@@ -1440,7 +1449,7 @@ function agents(on: On, live: () => string[] = () => []) {
   on('turn.complete', async ($, e) => ({ text: e.answer, reason: 'answer' as const }))
   // The nth spawn is agent a<n>, listed by its name while `live` says it runs.
   on('agent.list', async () => ({
-    value: got.spawns.flatMap((s, i) => (live().includes(`a${i + 1}`) ? [{ id: `a${i + 1}`, name: s.name, description: 'd', type: 'review-inbox:auto-reviewer', status: 'running' as const }] : [])),
+    value: got.spawns.flatMap((s, i) => (live().includes(`a${i + 1}`) ? [{ id: `a${i + 1}`, name: s.name, description: 'd', type: 'review-inbox:auto-reviewer', status: 'running' as const, kind: 'local_agent' as const, taskStatus: 'running' as const, label: s.name ?? '', startTime: 0, cwd: '/work', tokenCount: 0, tokenSamples: [], hasRow: true }] : [])),
   }))
   return got
 }
@@ -1474,9 +1483,9 @@ test('with the review session elsewhere and closed, a queued PR waits and says s
   expect(await shown(ui, /Auto review: waiting for its session/)).toBe(true)
   expect(await shown(ui, /^Runs in (this|another) session/)).toBe(false)
 
-  expect((await $.command.run({ command: 'review-inbox', args: 'auto-review-anywhere' })).text).toBe('Auto reviews now run in any session.')
+  expect((await command($, 'auto-review-anywhere')).text).toBe('Auto reviews now run in any session.')
   expect(JSON.parse(files.get(AUTO)!).reviewer).toBeUndefined()
-  expect((await $.command.run({ command: 'review-inbox', args: 'auto-review-here' })).text).toBe('Auto reviews now run in this session.')
+  expect((await command($, 'auto-review-here')).text).toBe('Auto reviews now run in this session.')
   expect(JSON.parse(files.get(AUTO)!).reviewer).toBe('self')
   await tick()
   expect(got.spawns).toHaveLength(1)
@@ -1537,9 +1546,9 @@ test('beside the switch the session that starts the reviews reads as this one, o
   })
   await tick()
   expect(await shown(ui, /^Runs in another session \(folder: r\)$/)).toBe(true)
-  await $.command.run({ command: 'review-inbox', args: 'auto-review-here' })
+  await command($, 'auto-review-here')
   expect(await shown(ui, /^Runs in this session$/)).toBe(true)
-  await $.command.run({ command: 'review-inbox', args: 'auto-review-anywhere' })
+  await command($, 'auto-review-anywhere')
   expect(await shown(ui, /^Runs in (this|another) session/)).toBe(false)
   await ui.unmount()
 })
@@ -1590,7 +1599,7 @@ test('the next queued PR is reviewed by a read-only subagent and stored as my pe
   await ui.unmount()
 
   // Not posted yet, so the band counts it among the requests, not as auto-reviewed.
-  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  const band = await $.ui.mount(BAND)
   expect(await shown(band, /auto-reviewed/)).toBe(false)
   await band.unmount()
 })
@@ -1616,7 +1625,7 @@ test('while an auto review runs, a line under the band names its PR and how long
   await tick()
   await ui.unmount()
 
-  const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  const band = await $.ui.mount(BAND)
   expect(await shown(band, /^o\/r$/)).toBe(true)
   expect(await shown(band, /^ #5 · Auto review running · 10 min so far/)).toBe(true)
   await band.unmount()
@@ -1629,7 +1638,7 @@ async function runningBand($: Parameters<TestBody>[0], on: On, surface: 'termina
   const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub(g) })
   await tick()
   await ui.unmount()
-  return $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface, props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
+  return $.ui.mount({ ...BAND, surface })
 }
 
 // Counts the band's tick writes: every write draws the band again, and on the desktop every other site too (anthropics/claude-code#99211).
@@ -1850,7 +1859,7 @@ test('an answer that does not parse is tried once more, then the card says so an
 
 test('a reviewer that runs out of turns fails at once, the card naming the turn limit, which the setting raises', { options: { autoReview: 'on', autoReviewMaxTurns: '80' } }, async ($, on) => {
   const got = agents(on, () => [`a${got.spawns.length}`])
-  on('session.messages', async () => ({ value: [{ role: 'assistant' as const, text: 'Let me read one more file.', toolUses: [{ id: 'u1', name: 'Read', input: {} }] }] }))
+  on('session.messages', async () => ({ value: [{ role: 'assistant' as const, text: 'Let me read one more file.', toolUses: [{ tool_use_id: 'u1', tool: 'Read', input: {} }] }] }))
   const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub({}) })
   await tick()
   expect((got.specs[0] as { maxTurns?: number }).maxTurns).toBe(80)
@@ -1925,7 +1934,6 @@ test('an agent Claude Code refuses because the session stopped shows what to do,
   on('agent.spawn', async () => ({ deny: 'the session was stopped and nobody has sent input since' }))
   const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub({}) })
   for (let i = 0; i < 6; i++) await tick()
-  console.log('DBG', files.get(AUTO))
 
   expect(JSON.parse(files.get(AUTO)!).jobs['o/r#5'].status).toBe('failed')
   expect(await shown(ui, /Auto review failed: the session that runs it is stopped; send it any input, then Try again/)).toBe(true)

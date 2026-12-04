@@ -1770,6 +1770,12 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // Each plugin draws its own row of the band; the others' go first, so a plan band stays above this one whichever plugin loads first.
+  on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
+    const own = e.props.rows.filter(r => r.plugin === 'review-inbox')
+    return next({ ...e, props: { ...e.props, rows: [...e.props.rows.filter(r => r.plugin !== 'review-inbox'), ...own] } })
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.viewport) terminalColumns = e.viewport.columns
     const below = await next(e)
@@ -1804,7 +1810,7 @@ export const register: Register = (on, options) => {
     const Svg = 'Svg' in elements && !isStill ? elements.Svg : undefined
     const oldest = reviews.length > 0 ? Math.max(...reviews.map(i => waitingDays(i.requestedAt, now))) : undefined
 
-    // What the plugins beneath draw goes first, so a plan band stays above this one whichever plugin loads first.
+    // What hooks beneath draw on this row goes first; on builds before AbovePromptList, where the band was one row, that is the other plugins' bands.
     return (
       <Box flexDirection="column">
         {below}

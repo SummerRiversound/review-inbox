@@ -40,7 +40,7 @@ Requer Paseo 0.17.5 ou posterior e `gh` com login na máquina que roda o daemon 
 
 ## Requisitos
 
-- Claude Code 2.1.287 ou posterior, as primeiras builds com mods (plugins com hooks de função). Testado na 2.1.292. Os mods estão em acesso antecipado, e a API deles pode mudar de uma versão para outra.
+- Claude Code 2.1.287 ou posterior, as primeiras builds com mods (plugins com hooks de função). Testado na 2.1.334. Os mods estão em acesso antecipado, e a API deles pode mudar de uma versão para outra.
 - [GitHub CLI](https://cli.github.com/) (`gh`) no seu `PATH`, autenticado (`gh auth login`) com acesso aos repositórios que você revisa.
 - GitHub Enterprise Server: defina `GH_HOST` no ambiente em que o Claude Code é iniciado; todas as chamadas do `gh` vão para esse host.
 

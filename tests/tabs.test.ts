@@ -336,7 +336,7 @@ test('my PR turning ready to merge now is announced once, never on the first loo
 })
 
 test('a band count that goes down is picked out, one that rises, holds or reaches zero is not', async () => {
-  const before = { reviews: 3, prTodo: 2, issues: 1 }
+  const before = { reviews: 3, prTodo: 2, issues: 1, searches: 0 }
   expect(droppedCounts(undefined, before)).toEqual([])
   expect(droppedCounts(before, { reviews: 2, prTodo: 2, issues: 0, searches: 0 })).toEqual(['reviews'])
   expect(droppedCounts(before, { reviews: 4, prTodo: 1, issues: 1, searches: 0 })).toEqual(['prTodo'])
