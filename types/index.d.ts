@@ -128,6 +128,31 @@ export type AutoState =
   | { kind: 'stale'; reviewId: number; from: string }
   | { kind: 'failed'; error: string }
 
+// How each reviewer stands on my PR: approved; a P0-P2 or change request I have not answered; asked again after
+// a fix (their turn); fixed but not asked again (my turn); comments only; asked but not reviewed yet.
+export type ReviewerMark = 'approved' | 'blocking' | 'rerequested' | 'fixed-not-asked' | 'commented' | 'requested'
+
+// The one next step on my PR, picked by the order in docs/merge-rule.md.
+export type MyPrNext =
+  | { kind: 'draft' | 'queued' | 'conflict' | 'fix-ci' | 'update-branch' | 'merge' | 'merge-local' | 'merge-after-ci' }
+  | { kind: 'answer-blocking' | 'answer-minor' | 'answer-bot' | 'resolve'; n: number }
+  | { kind: 'rerequest' | 'wait'; who: string[] }
+
+// My PR fact by fact, with whose turn it is and the next step.
+export type MyPrAxes = {
+  reviewers: { login: string; mark: ReviewerMark; severity?: 'P0' | 'P1' | 'P2' | 'changes' }[]
+  // Unresolved threads I have not answered: P0-P2 from anyone, the rest from people, the rest from bots; and the ones I answered but did not resolve.
+  threads: { blocking: number; minor: number; bot: number; resolveLeft: number }
+  // fail-known: every failing check also fails on another PR of mine into the same base.
+  ci: 'pass' | 'fail' | 'fail-known' | 'running' | 'none'
+  merge: 'clean' | 'conflict' | 'behind' | 'unknown'
+  door: 'one' | 'two' | null
+  // The approvals the merge rule asks for are in.
+  ruleMet: boolean
+  turn: 'me' | 'merge' | 'reviewer' | 'draft'
+  next: MyPrNext
+}
+
 // My open PR, judged by what I have to do next.
 export type MyPrState = 'changes' | 'ci-failing' | 'conflict' | 'waiting' | 'approved' | 'queued' | 'draft'
 
@@ -146,6 +171,8 @@ export type MyPr = CardDetails & {
   ciPending: boolean
   // Reviews by others, bots included, left on the current head commit; a new push clears them.
   newReviews: { by: string; at: string; verdict?: 'approved' | 'changes' | 'commented'; body?: string }[]
+  // Missing in a file from an older release.
+  axes?: MyPrAxes
   body?: string
   branch?: string
   base?: string

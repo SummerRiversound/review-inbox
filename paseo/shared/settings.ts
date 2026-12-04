@@ -27,6 +27,9 @@ export const inboxSettings = defineSettings({
     severityNames: z.string().default(''),
     // The mod's unchangedRerequests: a request again on the very commit I reviewed.
     unchangedRerequests: z.enum(['show', 'quiet', 'hide']).default('show'),
+    // The mod's mergeApprover and mergeDoorLabel: the merge rule in docs/merge-rule.md.
+    approver: z.string().default(''),
+    doorLabel: z.string().default(''),
   }),
 })
 

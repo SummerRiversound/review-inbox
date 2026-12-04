@@ -172,6 +172,7 @@ import {
   workWhere,
 } from '../paseo/shared/tabs'
 import type { BandCounts, Task } from '../paseo/shared/tabs'
+import { type MergeConfig, NO_RULE } from '../paseo/shared/axes'
 import { fetchInbox, fetchTabs, searchAll } from '../paseo/shared/fetch'
 import type { Gh, Save, Summarizer } from '../paseo/shared/fetch'
 const PANE = 'review-inbox'
@@ -258,12 +259,14 @@ type Options = {
   autoReviewMaxTurns?: string
   autoReviewTools?: string
   unchangedRerequests?: string
+  mergeApprover?: string
+  mergeDoorLabel?: string
 }
 
 // A band count that goes down shows in the success color this long; no tween, nothing moves.
 const FLASH_MS = 250
 
-let config = { scope: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
+let config = { scope: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
 // Off by the motion option, or under auto by Claude Code's prefersReducedMotion setting.
 let isStill = false
 let lastBand: BandCounts | undefined
@@ -1144,7 +1147,7 @@ async function sync($: EngineInterface, force = false) {
     try {
       env = await ghEnv($)
       const [tabs, groups, notifications, fetched] = await Promise.all([
-        fetchTabs(ghOf($), config.scope, env, file.issues ?? [], save),
+        fetchTabs(ghOf($), config.scope, env, file.issues ?? [], save, config.rule),
         fetchGroups($, env).then(async found => (await save({ groups: found }), found)),
         fetchActivity($, env, file.activity).then(async found => (await save({ activity: found }), found)),
         fetchInbox(ghOf($), config.scope, env, file.items, summarizerOf($, env), () => save({})).then(async found => (await save({ items: found.items }), found)),
@@ -1585,6 +1588,7 @@ export const register: Register = (on, options) => {
     directActions: opts.directActions === 'on',
     reviewSkill: parseReviewSkill(opts.reviewSkill),
     unchanged: parseUnchanged(opts.unchangedRerequests),
+    rule: { approver: (opts.mergeApprover ?? '').trim(), doorLabel: (opts.mergeDoorLabel ?? '').trim() },
     auto: { isOn: opts.autoReview === 'on', daily: parseDaily(opts.autoReviewDaily), large: opts.autoReviewLarge !== 'off', backlog: opts.autoReviewBacklog !== 'off', settleMs: parseSettle(opts.autoReviewSettleMinutes) },
     autoModel: opts.autoReviewModel === 'opus' ? 'opus' : 'sonnet',
     autoVerify: opts.autoReviewVerify === 'on',

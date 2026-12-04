@@ -1,0 +1,2655 @@
+{
+ "about": "Cases every implementation of docs/merge-rule.md must pass. Each case has the pull request as GitHub's GraphQL API returns it (fields both readers use), the settings, and the expected result. Threads list every comment; a reader that asks GitHub for the first and last comment takes them from this list.",
+ "me": "me",
+ "cases": [
+  {
+   "name": "approved by one reviewer while another's P2, fixed and resolved, waits on that reviewer asked again",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": [
+      {
+       "requestedReviewer": {
+        "login": "lead"
+       }
+      }
+     ]
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r1",
+       "author": {
+        "login": "lead",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r2",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r3",
+       "author": {
+        "login": "me",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "body": "",
+       "submittedAt": "2026-10-05T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "isResolved": true,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "lead",
+           "__typename": "User"
+          },
+          "body": "⚠️ **P2** Keep the base",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r1",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         },
+         {
+          "author": {
+           "login": "me",
+           "__typename": "User"
+          },
+          "body": "reply",
+          "createdAt": "2026-10-05T00:00:00Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "lead": "rerequested",
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "wait",
+     "who": [
+      "lead"
+     ]
+    },
+    "turn": "reviewer",
+    "rule": {
+     "met": false,
+     "blocked": true,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a P2 fixed and resolved but not asked again is my turn to ask that reviewer",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r4",
+       "author": {
+        "login": "peer2",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r5",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "isResolved": true,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "peer2",
+           "__typename": "User"
+          },
+          "body": "⚠️ **P2** Keep the base",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r4",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer2": "fixed-not-asked",
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "rerequest",
+     "who": [
+      "peer2"
+     ]
+    },
+    "turn": "me",
+    "rule": {
+     "met": false,
+     "blocked": true,
+     "rerequest": [
+      "peer2"
+     ]
+    }
+   }
+  },
+  {
+   "name": "two approvals with two P3 threads unanswered is my turn to answer them, with no new approval needed",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r6",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r7",
+       "author": {
+        "login": "peer2",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "isResolved": false,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "peer",
+           "__typename": "User"
+          },
+          "body": "💬 **P3** Name the constant",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r6",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "isResolved": false,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "peer",
+           "__typename": "User"
+          },
+          "body": "💬 **P3** Drop the log",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r6",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved",
+     "peer2": "approved"
+    },
+    "next": {
+     "kind": "answer-minor",
+     "n": 2
+    },
+    "turn": "me",
+    "threads": {
+     "blocking": 0,
+     "minor": 2,
+     "bot": 0,
+     "resolveLeft": 0
+    },
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "P3 threads I answered but did not resolve hold nothing back: only the resolve is left",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r8",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "isResolved": false,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "peer",
+           "__typename": "User"
+          },
+          "body": "💬 **P3** Name the constant",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r8",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         },
+         {
+          "author": {
+           "login": "me",
+           "__typename": "User"
+          },
+          "body": "reply",
+          "createdAt": "2026-10-05T00:00:00Z"
+         }
+        ]
+       }
+      },
+      {
+       "isResolved": false,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "peer",
+           "__typename": "User"
+          },
+          "body": "💬 **P3** Drop the log",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r8",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         },
+         {
+          "author": {
+           "login": "me",
+           "__typename": "User"
+          },
+          "body": "reply",
+          "createdAt": "2026-10-05T00:00:00Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "resolve",
+     "n": 2
+    },
+    "turn": "merge",
+    "threads": {
+     "blocking": 0,
+     "minor": 0,
+     "bot": 0,
+     "resolveLeft": 2
+    },
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "an approved PR in conflict with a bot thread open resolves the conflict first",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "CONFLICTING",
+    "mergeStateStatus": "DIRTY",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r10",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r9",
+       "author": {
+        "login": "review-bot",
+        "__typename": "Bot"
+       },
+       "state": "COMMENTED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "isResolved": false,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "review-bot",
+           "__typename": "Bot"
+          },
+          "body": "**<sub><sub>![P3 Badge](https://img.shields.io/badge/P3-lightgrey?style=flat)</sub></sub>  Name the constant**",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r9",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "conflict"
+    },
+    "turn": "me",
+    "merge": "conflict",
+    "threads": {
+     "blocking": 0,
+     "minor": 0,
+     "bot": 1,
+     "resolveLeft": 0
+    },
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "an approved PR whose only failing check fails on another PR of mine into the same base merges after local checks",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "FAILURE",
+         "contexts": {
+          "nodes": [
+           {
+            "__typename": "CheckRun",
+            "name": "unit-test",
+            "conclusion": "FAILURE",
+            "startedAt": "2026-10-05T00:00:00Z"
+           },
+           {
+            "__typename": "CheckRun",
+            "name": "lint",
+            "conclusion": "SUCCESS",
+            "startedAt": "2026-10-05T00:00:00Z"
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r11",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "others": [
+    {
+     "number": 2,
+     "title": "t",
+     "url": "https://github.com/o/r/pull/2",
+     "body": "Door: two-way",
+     "isDraft": false,
+     "createdAt": "2026-10-01T00:00:00Z",
+     "headRefOid": "abc2",
+     "headRefName": "feat-2",
+     "baseRefName": "main",
+     "repository": {
+      "nameWithOwner": "o/r",
+      "name": "r",
+      "owner": {
+       "login": "o"
+      }
+     },
+     "reviewDecision": null,
+     "mergeable": "MERGEABLE",
+     "mergeStateStatus": "CLEAN",
+     "reviewRequests": {
+      "nodes": []
+     },
+     "changedFiles": 1,
+     "files": {
+      "nodes": [
+       {
+        "path": "src/a.ts"
+       }
+      ]
+     },
+     "commits": {
+      "nodes": [
+       {
+        "commit": {
+         "committedDate": "2026-10-05T00:00:00Z",
+         "authoredDate": "2026-10-05T00:00:00Z",
+         "statusCheckRollup": {
+          "state": "FAILURE",
+          "contexts": {
+           "nodes": [
+            {
+             "__typename": "CheckRun",
+             "name": "unit-test",
+             "conclusion": "FAILURE",
+             "startedAt": "2026-10-05T00:00:00Z"
+            },
+            {
+             "__typename": "CheckRun",
+             "name": "lint",
+             "conclusion": "SUCCESS",
+             "startedAt": "2026-10-05T00:00:00Z"
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     },
+     "reviews": {
+      "nodes": []
+     },
+     "reviewThreads": {
+      "nodes": []
+     }
+    }
+   ],
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "merge-local"
+    },
+    "turn": "merge",
+    "ci": "fail-known",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a failing check on one PR only is mine to fix",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "FAILURE",
+         "contexts": {
+          "nodes": [
+           {
+            "__typename": "CheckRun",
+            "name": "unit-test",
+            "conclusion": "FAILURE",
+            "startedAt": "2026-10-05T00:00:00Z"
+           },
+           {
+            "__typename": "CheckRun",
+            "name": "lint",
+            "conclusion": "SUCCESS",
+            "startedAt": "2026-10-05T00:00:00Z"
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r12",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "others": [
+    {
+     "number": 2,
+     "title": "t",
+     "url": "https://github.com/o/r/pull/2",
+     "body": "Door: two-way",
+     "isDraft": false,
+     "createdAt": "2026-10-01T00:00:00Z",
+     "headRefOid": "abc2",
+     "headRefName": "feat-2",
+     "baseRefName": "main",
+     "repository": {
+      "nameWithOwner": "o/r",
+      "name": "r",
+      "owner": {
+       "login": "o"
+      }
+     },
+     "reviewDecision": null,
+     "mergeable": "MERGEABLE",
+     "mergeStateStatus": "CLEAN",
+     "reviewRequests": {
+      "nodes": []
+     },
+     "changedFiles": 1,
+     "files": {
+      "nodes": [
+       {
+        "path": "src/a.ts"
+       }
+      ]
+     },
+     "commits": {
+      "nodes": [
+       {
+        "commit": {
+         "committedDate": "2026-10-05T00:00:00Z",
+         "authoredDate": "2026-10-05T00:00:00Z",
+         "statusCheckRollup": {
+          "state": "SUCCESS",
+          "contexts": {
+           "nodes": [
+            {
+             "__typename": "CheckRun",
+             "name": "unit-test",
+             "conclusion": "SUCCESS",
+             "startedAt": "2026-10-05T00:00:00Z"
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     },
+     "reviews": {
+      "nodes": []
+     },
+     "reviewThreads": {
+      "nodes": []
+     }
+    }
+   ],
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "fix-ci"
+    },
+    "turn": "me",
+    "ci": "fail",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "an old failed run that a newer run of the same check replaced does not fail the PR",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "FAILURE",
+         "contexts": {
+          "nodes": [
+           {
+            "__typename": "CheckRun",
+            "name": "lint",
+            "conclusion": "CANCELLED",
+            "startedAt": "2026-10-05T01:00:00Z"
+           },
+           {
+            "__typename": "CheckRun",
+            "name": "lint",
+            "conclusion": "SUCCESS",
+            "startedAt": "2026-10-05T01:10:00Z"
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r13",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "merge"
+    },
+    "turn": "merge",
+    "ci": "pass",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a one-way door approved by two others still waits on the configured approver",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: one-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": [
+      {
+       "requestedReviewer": {
+        "login": "lead"
+       }
+      }
+     ]
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r14",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r15",
+       "author": {
+        "login": "peer2",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved",
+     "peer2": "approved",
+     "lead": "requested"
+    },
+    "next": {
+     "kind": "wait",
+     "who": [
+      "lead"
+     ]
+    },
+    "turn": "reviewer",
+    "rule": {
+     "met": false,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a one-way door approved by the configured approver merges",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: one-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r16",
+       "author": {
+        "login": "lead",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "lead": "approved"
+    },
+    "next": {
+     "kind": "merge"
+    },
+    "turn": "merge",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a bot's P2 fixed and resolved needs nobody's approval again",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r18",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r17",
+       "author": {
+        "login": "review-bot",
+        "__typename": "Bot"
+       },
+       "state": "COMMENTED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "isResolved": true,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "review-bot",
+           "__typename": "Bot"
+          },
+          "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Keep the base**",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r17",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "merge"
+    },
+    "turn": "merge",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a bot's P2 nobody answered is my turn to answer, like a person's",
+   "why": "The merge rule does not wait on a bot's approval, so the rule is met; the open finding is still mine to answer before merging.",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r20",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r19",
+       "author": {
+        "login": "review-bot",
+        "__typename": "Bot"
+       },
+       "state": "COMMENTED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "isResolved": false,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "review-bot",
+           "__typename": "Bot"
+          },
+          "body": "**<sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub>  Keep the base**",
+          "createdAt": "2026-10-03T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r19",
+           "submittedAt": "2026-10-03T00:00:00Z"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "answer-blocking",
+     "n": 1
+    },
+    "turn": "me",
+    "threads": {
+     "blocking": 1,
+     "minor": 0,
+     "bot": 0,
+     "resolveLeft": 0
+    },
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a review saying no P1 issue was found is not a finding",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r21",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "body": "- 확인된 P1/P2/P3 문제는 없습니다.",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r22",
+       "author": {
+        "login": "peer2",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "commented",
+     "peer2": "approved"
+    },
+    "next": {
+     "kind": "merge"
+    },
+    "turn": "merge",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a comment review whose body only says it approves is not an approval",
+   "why": "GitHub's own approval count is the truth: only an APPROVED review approves.",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": null,
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r23",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "body": "승인합니다",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "commented"
+    },
+    "next": {
+     "kind": "wait",
+     "who": []
+    },
+    "turn": "reviewer",
+    "rule": {
+     "met": false,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "an approver I asked to review again waits on that reviewer, as on the PR page",
+   "why": "Asking an approver again asks for a new look, and GitHub's reviewer list shows them as pending, so their earlier approval waits.",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": null,
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": [
+      {
+       "requestedReviewer": {
+        "login": "peer"
+       }
+      }
+     ]
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r24",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "rerequested"
+    },
+    "next": {
+     "kind": "wait",
+     "who": [
+      "peer"
+     ]
+    },
+    "turn": "reviewer",
+    "rule": {
+     "met": false,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "changes requested and then a fix pushed, not asked again, is my turn to ask",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "CHANGES_REQUESTED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r25",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "CHANGES_REQUESTED",
+       "body": "Please keep the base",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "fixed-not-asked"
+    },
+    "next": {
+     "kind": "rerequest",
+     "who": [
+      "peer"
+     ]
+    },
+    "turn": "me",
+    "rule": {
+     "met": false,
+     "blocked": true,
+     "rerequest": [
+      "peer"
+     ]
+    }
+   }
+  },
+  {
+   "name": "changes requested after my last commit is mine to answer",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "CHANGES_REQUESTED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r26",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "CHANGES_REQUESTED",
+       "body": "Please keep the base",
+       "submittedAt": "2026-10-06T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "blocking"
+    },
+    "next": {
+     "kind": "answer-blocking",
+     "n": 1
+    },
+    "turn": "me",
+    "rule": {
+     "met": false,
+     "blocked": true,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a person's P1 thread nobody answered is mine to answer, even on an approved PR",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r28",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r27",
+       "author": {
+        "login": "peer2",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "body": "",
+       "submittedAt": "2026-10-06T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "isResolved": false,
+       "comments": {
+        "nodes": [
+         {
+          "author": {
+           "login": "peer2",
+           "__typename": "User"
+          },
+          "body": "⚠️ **P1** A save is rejected",
+          "createdAt": "2026-10-06T00:00:00Z",
+          "pullRequestReview": {
+           "id": "r27",
+           "submittedAt": "2026-10-06T00:00:00Z"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved",
+     "peer2": "blocking"
+    },
+    "next": {
+     "kind": "answer-blocking",
+     "n": 1
+    },
+    "turn": "me",
+    "threads": {
+     "blocking": 1,
+     "minor": 0,
+     "bot": 0,
+     "resolveLeft": 0
+    },
+    "rule": {
+     "met": false,
+     "blocked": true,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a reviewer who approves after their own P2 lifts it",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r29",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "body": "⚠️ **P2** Keep the base",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      },
+      {
+       "id": "r30",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-07T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "merge"
+    },
+    "turn": "merge",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "an approved PR behind a base that must be up to date asks for a branch update",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "BEHIND",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r31",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "update-branch"
+    },
+    "turn": "me",
+    "merge": "behind",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "an approved PR with CI still running merges once it ends",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "PENDING",
+         "contexts": {
+          "nodes": [
+           {
+            "__typename": "CheckRun",
+            "name": "unit-test",
+            "conclusion": null,
+            "startedAt": "2026-10-05T00:00:00Z"
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r32",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "merge-after-ci"
+    },
+    "turn": "merge",
+    "ci": "running",
+    "rule": {
+     "met": true,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "a PR asking nobody waits for its first review",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": null,
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": [
+      {
+       "requestedReviewer": {
+        "login": "peer"
+       }
+      }
+     ]
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": []
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "requested"
+    },
+    "next": {
+     "kind": "wait",
+     "who": [
+      "peer"
+     ]
+    },
+    "turn": "reviewer",
+    "rule": {
+     "met": false,
+     "blocked": false,
+     "rerequest": []
+    }
+   }
+  },
+  {
+   "name": "without a door line any one approval is enough",
+   "why": "A PR with no door line keeps GitHub's own rule: one approval. A watcher that only merges PRs stating their door leaves it alone.",
+   "only": "plugin",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "",
+    "isDraft": false,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": "APPROVED",
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "SUCCESS",
+         "contexts": {
+          "nodes": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "id": "r33",
+       "author": {
+        "login": "peer",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "body": "",
+       "submittedAt": "2026-10-03T00:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {
+     "peer": "approved"
+    },
+    "next": {
+     "kind": "merge"
+    },
+    "turn": "merge"
+   }
+  },
+  {
+   "name": "a draft is nobody's turn yet",
+   "why": "A watcher handles drafts by its own rules.",
+   "only": "plugin",
+   "config": {
+    "approver": "lead",
+    "doorLabel": "Door:"
+   },
+   "pr": {
+    "number": 1,
+    "title": "t",
+    "url": "https://github.com/o/r/pull/1",
+    "body": "Door: two-way",
+    "isDraft": true,
+    "createdAt": "2026-10-01T00:00:00Z",
+    "headRefOid": "abc1",
+    "headRefName": "feat-1",
+    "baseRefName": "main",
+    "repository": {
+     "nameWithOwner": "o/r",
+     "name": "r",
+     "owner": {
+      "login": "o"
+     }
+    },
+    "reviewDecision": null,
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "DRAFT",
+    "reviewRequests": {
+     "nodes": []
+    },
+    "changedFiles": 1,
+    "files": {
+     "nodes": [
+      {
+       "path": "src/a.ts"
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "committedDate": "2026-10-05T00:00:00Z",
+        "authoredDate": "2026-10-05T00:00:00Z",
+        "statusCheckRollup": {
+         "state": "PENDING",
+         "contexts": {
+          "nodes": [
+           {
+            "__typename": "CheckRun",
+            "name": "unit-test",
+            "conclusion": null,
+            "startedAt": "2026-10-05T00:00:00Z"
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": []
+    },
+    "reviewThreads": {
+     "nodes": []
+    }
+   },
+   "expect": {
+    "reviewers": {},
+    "next": {
+     "kind": "draft"
+    },
+    "turn": "draft"
+   }
+  }
+ ]
+}
