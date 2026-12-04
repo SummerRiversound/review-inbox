@@ -98,7 +98,6 @@ export const ja: Messages = {
       conflict: 'コンフリクト',
       behind: '遅れ',
       oneDoor: 'one-way door',
-      fixed: (sev: string, who: string) => `${sev} 修正済み · ${who}`,
     },
     mark: {
       approved: '承認',

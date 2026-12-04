@@ -101,7 +101,6 @@ export const ptBR: Messages = {
       conflict: 'Conflito',
       behind: 'Atrasado',
       oneDoor: 'one-way door',
-      fixed: (sev: string, who: string) => `${sev} corrigido · ${who}`,
     },
     mark: {
       approved: 'Aprovou',

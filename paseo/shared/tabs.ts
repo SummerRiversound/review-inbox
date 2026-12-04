@@ -255,24 +255,7 @@ export function nextTask(pr: MyPr): TaskKind | undefined {
 const severityText = (sev: string | undefined, m: Messages) => (sev === undefined || sev === 'changes' ? m.myPr.changes : sev)
 type Chip = { text: string; tone: Tone }
 
-function reviewerChip(r: MyPrAxes['reviewers'][number], m: Messages): Chip {
-  switch (r.mark) {
-    case 'approved':
-      return { text: `✓ ${r.login}`, tone: 'success' }
-    case 'rerequested':
-      return { text: `↻ ${r.login}`, tone: 'text' }
-    case 'fixed-not-asked':
-      return { text: m.myPr.chip.fixed(severityText(r.severity, m), r.login), tone: 'warning' }
-    case 'blocking':
-      return { text: `${severityText(r.severity, m)} ${r.login}`, tone: 'error' }
-    case 'requested':
-      return { text: `· ${r.login}`, tone: 'subtle' }
-    case 'commented':
-      return { text: r.login, tone: 'subtle' }
-  }
-}
-
-// The facts in a row under the PR's name: approvals counted, each reviewer, threads, CI, the branch and a one-way door.
+// The facts in a row under the PR's name: approvals counted, threads, CI, the branch and a one-way door. Who reviewed is in the open row.
 export function prChips(pr: MyPr, m: Messages): Chip[] {
   const a = pr.axes
   if (!a) return []
@@ -280,7 +263,6 @@ export function prChips(pr: MyPr, m: Messages): Chip[] {
   const ci: Partial<Record<MyPrAxes['ci'], Chip>> = { pass: { text: c.ciPass, tone: 'subtle' }, fail: { text: c.ciFail, tone: 'error' }, 'fail-known': { text: c.ciKnown, tone: 'warning' }, running: { text: c.ciRunning, tone: 'subtle' } }
   return [
     ...(a.reviewers.length > 0 ? [{ text: m.myPr.approvals(a.reviewers.filter(r => r.mark === 'approved').length, a.reviewers.length), tone: 'text' as const }] : []),
-    ...a.reviewers.map(r => reviewerChip(r, m)),
     ...(a.threads.blocking > 0 ? [{ text: c.blocking(a.threads.blocking), tone: 'error' as const }] : []),
     ...(a.threads.minor > 0 ? [{ text: c.minor(a.threads.minor), tone: 'text' as const }] : []),
     ...(a.threads.bot > 0 ? [{ text: c.bot(a.threads.bot), tone: 'text' as const }] : []),
@@ -292,6 +274,7 @@ export function prChips(pr: MyPr, m: Messages): Chip[] {
 }
 
 const MARK_SYMBOL: Record<MyPrAxes['reviewers'][number]['mark'], string> = { approved: '✓', blocking: '!', rerequested: '↻', 'fixed-not-asked': '!', commented: '·', requested: '·' }
+const MARK_TONE: Record<MyPrAxes['reviewers'][number]['mark'], Tone> = { approved: 'success', blocking: 'error', rerequested: 'text', 'fixed-not-asked': 'warning', commented: 'subtle', requested: 'subtle' }
 
 // The open row: each reviewer with where they stand.
 export function reviewerLines(a: MyPrAxes, m: Messages): { mark: string; login: string; text: string; tone: Tone }[] {
@@ -300,7 +283,7 @@ export function reviewerLines(a: MyPrAxes, m: Messages): { mark: string; login: 
     const sev = severityText(r.severity, m)
     const text =
       r.mark === 'blocking' ? k.blocking(sev) : r.mark === 'fixed-not-asked' ? k['fixed-not-asked'](sev) : r.mark === 'rerequested' ? (r.severity ? k.rerequestedAfter(sev) : k.rerequested) : k[r.mark]
-    return { mark: MARK_SYMBOL[r.mark], login: r.login, text, tone: reviewerChip(r, m).tone }
+    return { mark: MARK_SYMBOL[r.mark], login: r.login, text, tone: MARK_TONE[r.mark] }
   })
 }
 

@@ -169,6 +169,7 @@ import {
   nextText,
   nextTone,
   prChips,
+  reviewerLines,
   reviewers,
   taskOf,
   taskPrompts,
@@ -2338,6 +2339,17 @@ export const register: Register = (on, options) => {
             { repo: pr.repo, number: pr.number, title: pr.title, sha: pr.headSha },
             prActions(pr),
             canMerge(pr) && mergeButton(prHideKey(pr)),
+          )}
+          {/* The chips only count approvals; who stands where shows with the card's actions. */}
+          {moreKey === prHideKey(pr) && pr.axes && pr.axes.reviewers.length > 0 && (
+            <Box flexDirection="column" marginTop={1}>
+              <Text dimColor>{m.myPr.detail.reviewers}</Text>
+              {reviewerLines(pr.axes, m).map(r => (
+                <Text key={`reviewer-${pr.url}-${r.login}`} wrap="truncate-end">
+                  <Text color={r.tone === 'text' ? undefined : TONE_COLOR[r.tone]}>{r.mark}</Text> {r.login} · {r.text}
+                </Text>
+              ))}
+            </Box>
           )}
           {moreRow(
             prHideKey(pr),

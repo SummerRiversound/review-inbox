@@ -98,7 +98,6 @@ export const zhTW: Messages = {
       conflict: '衝突',
       behind: '落後',
       oneDoor: 'one-way door',
-      fixed: (sev: string, who: string) => `${sev} 已修復 · ${who}`,
     },
     mark: {
       approved: '已核准',
