@@ -11,7 +11,7 @@ const item = (n: number, over: Partial<InboxItem> = {}): InboxItem => ({
   repo: 'o/r', number: n, title: `PR ${n}`, url: `u${n}`, headSha: `h${n}`, author: 'ann', createdAt: '2026-11-01T00:00:00Z',
   requestedAt: '2026-11-01T00:00:00Z', isDraft: false, files: 1, additions: 1, deletions: 0, summary: `S${n}`, why: '', impact: [], isRerequest: false, ...over,
 })
-const pr = (n: number, state: MyPr['state']): MyPr => ({ repo: 'o/r', number: n, title: `Mine ${n}`, url: `m${n}`, createdAt: '2026-11-01T00:00:00Z', state, ciPending: false, newReviews: [], axes: axesFor(state) })
+const pr = (n: number, as: string): MyPr => ({ repo: 'o/r', number: n, title: `Mine ${n}`, url: `m${n}`, createdAt: '2026-11-01T00:00:00Z', ciPending: false, newReviews: [], axes: axesFor(as) })
 const issue = (n: number, kind: IssueItem['kind']): IssueItem => ({ kind, repo: 'o/r', number: n, title: `Issue ${n}`, url: `i${n}`, at: '2026-11-02T00:00:00Z' })
 
 test('review requests group as the mod groups them, and a hidden one stays out until its head moves', () => {

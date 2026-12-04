@@ -57,15 +57,6 @@ export const zhTW: Messages = {
     newReview: who => `新審查 · ${who}`,
     referenced: (by, target) => `${by} 引用了我的 ${target}`,
   },
-  state: {
-    changes: '請求變更',
-    'ci-failing': 'CI 失敗',
-    conflict: '合併衝突',
-    waiting: '等待審查',
-    approved: '已核准',
-    queued: '在合併佇列中',
-    draft: '草稿',
-  },
   // My PR fact by fact: whose turn, the next step, the chips and the open row.
   myPr: {
     turn: {

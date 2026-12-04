@@ -51,4 +51,4 @@ export const counted = (view: Pick<InboxView, 'items' | 'hidden' | 'unchanged'>)
 
 export const sidebarCount = (view: Pick<InboxView, 'items' | 'hidden' | 'unchanged'>): number => counted(view).length
 
-export const cardKey = (card: InboxItem | MyPr | IssueItem) => ('kind' in card ? `${card.kind}:${itemKey(card)}` : 'state' in card ? `pr:${itemKey(card)}` : itemKey(card))
+export const cardKey = (card: InboxItem | MyPr | IssueItem) => ('kind' in card ? `${card.kind}:${itemKey(card)}` : 'newReviews' in card ? `pr:${itemKey(card)}` : itemKey(card))

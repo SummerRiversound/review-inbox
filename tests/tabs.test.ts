@@ -27,10 +27,10 @@ const gqlPr = (over: Partial<GqlMyPr> & { ci?: string }): GqlMyPr => ({
 const touched = (url: string, updatedAt: string): GqlTouched =>
   ({ repository: { nameWithOwner: 'o/r' }, number: 1, title: 't', url, updatedAt })
 
-const myPr = (state: MyPr['state'], url = 'u', newReviews: MyPr['newReviews'] = []): MyPr =>
-  ({ repo: 'o/r', number: 1, title: 't', url, createdAt: '2026-10-01T00:00:00Z', state, ciPending: false, newReviews, axes: axesFor(state) })
+const myPr = (as: string, url = 'u', newReviews: MyPr['newReviews'] = []): MyPr =>
+  ({ repo: 'o/r', number: 1, title: 't', url, createdAt: '2026-10-01T00:00:00Z', ciPending: false, newReviews, axes: axesFor(as) })
 
-test('my PRs put what needs me first: changes requested, CI failing, conflict, then waiting, approved, in the merge queue, drafts', async () => {
+test('my PRs come by whose turn it is, mine first in the order of their next step, then ready to merge, the reviewers\' turn, drafts', async () => {
   const approved = { reviews: { nodes: [review('bob', '2026-10-04T00:00:00Z', 'APPROVED')] } }
   const changes = { reviews: { nodes: [review('bob', '2026-10-06T00:00:00Z', 'CHANGES_REQUESTED')] } }
   const prs = toMyPrs([
@@ -44,14 +44,14 @@ test('my PRs put what needs me first: changes requested, CI failing, conflict, t
     gqlPr({ number: 6, ci: 'FAILURE', ...changes }),
     gqlPr({ number: 8, isInMergeQueue: true, ci: 'PENDING', ...approved }),
   ], 'me')
-  expect(prs.map(p => [p.number, p.state])).toEqual([
-    [6, 'changes'], [7, 'ci-failing'], [4, 'conflict'], [5, 'conflict'], [3, 'waiting'], [2, 'approved'], [8, 'queued'], [1, 'draft'],
+  expect(prs.map(p => [p.number, p.axes?.next.kind])).toEqual([
+    [4, 'conflict'], [5, 'conflict'], [6, 'answer-blocking'], [7, 'fix-ci'], [2, 'merge'], [8, 'queued'], [3, 'wait'], [1, 'draft'],
   ])
   // Nothing is left for me on a queued PR, so the band does not count it.
   expect(bandCounts(0, prs.filter(p => p.number === 8), []).prTodo).toBe(0)
 })
 
-test('an unresolved P0-P2 finding asks for changes even on an approved PR, while resolved or P3 findings keep the approval', async () => {
+test('an unresolved P0-P2 finding is mine to answer even on an approved PR, while a resolved one keeps the approval and a P3 asks only for an answer', async () => {
   const thread = (body: string, isResolved = false) => ({ isResolved, comments: { nodes: [{ body }] } })
   const approved = (number: number, ...threads: ReturnType<typeof thread>[]) =>
     gqlPr({ number, reviews: { nodes: [review('bob', '2026-10-04T00:00:00Z', 'APPROVED')] }, reviewThreads: { nodes: threads } })
@@ -63,7 +63,7 @@ test('an unresolved P0-P2 finding asks for changes even on an approved PR, while
     approved(4, thread('Could this follow the spec?\nSection P1 says otherwise')),
     gqlPr({ number: 5, reviewThreads: { nodes: [thread('⚠️ **P1** Blocks the merge')] } }),
   ], 'me')
-  expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'changes', 2: 'changes', 3: 'approved', 4: 'approved', 5: 'changes' })
+  expect(Object.fromEntries(prs.map(p => [p.number, p.axes?.next.kind]))).toEqual({ 1: 'answer-blocking', 2: 'answer-blocking', 3: 'answer-minor', 4: 'answer-minor', 5: 'answer-blocking' })
 })
 
 test('a review written without P marks asks for changes by its blocker or major marks, until resolved or until that reviewer reviews again', async () => {
@@ -82,7 +82,7 @@ test('a review written without P marks asks for changes by its blocker or major 
     gqlPr({ number: 6, reviews: { nodes: [said('bob', '⚠️ **P1** A save is rejected')] } }),
     gqlPr({ number: 7, reviews: { nodes: [said('bob', '**Approving.**\n\n### minor\n\n- Rename it')] } }),
   ], 'me')
-  expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'changes', 2: 'changes', 3: 'approved', 4: 'changes', 5: 'approved', 6: 'changes', 7: 'waiting' })
+  expect(Object.fromEntries(prs.map(p => [p.number, p.axes?.next.kind]))).toEqual({ 1: 'answer-blocking', 2: 'answer-blocking', 3: 'answer-minor', 4: 'answer-blocking', 5: 'merge', 6: 'answer-blocking', 7: 'wait' })
 })
 
 test('a review body asks for changes only by a mark that opens its line, and once a thread it opened is resolved it asks me to request that reviewer again', async () => {
@@ -97,7 +97,6 @@ test('a review body asks for changes only by a mark that opens its line, and onc
     // A body whose findings have no thread of their own stands, whatever another review's threads say.
     gqlPr({ number: 4, reviews: { nodes: [said('bob', table, 'r1')] }, reviewThreads: { nodes: [opened('r0', true)] } }),
   ], 'me')
-  expect(Object.fromEntries(prs.map(p => [p.number, p.state]))).toEqual({ 1: 'waiting', 2: 'changes', 3: 'changes', 4: 'changes' })
   expect(Object.fromEntries(prs.map(p => [p.number, p.axes?.next.kind]))).toEqual({ 1: 'wait', 2: 'rerequest', 3: 'answer-blocking', 4: 'answer-blocking' })
 })
 
@@ -105,7 +104,7 @@ test('a reviewer I asked to review again no longer counts their earlier approval
   const [pr] = toMyPrs([
     gqlPr({ reviews: { nodes: [review('bob', '2026-10-04T00:00:00Z', 'APPROVED')] }, reviewRequests: { nodes: [{ requestedReviewer: { login: 'bob' } }] } }),
   ], 'me')
-  expect(pr!.state).toBe('waiting')
+  expect(pr!.axes?.next).toEqual({ kind: 'wait', who: ['bob'] })
 })
 
 test('the oldest waiting PR comes first, and running CI is shown alongside the state', async () => {

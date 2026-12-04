@@ -151,15 +151,15 @@ Auto review writes in your usual tone. While it is on, once a week the mod reads
 
 ### My PRs
 
-Your open PRs with their state instead of a summary, in the order you have to act on them: changes requested, CI failing, merge conflict, waiting for review (oldest first), approved, in merge queue, draft. Running CI is shown next to the state. A PR in a merge queue shows `In merge queue`: GitHub merges it once the queue's checks pass, so it is not counted in the band and never shows `Ready to merge`.
+Your open PRs grouped by whose turn it is: `My turn`, `Ready to merge`, `Reviewers' turn`, `Drafts`. Each card leads with its one next step, picked by the rule in [docs/merge-rule.md](docs/merge-rule.md) (resolve the conflict, answer P0-P2, ask a fixed reviewer again, fix CI, answer P3 or bot threads, wait for an approval, update the branch, resolve answered threads, merge), and under the title a line of facts: approvals counted, each reviewer (`✓` approved, `↻` asked again, a P mark with the name for an open finding), open threads, CI, a conflict or a branch behind. Within a group, PRs come in the order of their next step, oldest first. A PR in a merge queue reads `In merge queue`: GitHub merges it once the queue's checks pass, so it is not counted in the band and never shows `Ready to merge`.
 
-`Hide` hides a PR until it turns to another state or someone reviews it; your own push alone does not bring it back.
+`Hide` hides a PR until its next step changes or someone reviews it; your own push alone does not bring it back.
 
 ![My PRs: six PRs from changes requested to draft, two with a new review](docs/images/en/my-prs.png)
 
 A review submitted after your latest commit shows as `New review` with who left it, until you commit again. That covers approvals, change requests and comment-only reviews, thread replies included, from people or bots; a dismissed review does not count. Such a PR counts as something to do and moves ahead of quiet ones in the same state. No model calls.
 
-A PR stuck on you (changes requested, CI failing or a merge conflict) has a button for its next step: `Address comments`, `Fix CI` or `Resolve conflict`. Beside it is the folder Claude would work in: `this folder` when this session holds a clone of the repository, the folder of the last session that ran in it, or `no local clone`. The button adds the card the way `Review with Claude` does. When you close the drawer, the request names the step and the `gh` commands that read the comments or the failing logs, and asks Claude to work in a new worktree, leaving that folder's branch alone. With no known folder, Claude asks where your clone is, or offers `gh repo clone` and waits for your yes. No extra GitHub calls and no model calls.
+A PR that is your turn has a button for its next step: `Address comments` (to answer findings or resolve threads), `Fix CI` or `Resolve conflict`. Beside it is the folder Claude would work in: `this folder` when this session holds a clone of the repository, the folder of the last session that ran in it, or `no local clone`. The button adds the card the way `Review with Claude` does. When you close the drawer, the request names the step and the `gh` commands that read the comments or the failing logs, and asks Claude to work in a new worktree, leaving that folder's branch alone. With no known folder, Claude asks where your clone is, or offers `gh repo clone` and waits for your yes. No extra GitHub calls and no model calls.
 
 ### Assigned & mentioned
 
@@ -198,9 +198,9 @@ GitHub gives notifications only to gh's own sign-in and to classic tokens. Witho
 
 ### Toasts
 
-A new review request, a new review on one of your PRs, one of your PRs turning to changes requested, CI failing or conflicting, and a new assignment, mention or reference. A new session does not announce these one by one: one toast sums up what changed since a session last looked, such as `While you were away · CI failing 2`, and stays quiet when nothing did. With auto review on, a finished review, or one posted for you, gets a toast too. When several arrive at once, they show one after another, 4.5 seconds apart.
+A new review request, a new review on one of your PRs, one of your PRs becoming your turn with a new next step, and a new assignment, mention or reference. A new session does not announce these one by one: one toast sums up what changed since a session last looked, such as `While you were away · Fix CI 2`, and stays quiet when nothing did. With auto review on, a finished review, or one posted for you, gets a toast too. When several arrive at once, they show one after another, 4.5 seconds apart.
 
-Your PR turning approved with no CI running shows `Ready to merge` once.
+Your PR becoming ready to merge now (CI passed, or failing only on checks that also fail on another of your PRs into the same base) shows `Ready to merge` once.
 
 ![Three toasts in turn below the prompt: a new review request, changes requested on your PR, and a new mention](docs/images/en/toasts.gif)
 

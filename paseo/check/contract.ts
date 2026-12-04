@@ -23,7 +23,6 @@ export type ContractMatches = [
   Holds<Equals<Contract.ReviewerMark, Shared.ReviewerMark>>,
   Holds<Equals<Contract.MyPrNext, Shared.MyPrNext>>,
   Holds<Equals<Contract.MyPrAxes, Shared.MyPrAxes>>,
-  Holds<Equals<Contract.MyPrState, Shared.MyPrState>>,
   Holds<Equals<Contract.MyPr, Shared.MyPr>>,
   Holds<Equals<Contract.TaskKind, Shared.TaskKind>>,
   Holds<Equals<Contract.IssueKind, Shared.IssueKind>>,

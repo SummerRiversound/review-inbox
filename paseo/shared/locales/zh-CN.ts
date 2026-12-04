@@ -57,15 +57,6 @@ export const zhCN: Messages = {
     newReview: who => `新审查 · ${who}`,
     referenced: (by, target) => `${by} 引用了我的 ${target}`,
   },
-  state: {
-    changes: '请求更改',
-    'ci-failing': 'CI 失败',
-    conflict: '合并冲突',
-    waiting: '等待审查',
-    approved: '已批准',
-    queued: '在合并队列中',
-    draft: '草稿',
-  },
   // My PR fact by fact: whose turn, the next step, the chips and the open row.
   myPr: {
     turn: {

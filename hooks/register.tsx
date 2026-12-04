@@ -144,7 +144,6 @@ import type { Pages } from '../paseo/shared/pages'
 import { STYLE_JQ, STYLE_PRS, STYLE_QUERY, STYLE_RETRY_MS, STYLE_RULES, learnedStyle, parseStyle, shouldBuildStyle, stylePrompt, styleQuery, styleRules, styleSamples } from '../paseo/shared/style'
 import type { GqlReviewed, StyleFile } from '../paseo/shared/style'
 import {
-  ORDER,
   SORTS,
   REFERENCE_DAYS,
   atLeast,
@@ -165,13 +164,16 @@ import {
   prHide,
   prHideKey,
   prSeenKeys,
+  byTurn,
+  nextText,
+  nextTone,
+  prChips,
   reviewers,
-  stateColor,
   taskOf,
   taskPrompts,
   workWhere,
 } from '../paseo/shared/tabs'
-import type { BandCounts, Task } from '../paseo/shared/tabs'
+import type { BandCounts, Task, Tone } from '../paseo/shared/tabs'
 import { type MergeConfig, NO_RULE } from '../paseo/shared/axes'
 import { fetchInbox, fetchTabs, searchAll } from '../paseo/shared/fetch'
 import type { Gh, Save, Summarizer } from '../paseo/shared/fetch'
@@ -262,6 +264,9 @@ type Options = {
   mergeApprover?: string
   mergeDoorLabel?: string
 }
+
+// A fact's tone as the terminal colours it: blocking in error or warning, ready in success, mine to do as a suggestion.
+const TONE_COLOR: Record<Tone, 'error' | 'warning' | 'success' | 'suggestion' | 'subtle'> = { error: 'error', warning: 'warning', success: 'success', text: 'suggestion', subtle: 'subtle' }
 
 // A band count that goes down shows in the success color this long; no tween, nothing moves.
 const FLASH_MS = 250
@@ -2281,9 +2286,12 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    const prCard = (pr: MyPr) => (
+    const prCard = (pr: MyPr) => {
+      const tone = TONE_COLOR[nextTone(pr)]
+      const chips = prChips(pr, m)
+      return (
       <Box key={`pr-${pr.url}`} flexDirection="row" marginBottom={1}>
-        <Box width={1} flexShrink={0} backgroundColor={stateColor(pr.state)} />
+        <Box width={1} flexShrink={0} backgroundColor={tone} />
         <Box flexDirection="column" paddingLeft={1} flexGrow={1} minWidth={0}>
           <Box flexDirection="row" justifyContent="space-between" flexWrap="wrap" columnGap={1}>
             <Text bold>
@@ -2292,17 +2300,25 @@ export const register: Register = (on, options) => {
               {hereTag(pr.repo)}
             </Text>
             <Text>
-              <Text color={stateColor(pr.state)} bold={pr.state !== 'waiting'}>
-                {m.state[pr.state]}
+              <Text color={tone} bold={tone !== 'subtle'}>
+                {nextText(pr, m)}
               </Text>
-              <Text dimColor>
-                {pr.ciPending ? m.card.ciRunning : ''} · {m.card.waiting(waitingDays(pr.createdAt, now))}
-              </Text>
+              <Text dimColor> · {m.card.waiting(waitingDays(pr.createdAt, now))}</Text>
             </Text>
           </Box>
           {sessionLine(pr)}
           {noteLine(prHideKey(pr))}
           {titleRow(pr.url, pr.title, moreButton(prHideKey(pr)))}
+          {chips.length > 0 && (
+            <Text wrap="wrap">
+              {chips.map((chip, n) => (
+                <Text key={chip.text} color={chip.tone === 'text' ? undefined : TONE_COLOR[chip.tone]} bold={chip.tone === 'error'}>
+                  {n > 0 ? '  ' : ''}
+                  {chip.text}
+                </Text>
+              ))}
+            </Text>
+          )}
           {detailsLine(pr)}
           {pr.newReviews.length > 0 && (
             <Text color="suggestion" wrap="truncate-end">
@@ -2329,7 +2345,8 @@ export const register: Register = (on, options) => {
           {noteEditor(prHideKey(pr), () => prHide(pr, Date.now())[1])}
         </Box>
       </Box>
-    )
+      )
+    }
 
     const issueCard = (issue: IssueItem) => (
       <Box key={`issue-${issueKey(issue)}`} flexDirection="row" marginBottom={1}>
@@ -2773,10 +2790,7 @@ export const register: Register = (on, options) => {
                 {heading(m.tabs.mine(atLeast(myPrs.length, cappedTabs.mine)))}
                 {myPrs.length === 0 && empty(m.empty.mine)}
                 {section('mine:session', m.sections.session(working.length), working, prCard)}
-                {ORDER.map(s => {
-                  const group = myPrs.filter(pr => pr.state === s && !working.includes(pr))
-                  return section(`mine:${s}`, `${m.state[s]} ${group.length}`, group, prCard)
-                })}
+                {byTurn(myPrs.filter(pr => !working.includes(pr))).map(({ turn, prs }) => section(`mine:${turn}`, `${m.myPr.turn[turn]} ${prs.length}`, prs, prCard))}
                 {unhide('pr', allPrs.filter(away.pr).map(prHideKey))}
                 {heading(m.tabs.issues(atLeast(direct.length, cappedTabs.issues)))}
                 {myIssues.length === 0 && empty(m.empty.issues)}
