@@ -125,6 +125,18 @@ test('a fetch that fails partway keeps the lists it did get, with the error', as
   expect(inbox().mine.map((pr: { url: string }) => pr.url)).toEqual(['u1'])
 })
 
+test('reviewScope narrows the review requests alone, after the shared scope', { options: { scope: 'org:acme', reviewScope: ' -label:wip ' } }, async ($, on) => {
+  const { clock, asked } = slowReviews(on, 'ok')
+
+  await $.session.start({ cwd: '/work', surface: null, isInteractive: false })
+  for (let i = 0; i < 10; i++) await clock.advance(1_000)
+
+  expect(asked.some(args => args.includes('q=is:pr is:open review-requested:@me org:acme -label:wip'))).toBe(true)
+  const others = asked.filter(args => args.includes('org:acme') && !args.includes('review-requested:@me'))
+  expect(others.length).toBeGreaterThan(0)
+  expect(others.some(args => args.includes('-label:wip'))).toBe(false)
+})
+
 // The saved search of PRs I reviewed also asks for reviewed-by:@me, but for open ones only.
 const learnsStyle = (asked: string[]) => asked.some(args => args.includes(`q=${styleQuery('')}`))
 

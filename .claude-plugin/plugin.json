@@ -21,6 +21,12 @@
       "description": "GitHub search qualifiers that narrow every tab, e.g. org:my-org or repo:owner/name; empty watches every repository",
       "default": ""
     },
+    "reviewScope": {
+      "type": "string",
+      "title": "Review scope",
+      "description": "More GitHub search qualifiers for To review alone, after the search scope, e.g. -label:wip -author:app/dependabot; empty adds none",
+      "default": ""
+    },
     "githubUser": {
       "type": "string",
       "title": "GitHub account",

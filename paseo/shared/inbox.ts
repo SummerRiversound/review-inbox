@@ -75,10 +75,14 @@ export const INBOX_QUERY = `query($q: String!, ${PAGE_ARGS}) {
   }
 }`
 
-// The user's scope narrows the base query; empty means every PR on GitHub that asks for my review.
-export function searchQuery(scope: string): string {
-  return ['is:pr is:open review-requested:@me', scope.trim()].filter(Boolean).join(' ')
+// The user's scope, then the review scope, narrow the base query; empty means every PR on GitHub that asks for my review.
+export function searchQuery(...scopes: string[]): string {
+  return ['is:pr is:open review-requested:@me', ...scopes.map(s => s.trim())].filter(Boolean).join(' ')
 }
+
+// The lists file's name: a review scope counts only when set, so without one the file is the one the scope alone names.
+export const inboxKey = (githubUser: string, scope: string, reviewScope: string, language: string) =>
+  cacheKey(githubUser, scope, language, ...(reviewScope.trim() ? [reviewScope.trim()] : []))
 
 // A short, filename-safe digest (FNV-1a) of what decides the inbox's contents.
 export function cacheKey(...parts: string[]): string {

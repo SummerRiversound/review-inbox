@@ -72,6 +72,7 @@ Les options se définissent sur l'écran d'installation et se modifient ensuite 
 | Option | Par défaut | Rôle |
 | --- | --- | --- |
 | `scope` | vide | Qualificateurs de recherche GitHub ajoutés à chaque recherche (`review-requested:@me`, `author:@me`, `assignee:@me`, `mentions:@me`). Vide : tout GitHub. |
+| `reviewScope` | vide | Des qualificateurs de recherche GitHub en plus pour `Revues à faire` seulement, ajoutés après `scope`. `-label:wip -author:app/dependabot` écarte les PR en cours et celles de Dependabot ; `repo:`, `-repo:`, `label:` et `base:` marchent aussi. Les PR écartées ne sont ni récupérées, ni résumées, ni revues automatiquement. Mes PR et mes issues ne sont pas restreintes. |
 | `githubUser` | vide | Le compte `gh` à utiliser quand plusieurs sont connectés (`gh auth token -u <user>`). Vide : le compte actif est utilisé. |
 | `language` | `auto` | `auto`, ou l'un des codes de la section [Langue](#langue). |
 | `refreshMinutes` | `10` | Minutes entre deux récupérations depuis GitHub : 5, 10, 15, 30 ou 60. Toutes les sessions partagent une récupération. |

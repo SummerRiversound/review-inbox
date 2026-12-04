@@ -105,6 +105,7 @@ import type { GqlHit } from '../paseo/shared/searches'
 import {
   CLAIM_MS,
   cacheKey,
+  inboxKey,
   INBOX_FORMAT,
   RETRY_MS,
   ageColor,
@@ -238,6 +239,7 @@ const SETTING_TOOLS = { list: 'mcp__review-inbox__auto_review_settings', set: 'm
 
 type Options = {
   scope?: string
+  reviewScope?: string
   githubUser?: string
   language?: string
   refreshMinutes?: string
@@ -266,7 +268,7 @@ type Options = {
 // A band count that goes down shows in the success color this long; no tween, nothing moves.
 const FLASH_MS = 250
 
-let config = { scope: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
+let config = { scope: '', reviewScope: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
 // Off by the motion option, or under auto by Claude Code's prefersReducedMotion setting.
 let isStill = false
 let lastBand: BandCounts | undefined
@@ -358,7 +360,7 @@ async function writeJson($: EngineInterface, name: string, value: unknown) {
 
 // One shared file per account, scope and language, so sessions configured differently never overwrite each other
 // and a summary is never shown in another language than the cards around it.
-const inboxFile = () => `inbox-${cacheKey(config.githubUser, config.scope, config.language)}-f${INBOX_FORMAT}.json`
+const inboxFile = () => `inbox-${inboxKey(config.githubUser, config.scope, config.reviewScope, config.language)}-f${INBOX_FORMAT}.json`
 // Keyed like the inbox: a hide prunes the entries its own list no longer has, so it must not share a file with another list.
 const hiddenFile = () => `hidden-${cacheKey(config.githubUser, config.scope, config.language)}.json`
 // Not keyed by language: a note I wrote stays when the language changes.
@@ -1150,7 +1152,7 @@ async function sync($: EngineInterface, force = false) {
         fetchTabs(ghOf($), config.scope, env, file.issues ?? [], save, config.rule),
         fetchGroups($, env).then(async found => (await save({ groups: found }), found)),
         fetchActivity($, env, file.activity).then(async found => (await save({ activity: found }), found)),
-        fetchInbox(ghOf($), config.scope, env, file.items, summarizerOf($, env), () => save({})).then(async found => (await save({ items: found.items }), found)),
+        fetchInbox(ghOf($), [config.scope, config.reviewScope], env, file.items, summarizerOf($, env), () => save({})).then(async found => (await save({ items: found.items }), found)),
       ])
       result = { items: fetched.items, ...tabs, groups, activity: notifications, capped: { ...tabs.capped, review: fetched.capped }, fetchedAt: Date.now() }
     } catch (error) {
@@ -1580,6 +1582,7 @@ export const register: Register = (on, options) => {
   const minutes = Number(opts.refreshMinutes)
   config = {
     scope: (opts.scope ?? '').trim(),
+    reviewScope: (opts.reviewScope ?? '').trim(),
     githubUser: (opts.githubUser ?? '').trim(),
     language: 'en',
     refreshMs: (Number.isFinite(minutes) && minutes >= 5 ? minutes : 10) * 60_000,

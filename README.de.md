@@ -72,6 +72,7 @@ Die Optionen werden auf dem Installationsbildschirm gesetzt und lassen sich spä
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
 | `scope` | leer | GitHub-Suchqualifizierer, die an jede Suche angehängt werden (`review-requested:@me`, `author:@me`, `assignee:@me`, `mentions:@me`). Leer bedeutet: ganz GitHub. |
+| `reviewScope` | leer | Weitere GitHub-Suchqualifizierer nur für `Zu reviewen`, nach `scope` angehängt. `-label:wip -author:app/dependabot` lässt PRs in Arbeit und von Dependabot weg; `repo:`, `-repo:`, `label:` und `base:` gehen auch. Weggelassene PRs werden weder geladen noch zusammengefasst noch automatisch reviewt. Meine PRs und Issues werden nicht eingeschränkt. |
 | `githubUser` | leer | Das `gh`-Konto, das verwendet wird, wenn mehrere angemeldet sind (`gh auth token -u <user>`). Leer verwendet das aktive Konto. |
 | `language` | `auto` | `auto` oder einer der Codes unter [Sprache](#sprache). |
 | `refreshMinutes` | `10` | Minuten zwischen zwei Abrufen von GitHub: 5, 10, 15, 30 oder 60. Alle Sitzungen teilen sich einen Abruf. |

@@ -23,7 +23,7 @@ Review Inbox lists the GitHub pull requests waiting for your review, your own op
 - GitHub CLI (`gh`) installed on the machine that runs the Paseo daemon and signed in with access to the repositories you review.
 - Claude Code installed and signed in on the same machine, as the `claude` command, for the summaries. Without it, rows show their titles only.
 - Paseo 0.17.5 or later. Tested on macOS.
-- Settings: search scope (GitHub search qualifiers such as `org:my-org`), the `gh` account to read as, auto review on or off, the reviewer's provider and model, reviews per day, the wait after the last commit, skills for the reviewer to load, what a finished review becomes (left pending, posted as a comment, or posted with its verdict), the second reviewer, your own words to the reviewer, and the names of the four severities. Auto review is off by default, and finished reviews are left pending by default.
+- Settings: search scope (GitHub search qualifiers such as `org:my-org`), review scope (more qualifiers for the review requests alone, such as `-label:wip`), the `gh` account to read as, auto review on or off, the reviewer's provider and model, reviews per day, the wait after the last commit, skills for the reviewer to load, what a finished review becomes (left pending, posted as a comment, or posted with its verdict), the second reviewer, your own words to the reviewer, and the names of the four severities. Auto review is off by default, and finished reviews are left pending by default.
 
 ## Data and permissions
 

@@ -19,7 +19,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
   const v = state.values
-  const text = (key: 'scope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel') => String(draft[key] ?? v[key]).trim()
+  const text = (key: 'scope' | 'reviewScope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel') => String(draft[key] ?? v[key]).trim()
   const daily = wholeOr(String(draft.daily ?? v.daily ?? ''), null)
   const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
   const flag = (key: 'autoReview' | 'verify') => (draft[key] === undefined ? v[key] : draft[key] === true)
@@ -30,6 +30,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
       ? undefined
       : {
           scope: text('scope'),
+          reviewScope: text('reviewScope'),
           githubUser: text('githubUser'),
           autoReview: flag('autoReview'),
           reviewer: text('reviewer') || v.reviewer,
@@ -50,6 +51,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
       <SettingsSection title={t('settings.title')}>
         <SettingsCard>
           <SettingsInput label={t('settings.scope')} hint={t('settings.scopeHint')} initialValue={v.scope} placeholder="org:my-org" onChangeText={set('scope')} />
+          <SettingsInput label={t('settings.reviewScope')} hint={t('settings.reviewScopeHint')} initialValue={v.reviewScope} placeholder="-label:wip" onChangeText={set('reviewScope')} />
           <SettingsInput label={t('settings.account')} hint={t('settings.accountHint')} initialValue={v.githubUser} onChangeText={set('githubUser')} />
           <SettingsSelect
             label={t('settings.unchanged')}

@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import type { InboxItem } from '../types'
 import { MESSAGES } from '../paseo/shared/i18n'
 import {
-  INBOX_QUERY, REFRESH_MS, detailsOf, headCommittedAt, detailsText, RETRY_MS, TORN_MS, ageColor, cacheKey, searchQuery, failedSummary, minutesSince, requestedAt, shownReady, isHidden, isTorn, reusableSummary, shouldFetch, lastReviewedSha, newArrivals, parseSummary, requestedTeam, reviewPrompt, reviewPrompts, parseReviewSkill, hasRequest, sinceRules, sortItems, summaryRules,
+  INBOX_QUERY, REFRESH_MS, detailsOf, headCommittedAt, detailsText, RETRY_MS, TORN_MS, ageColor, cacheKey, inboxKey, searchQuery, failedSummary, minutesSince, requestedAt, shownReady, isHidden, isTorn, reusableSummary, shouldFetch, lastReviewedSha, newArrivals, parseSummary, requestedTeam, reviewPrompt, reviewPrompts, parseReviewSkill, hasRequest, sinceRules, sortItems, summaryRules,
   repliesSince, isUnchangedRerequest, mutedLast, parseUnchanged,
 } from '../paseo/shared/inbox'
 
@@ -213,6 +213,19 @@ test('the head commit\'s time comes from the one commit the search asks for, and
 test('the configured scope narrows the base query, and empty means every repository', async () => {
   expect(searchQuery('')).toBe('is:pr is:open review-requested:@me')
   expect(searchQuery('  org:acme repo:me/tool ')).toBe('is:pr is:open review-requested:@me org:acme repo:me/tool')
+})
+
+test('the review scope follows the shared scope, and an empty one adds nothing', async () => {
+  expect(searchQuery('org:acme', ' -label:wip ')).toBe('is:pr is:open review-requested:@me org:acme -label:wip')
+  expect(searchQuery('', '-author:app/dependabot')).toBe('is:pr is:open review-requested:@me -author:app/dependabot')
+  expect(searchQuery('org:acme', '')).toBe(searchQuery('org:acme'))
+})
+
+test('a review scope gets its own lists file, and none keeps the file the scope alone names', async () => {
+  expect(inboxKey('me', 'org:a', '', 'en')).toBe(cacheKey('me', 'org:a', 'en'))
+  expect(inboxKey('me', 'org:a', '  ', 'en')).toBe(cacheKey('me', 'org:a', 'en'))
+  expect(inboxKey('me', 'org:a', '-label:wip', 'en')).not.toBe(cacheKey('me', 'org:a', 'en'))
+  expect(inboxKey('me', 'org:a', '-label:wip', 'en')).not.toBe(inboxKey('me', 'org:a', '-label:docs', 'en'))
 })
 
 test('each account and scope gets its own shared cache file', async () => {

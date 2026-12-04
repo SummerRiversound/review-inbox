@@ -83,13 +83,13 @@ export async function fetchTabs(
 
 export async function fetchInbox(
   gh: Gh,
-  scope: string,
+  scopes: string[],
   env: Record<string, string>,
   previous: InboxItem[],
   summarizer: Summarizer,
   heartbeat: () => Promise<void>,
 ): Promise<{ items: InboxItem[]; capped: boolean }> {
-  const found: Pages<GqlPr> = await searchAll(gh, INBOX_QUERY, { q: searchQuery(scope) }, env, SEARCH_LIMIT, trimBodies(12_000))
+  const found: Pages<GqlPr> = await searchAll(gh, INBOX_QUERY, { q: searchQuery(...scopes) }, env, SEARCH_LIMIT, trimBodies(12_000))
   const me = found.login ?? ''
   // Search can return non-PR nodes as empty objects.
   const prs = found.nodes.filter((n): n is GqlPr => typeof n.number === 'number')

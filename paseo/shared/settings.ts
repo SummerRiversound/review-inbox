@@ -10,6 +10,8 @@ export const inboxSettings = defineSettings({
   version: 1,
   schema: z.object({
     scope: z.string().default(''),
+    // The mod's reviewScope: more qualifiers for the review requests alone.
+    reviewScope: z.string().default(''),
     githubUser: z.string().default(''),
     autoReview: z.boolean().default(false),
     // Paseo's provider/model, e.g. claude/claude-opus-5-5 or codex/gpt-5.5.
