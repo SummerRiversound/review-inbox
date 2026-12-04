@@ -226,6 +226,7 @@ export const ko: Messages = {
   buttons: {
     more: "작업",
     all: "전체 작업",
+    allOf: n => `전체 작업 (${n}건)`,
     none: "아직 내 버튼이 없습니다. 기본 버튼만 보입니다.",
     counts: (buttons, groups) => `내 버튼 ${buttons}개, 저장한 검색 ${groups}개`,
     how: "/review-inbox add-button 또는 /review-inbox add-search를 입력하면 Claude와 함께 만듭니다.",

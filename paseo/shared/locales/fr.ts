@@ -229,6 +229,7 @@ export const fr: Messages = {
   buttons: {
     more: "Actions",
     all: "Actions pour toutes",
+    allOf: n => `Actions pour toutes (${n})`,
     none: "Pas encore de boutons à vous ; les boutons intégrés sont affichés.",
     counts: (buttons, groups) => `À vous : ${buttons} boutons, ${groups} recherches enregistrées`,
     how: "Avec /review-inbox add-button ou /review-inbox add-search, Claude en écrit un avec vous.",

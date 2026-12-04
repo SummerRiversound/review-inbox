@@ -2012,7 +2012,7 @@ export const register: Register = (on, options) => {
         </Box>
       )
     // All actions: what a card's Review and its own buttons do, for every ready review request at once, in the order shown; drafts are left out.
-    const allRow = (cards: InboxItem[]) => {
+    const allRow = (cards: InboxItem[], name = m.buttons.all) => {
       if (cards.length === 0) return undefined
       const button = (key: string, name: string, keys: string[], isPrimary = false) => {
         const isAdded = keys.every(k => addedKeys.includes(k))
@@ -2028,7 +2028,7 @@ export const register: Register = (on, options) => {
       return (
         <Box flexDirection="column" marginBottom={1}>
           <Box flexDirection="row" justifyContent="flex-end">
-            {moreButton(ALL, m.buttons.all)}
+            {moreButton(ALL, name)}
           </Box>
           {moreKey === ALL && (
             <Box flexDirection="row" flexWrap="wrap" justifyContent="flex-end" gap={1}>
@@ -2464,6 +2464,8 @@ export const register: Register = (on, options) => {
           ),
         }
       : undefined
+    // All actions over the results: the ready ones in the order shown, without drafts or cards put away.
+    const foundReady = found && sorted(found.review).filter(i => !i.isDraft && !away.review(i))
     // The repository and number share a line with what sits beside them, which keeps its room; the title has the next line to itself.
     const listRow = (key: string, item: { repo: string; number: number; title: string; url: string }, side: RenderChildren) => (
       <Box key={key} flexDirection="column" marginBottom={1}>
@@ -2478,8 +2480,16 @@ export const register: Register = (on, options) => {
         {titleRow(item.url, item.title, null)}
       </Box>
     )
-    const resultRow = (key: string, item: { repo: string; number: number; title: string; url: string }, isAway: boolean) =>
-      listRow(`found-${key}`, item, isAway && <Text dimColor>{m.search.hidden}</Text>)
+    // A result is its tab's card; one put away says so above it.
+    const resultCard = (key: string, isAway: boolean, drawn: RenderChildren) =>
+      isAway ? (
+        <Box key={`found-${key}`} flexDirection="column">
+          <Text dimColor>{m.search.hidden}</Text>
+          {drawn}
+        </Box>
+      ) : (
+        drawn
+      )
     const hitRow = (groupId: string, hit: GroupHit) =>
       listRow(
         `hit-${groupId}-${hit.url}`,
@@ -2619,10 +2629,11 @@ export const register: Register = (on, options) => {
         {found && (
           <Box flexDirection="column" marginTop={1}>
             {found.review.length + found.mine.length + found.issues.length === 0 && <Text dimColor>{m.search.empty}</Text>}
-            {section('search:review', m.tabs.review(`${found.review.length}`), found.review, i => resultRow(itemKey(i), i, away.review(i)))}
-            {section('search:mine', m.tabs.mine(`${found.mine.length}`), found.mine, pr => resultRow(prHideKey(pr), pr, away.pr(pr)))}
+            {foundReady && allRow(foundReady, m.buttons.allOf(foundReady.length))}
+            {section('search:review', m.tabs.review(`${found.review.length}`), found.review, i => resultCard(itemKey(i), away.review(i), card(i)))}
+            {section('search:mine', m.tabs.mine(`${found.mine.length}`), found.mine, pr => resultCard(prHideKey(pr), away.pr(pr), prCard(pr)))}
             {section('search:issues', m.tabs.issues(`${found.issues.length}`), found.issues, i =>
-              resultRow(issueHideKey(i), i, away.issue(i)),
+              resultCard(issueHideKey(i), away.issue(i), issueCard(i)),
             )}
           </Box>
         )}

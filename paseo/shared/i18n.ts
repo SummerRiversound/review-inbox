@@ -238,6 +238,7 @@ const en = {
   buttons: {
     more: "Actions",
     all: "All actions",
+    allOf: (n: number) => `All actions (${n})`,
     none: "No buttons of my own yet; the built-in ones are shown.",
     counts: (buttons: number, groups: number) => `Of my own: ${buttons} buttons, ${groups} saved searches`,
     how: "/review-inbox add-button or /review-inbox add-search asks Claude to write one with you.",
