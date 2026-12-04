@@ -156,6 +156,7 @@ export const ptBR: Messages = {
   buttons: {
     more: "Ações",
     all: "Ações para todos",
+    allOf: n => `Ações para todos (${n})`,
     none: "Você ainda não tem botões próprios; os integrados estão sendo mostrados.",
     counts: (buttons, groups) => `Seus: ${buttons} botões, ${groups} buscas salvas`,
     how: "Com /review-inbox add-button ou /review-inbox add-search, o Claude escreve um com você.",

@@ -155,6 +155,7 @@ export const es: Messages = {
   buttons: {
     more: "Acciones",
     all: "Acciones para todas",
+    allOf: n => `Acciones para todas (${n})`,
     none: "Aún no tienes botones propios; se muestran los integrados.",
     counts: (buttons, groups) => `Propios: ${buttons} botones, ${groups} búsquedas guardadas`,
     how: "Con /review-inbox add-button o /review-inbox add-search, Claude escribe uno contigo.",

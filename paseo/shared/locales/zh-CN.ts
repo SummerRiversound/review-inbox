@@ -152,6 +152,7 @@ export const zhCN: Messages = {
   buttons: {
     more: "操作",
     all: "批量操作",
+    allOf: n => `批量操作 (${n} 项)`,
     none: "还没有自己的按钮，目前只显示内置按钮。",
     counts: (buttons, groups) => `我的按钮 ${buttons} 个，已保存的搜索 ${groups} 个`,
     how: "输入 /review-inbox add-button 或 /review-inbox add-search，与 Claude 一起编写。",

@@ -152,6 +152,7 @@ export const ja: Messages = {
   buttons: {
     more: "操作",
     all: "一括操作",
+    allOf: n => `一括操作 (${n}件)`,
     none: "自分のボタンはまだありません。組み込みのボタンだけを表示しています。",
     counts: (buttons, groups) => `自分のボタン ${buttons} 個、保存した検索 ${groups} 個`,
     how: "/review-inbox add-button または /review-inbox add-search で、Claude と一緒に作成できます。",

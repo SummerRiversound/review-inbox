@@ -152,6 +152,7 @@ export const zhTW: Messages = {
   buttons: {
     more: "動作",
     all: "批次動作",
+    allOf: n => `批次動作 (${n} 項)`,
     none: "還沒有自己的按鈕，目前只顯示內建按鈕。",
     counts: (buttons, groups) => `我的按鈕 ${buttons} 個，已儲存的搜尋 ${groups} 個`,
     how: "輸入 /review-inbox add-button 或 /review-inbox add-search，與 Claude 一起撰寫。",

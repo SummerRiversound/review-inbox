@@ -557,6 +557,40 @@ test('All actions opens one row for every ready review request, and a press adds
   await ui.unmount()
 })
 
+test('search results are the tab cards with their buttons, and All actions there counts and adds only the matching ready cards', async ($, on) => {
+  const toasts: string[] = []
+  on('ui.toast', async ($, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  const label = async (key: string) => (await ui.find({ key }))?.props.label
+  const titled = (number: number, title: string, isDraft = false): InboxItem => ({ ...item(number), title, isDraft })
+  const items = [titled(1, 'login fix'), titled(2, 'login page'), titled(3, 'login draft', true), titled(4, 'billing'), titled(5, 'login old')]
+  const ui = await opened($, on, [pr(7, 'changes', 'login callback')], [issue(8, 'assigned')], 'review', { items })
+  await ui.press({ key: 'more-o/r#5' })
+  await ui.press({ key: 'hide-o/r-5' })
+
+  await ui.input({ key: 'search', text: 'login', kind: 'change' })
+  expect(await shown(ui, /^hidden$/)).toBe(true)
+  expect(await label('review-o/r#5')).toBe('Review with Claude')
+  expect(await ui.find({ key: 'more-pr:u7' })).toBeDefined()
+  expect(await label('more-all:review')).toBe('▸ All actions (2)')
+  await ui.press({ key: 'more-all:review' })
+  await ui.press({ key: 'all-review' })
+  expect(toasts.at(-1)).toStartWith('2 cards added')
+  expect(await label('review-o/r#1')).toBe('Added')
+  expect(await label('review-o/r#2')).toBe('Added')
+  expect(await label('review-o/r#3')).toBe('Review with Claude')
+  expect(await label('review-o/r#5')).toBe('Review with Claude')
+
+  // A card pressed in the results is the same card in its tab.
+  await ui.input({ key: 'search', text: '', kind: 'change' })
+  expect(await label('review-o/r#1')).toBe('Added')
+  expect(await label('review-o/r#4')).toBe('Review with Claude')
+  expect(await label('more-all:review')).toBe('▾ All actions')
+  await ui.unmount()
+})
+
 test('with only drafts waiting there is no All actions', async ($, on) => {
   const ui = await opened($, on, [], [], 'review', { items: [{ ...item(3), isDraft: true }] })
 

@@ -156,6 +156,7 @@ export const de: Messages = {
   buttons: {
     more: "Aktionen",
     all: "Aktionen für alle",
+    allOf: n => `Aktionen für alle (${n})`,
     none: "Noch keine eigenen Schaltflächen; die eingebauten werden angezeigt.",
     counts: (buttons, groups) => `Eigene: ${buttons} Schaltflächen, ${groups} gespeicherte Suchen`,
     how: "Mit /review-inbox add-button oder /review-inbox add-search schreibt Claude eine mit Ihnen.",
