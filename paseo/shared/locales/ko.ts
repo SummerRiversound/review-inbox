@@ -98,7 +98,6 @@ export const ko: Messages = {
       conflict: '충돌',
       behind: '뒤처짐',
       oneDoor: 'one door',
-      fixed: (sev: string, who: string) => `${sev} 고침 · ${who}`,
     },
     mark: {
       approved: '승인',

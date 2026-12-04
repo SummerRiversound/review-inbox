@@ -110,7 +110,6 @@ const en = {
       conflict: 'Conflict',
       behind: 'Behind',
       oneDoor: 'one-way door',
-      fixed: (sev: string, who: string) => `${sev} fixed · ${who}`,
     },
     mark: {
       approved: 'Approved',

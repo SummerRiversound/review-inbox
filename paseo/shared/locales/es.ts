@@ -100,7 +100,6 @@ export const es: Messages = {
       conflict: 'Conflicto',
       behind: 'Atrasada',
       oneDoor: 'one-way door',
-      fixed: (sev: string, who: string) => `${sev} corregido · ${who}`,
     },
     mark: {
       approved: 'Aprobó',

@@ -41,13 +41,13 @@ test('the next step names who to ask or wait for, and only steps that block take
   )
 })
 
-test('chips show approvals counted, each reviewer, then the threads, CI and branch, coloured only where something blocks', () => {
+test('chips count the approvals without naming reviewers, then show the threads, CI and branch, coloured only where something blocks', () => {
   const a = axes({
     reviewers: [{ login: 'peer', mark: 'approved' }, { login: 'lead', mark: 'rerequested', severity: 'P2' }, { login: 'peer2', mark: 'fixed-not-asked', severity: 'changes' }],
     threads: { blocking: 1, minor: 0, bot: 2, resolveLeft: 0 }, ci: 'fail-known', merge: 'behind', door: 'one',
   })
   assert.deepEqual(prChips(pr(1, a), m).map(c => `${c.text}:${c.tone}`), [
-    '승인 1/3:text', '✓ peer:success', '↻ lead:text', '변경 요청 고침 · peer2:warning', 'P0–P2 1:error', '봇 2:text', 'CI 실패 · 기존:warning', '뒤처짐:warning', 'one door:subtle',
+    '승인 1/3:text', 'P0–P2 1:error', '봇 2:text', 'CI 실패 · 기존:warning', '뒤처짐:warning', 'one door:subtle',
   ])
 })
 

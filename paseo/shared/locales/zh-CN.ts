@@ -98,7 +98,6 @@ export const zhCN: Messages = {
       conflict: '冲突',
       behind: '落后',
       oneDoor: 'one-way door',
-      fixed: (sev: string, who: string) => `${sev} 已修复 · ${who}`,
     },
     mark: {
       approved: '已批准',

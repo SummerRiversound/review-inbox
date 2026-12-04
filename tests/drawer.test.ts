@@ -504,6 +504,21 @@ test('the drawer never reads the shared file an older release keeps writing, nor
 
 const ACTIONS = '/home/me/.claude/plugins/data/review-inbox/actions.json'
 
+test('a PR card counts its approvals, and its Actions row names each reviewer with where they stand', async ($, on) => {
+  const reviewed = { ...pr(1, 'waiting'), axes: { ...axesFor('waiting'), reviewers: [{ login: 'peer', mark: 'approved' as const }, { login: 'lead', mark: 'requested' as const }] } }
+  const ui = await opened($, on, [reviewed], [], 'mine')
+
+  expect(await shown(ui, /Approved 1\/2/)).toBe(true)
+  expect(await shown(ui, /peer/)).toBe(false)
+  await ui.press({ key: 'more-pr:u1' })
+  expect(await shown(ui, /^Reviewers$/)).toBe(true)
+  expect(await shown(ui, /✓ peer · Approved/)).toBe(true)
+  expect(await shown(ui, /· lead · Asked · not reviewed yet/)).toBe(true)
+  await ui.press({ key: 'more-pr:u1' })
+  expect(await shown(ui, /peer/)).toBe(false)
+  await ui.unmount()
+})
+
 test('More opens a card\'s own buttons, one card at a time, and a press adds the card', async ($, on) => {
   const label = async (key: string) => (await ui.find({ key }))?.props.label
   const own = {

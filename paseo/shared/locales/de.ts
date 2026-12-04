@@ -101,7 +101,6 @@ export const de: Messages = {
       conflict: 'Konflikt',
       behind: 'Veraltet',
       oneDoor: 'one-way door',
-      fixed: (sev: string, who: string) => `${sev} behoben · ${who}`,
     },
     mark: {
       approved: 'Freigegeben',
