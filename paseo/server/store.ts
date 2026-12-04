@@ -5,7 +5,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pickLanguage } from '../shared/i18n'
-import { cacheKey } from '../shared/inbox'
+import { cacheKey, inboxKey } from '../shared/inbox'
 import type { InboxConfig } from '../shared/settings'
 import type { AutoReviewFile, InboxFile } from '../shared/types'
 
@@ -28,7 +28,7 @@ const env = process.env
 // The daemon's own Intl locale comes last, as an app launched from the Dock reports en-US whatever the machine uses.
 export const LANGUAGE = pickLanguage(undefined, claudeLanguage(), env.LC_ALL || env.LC_MESSAGES || env.LANG || Intl.DateTimeFormat().resolvedOptions().locale)
 // One file per account, scope and language, as the mod keeps them, so changing one never shows another's lists.
-const inboxPath = (config: InboxConfig) => join(dir(), `inbox-${cacheKey(config.githubUser, config.scope, LANGUAGE)}.json`)
+const inboxPath = (config: InboxConfig) => join(dir(), `inbox-${inboxKey(config.githubUser, config.scope, config.reviewScope, LANGUAGE)}.json`)
 const autoPath = (config: InboxConfig) => join(dir(), `autoreview-${cacheKey(config.githubUser, config.scope)}.json`)
 const hiddenPath = (config: InboxConfig) => join(dir(), `hidden-${cacheKey(config.githubUser, config.scope)}.json`)
 const seenPath = (config: InboxConfig) => join(dir(), `seen-${cacheKey(config.githubUser, config.scope)}.json`)

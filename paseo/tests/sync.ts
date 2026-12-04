@@ -123,6 +123,17 @@ test('a named account reads GitHub with that login’s token', async () => {
   assert.ok(searches.every(c => c.token === 'tok' && c.args.includes('org:o')))
 })
 
+test('the review scope narrows the review requests alone, after the shared scope', async () => {
+  const { gh, calls } = fakeGh()
+  const s = setup(gh, { ...DEFAULT_CONFIG, scope: 'org:o', reviewScope: '-label:wip' })
+  await s.sync()
+  const searches = calls.filter(c => c.args.startsWith('api graphql'))
+  assert.ok(searches.some(c => c.args.includes('review-requested:@me org:o -label:wip')))
+  const others = searches.filter(c => !c.args.includes('review-requested:@me'))
+  assert.ok(others.length > 0)
+  assert.ok(others.every(c => c.args.includes('org:o') && !c.args.includes('-label:wip')))
+})
+
 test('a fetch running shows as loading, and nothing fetched yet as empty', () => {
   assert.equal(toView(undefined, false, NONE).status, 'empty')
   assert.equal(toView(undefined, true, NONE).status, 'loading')

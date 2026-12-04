@@ -72,6 +72,7 @@ claude plugin uninstall review-inbox@review-inbox
 | 옵션 | 기본값 | 역할 |
 | --- | --- | --- |
 | `scope` | 비어 있음 | 모든 검색(`review-requested:@me`, `author:@me`, `assignee:@me`, `mentions:@me`)에 덧붙이는 GitHub 검색 조건입니다. 비워 두면 GitHub 전체를 봅니다. |
+| `reviewScope` | 비어 있음 | `리뷰 대기`에만 더 붙는 GitHub 검색 조건으로, `scope` 뒤에 붙습니다. `-label:wip -author:app/dependabot`이면 작업 중 라벨과 Dependabot PR을 뺍니다. `repo:`, `-repo:`, `label:`, `base:`도 쓸 수 있습니다. 빠진 PR은 가져오지도, 요약하지도, 자동 리뷰하지도 않습니다. 내 PR과 이슈 목록은 좁히지 않습니다. |
 | `githubUser` | 비어 있음 | 여러 계정에 로그인한 경우 사용할 `gh` 계정입니다(`gh auth token -u <user>`). 비워 두면 활성 계정을 씁니다. |
 | `language` | `auto` | `auto` 또는 [언어 설정](#언어-설정)의 언어 코드 중 하나입니다. |
 | `refreshMinutes` | `10` | GitHub에서 다시 가져오는 간격(분)입니다. 5, 10, 15, 30, 60 중 하나이며, 모든 세션이 한 번의 조회를 함께 씁니다. |
