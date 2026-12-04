@@ -60,15 +60,6 @@ export const fr: Messages = {
     newReview: who => `Nouvelle revue · ${who}`,
     referenced: (by, target) => `${by} a fait référence à mon travail : ${target}`,
   },
-  state: {
-    changes: 'Modifications demandées',
-    'ci-failing': 'CI en échec',
-    conflict: 'Conflit de fusion',
-    waiting: 'En attente de revue',
-    approved: 'Approuvée',
-    queued: 'Dans la file de fusion',
-    draft: 'Brouillon',
-  },
   // My PR fact by fact: whose turn, the next step, the chips and the open row.
   myPr: {
     turn: {

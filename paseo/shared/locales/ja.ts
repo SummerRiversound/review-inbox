@@ -57,15 +57,6 @@ export const ja: Messages = {
     newReview: (who: string) => `新しいレビュー · ${who}`,
     referenced: (by: string, target: string) => `${by} さんが自分の ${target} を参照`,
   },
-  state: {
-    changes: '変更リクエスト',
-    'ci-failing': 'CI 失敗',
-    conflict: 'マージコンフリクト',
-    waiting: 'レビュー待ち',
-    approved: '承認済み',
-    queued: 'マージキュー内',
-    draft: 'ドラフト',
-  },
   // My PR fact by fact: whose turn, the next step, the chips and the open row.
   myPr: {
     turn: {

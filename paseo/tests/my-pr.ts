@@ -11,7 +11,7 @@ export const axesOf = (next: MyPrNext, over: Partial<MyPrAxes> = {}): MyPrAxes =
   door: null, ruleMet: TURN[next.kind] === 'merge', turn: TURN[next.kind], next, ...over,
 })
 
-// The facts behind each of the old one-word states, for fixtures that name a PR by one.
+// Fixtures that name a PR by a word for where it stands get the facts behind it.
 const WORD: Record<string, MyPrNext> = {
   changes: { kind: 'answer-blocking', n: 1 }, 'ci-failing': { kind: 'fix-ci' }, conflict: { kind: 'conflict' }, waiting: { kind: 'wait', who: [] },
   approved: { kind: 'merge' }, queued: { kind: 'queued' }, draft: { kind: 'draft' },

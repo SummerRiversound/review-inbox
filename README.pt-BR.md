@@ -152,15 +152,15 @@ As revisões automáticas são escritas no seu tom habitual. Enquanto elas estã
 
 ### Meus PRs
 
-Os seus PRs abertos, com o estado no lugar do resumo, na ordem em que você precisa agir sobre eles: alterações solicitadas, CI com falha, conflito de merge, aguardando revisão (os mais antigos primeiro), aprovado, na fila de merge, rascunho. O CI em execução aparece ao lado do estado. Um PR em uma fila de merge mostra `Na fila de merge`: o GitHub faz o merge assim que as verificações da fila passam, então a faixa não o conta e ele nunca mostra `Pronto para merge`.
+Os seus PRs abertos agrupados por de quem é a vez: `Minha vez`, `Pronto para merge`, `Vez dos revisores`, `Rascunhos`. Cada cartão começa pelo único próximo passo, escolhido pela regra em [docs/merge-rule.md](docs/merge-rule.md) (resolver o conflito, responder P0–P2, pedir nova revisão a quem apontou algo já corrigido, corrigir a CI, responder threads P3 ou de bots, aguardar uma aprovação, atualizar o branch, resolver threads já respondidas, fazer merge), e abaixo do título uma linha de fatos: aprovações contadas, cada revisor (`✓` aprovou, `↻` pedida de novo, uma marca P com o nome para um apontamento aberto), threads abertas, CI, um conflito ou um branch atrasado. Dentro de um grupo, os PRs seguem a ordem do próximo passo, os mais antigos primeiro. Um PR em uma fila de merge mostra `Na fila de merge`: o GitHub faz o merge assim que as verificações da fila passam, então a faixa não o conta e ele nunca mostra `Pronto para merge`.
 
-`Ocultar` oculta um PR até ele mudar de estado ou alguém revisá-lo; o seu próprio push não o traz de volta.
+`Ocultar` oculta um PR até o próximo passo dele mudar ou alguém revisá-lo; o seu próprio push não o traz de volta.
 
 ![Meus PRs: seis PRs, de alterações solicitadas a rascunho, dois deles com uma nova revisão](docs/images/en/my-prs.png)
 
 Uma revisão enviada depois do seu commit mais recente aparece como `Nova revisão`, com o nome de quem a deixou, até você fazer um novo commit. Isso vale para aprovações, solicitações de alteração e revisões só com comentários, incluindo respostas em threads, de pessoas ou de bots; uma revisão descartada (dismissed) não conta. Um PR nessa situação conta como algo a resolver e passa à frente dos PRs sem novidades no mesmo estado. Não há chamadas ao modelo.
 
-Um PR que depende de você (alterações solicitadas, CI falhando ou conflito de merge) tem um botão para o próximo passo: `Responder comentários`, `Corrigir CI` ou `Resolver conflito`. Ao lado aparece a pasta em que o Claude trabalharia: `esta pasta` quando esta sessão está em um clone do repositório, a pasta da última sessão aberta nele, ou `sem clone local`. O botão adiciona o cartão do mesmo jeito que `Revisar com o Claude`. Quando você fecha a caixa, o pedido traz o passo e os comandos `gh` que leem os comentários ou os logs com falha, e pede ao Claude que trabalhe em um worktree novo sem mexer no branch daquela pasta. Sem pasta conhecida, o Claude pergunta onde está o seu clone, ou oferece `gh repo clone` e espera o seu sim. Sem chamadas extras ao GitHub e sem chamadas ao modelo.
+Um PR em que é a sua vez tem um botão para o próximo passo: `Responder comentários` (para responder apontamentos ou resolver threads), `Corrigir CI` ou `Resolver conflito`. Ao lado aparece a pasta em que o Claude trabalharia: `esta pasta` quando esta sessão está em um clone do repositório, a pasta da última sessão aberta nele, ou `sem clone local`. O botão adiciona o cartão do mesmo jeito que `Revisar com o Claude`. Quando você fecha a caixa, o pedido traz o passo e os comandos `gh` que leem os comentários ou os logs com falha, e pede ao Claude que trabalhe em um worktree novo sem mexer no branch daquela pasta. Sem pasta conhecida, o Claude pergunta onde está o seu clone, ou oferece `gh repo clone` e espera o seu sim. Sem chamadas extras ao GitHub e sem chamadas ao modelo.
 
 ### Atribuições e menções
 
@@ -199,9 +199,9 @@ O GitHub só entrega notificações ao login do gh e a tokens clássicos. Sem ac
 
 ### Avisos
 
-Uma nova solicitação de revisão, uma nova revisão em um dos seus PRs, um dos seus PRs passando para alterações solicitadas, CI com falha ou conflito de merge, e uma nova atribuição, menção ou referência. Uma sessão nova não as anuncia uma a uma: um só aviso resume o que mudou desde a última vez que uma sessão olhou, por exemplo `Enquanto você estava fora · CI com falha 2`, e nada aparece se nada mudou. Com a revisão automática ligada, uma revisão concluída, ou publicada por você, também ganha um aviso. Quando várias chegam ao mesmo tempo, elas aparecem uma depois da outra, com quatro segundos e meio de intervalo.
+Uma nova solicitação de revisão, uma nova revisão em um dos seus PRs, um dos seus PRs virando a sua vez com um novo próximo passo, e uma nova atribuição, menção ou referência. Uma sessão nova não as anuncia uma a uma: um só aviso resume o que mudou desde a última vez que uma sessão olhou, por exemplo `Enquanto você estava fora · Corrigir a CI 2`, e nada aparece se nada mudou. Com a revisão automática ligada, uma revisão concluída, ou publicada por você, também ganha um aviso. Quando várias chegam ao mesmo tempo, elas aparecem uma depois da outra, com quatro segundos e meio de intervalo.
 
-Quando seu PR é aprovado e não há CI rodando, aparece `Pronto para merge` uma vez.
+Quando seu PR pode receber merge agora (CI passou, ou falha só em verificações que também falham em outro PR seu para a mesma base), aparece `Pronto para merge` uma vez.
 
 ![Três notificações em sequência abaixo do prompt: uma nova solicitação de revisão, alterações solicitadas no seu PR e uma nova menção](docs/images/en/toasts.gif)
 

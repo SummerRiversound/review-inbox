@@ -161,9 +161,6 @@ export type MyPrAxes = {
   next: MyPrNext
 }
 
-// My open PR, judged by what I have to do next.
-export type MyPrState = 'changes' | 'ci-failing' | 'conflict' | 'waiting' | 'approved' | 'queued' | 'draft'
-
 export type MyPr = CardDetails & {
   repo: string
   number: number
@@ -171,7 +168,6 @@ export type MyPr = CardDetails & {
   url: string
   createdAt: string
   updatedAt?: string
-  state: MyPrState
   // The head commit, which Update branch and Rerun failed CI act on.
   headSha?: string
   // GitHub's merge state is BEHIND: the base branch has commits the PR lacks.

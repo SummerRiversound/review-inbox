@@ -57,15 +57,6 @@ export const ko: Messages = {
     newReview: who => `새 리뷰 · ${who}`,
     referenced: (by, target) => `${by}님이 내 ${target}을(를) 언급`,
   },
-  state: {
-    changes: '변경 요청',
-    'ci-failing': 'CI 실패',
-    conflict: '충돌',
-    waiting: '리뷰 대기',
-    approved: '승인됨',
-    queued: '머지 큐에 있음',
-    draft: '초안',
-  },
   // My PR fact by fact: whose turn, the next step, the chips and the open row.
   myPr: {
     turn: {

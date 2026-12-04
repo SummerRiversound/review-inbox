@@ -9,7 +9,7 @@ const axes = (over: Partial<MyPrAxes>): MyPrAxes => ({
   reviewers: [], threads: { blocking: 0, minor: 0, bot: 0, resolveLeft: 0 }, ci: 'pass', failing: [], merge: 'clean', door: 'two', ruleMet: true, turn: 'merge', next: { kind: 'merge' }, ...over,
 })
 const pr = (number: number, a: MyPrAxes | undefined, createdAt = '2026-10-01T00:00:00Z'): MyPr =>
-  ({ repo: 'o/r', number, title: 't', url: `u${number}`, createdAt, state: 'waiting', ciPending: false, newReviews: [], ...(a ? { axes: a } : {}) })
+  ({ repo: 'o/r', number, title: 't', url: `u${number}`, createdAt, ciPending: false, newReviews: [], ...(a ? { axes: a } : {}) })
 
 test('my PRs group by whose turn it is, each group in the order of its next step and then oldest first', () => {
   const groups = byTurn([

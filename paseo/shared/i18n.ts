@@ -1,4 +1,4 @@
-import type { IssueKind, MyPrState, TaskKind } from './types'
+import type { IssueKind, TaskKind } from './types'
 import type { AutoSettingKey } from './autoreview'
 import { de } from './locales/de'
 import { es } from './locales/es'
@@ -69,15 +69,6 @@ const en = {
     newReview: (who: string) => `New review · ${who}`,
     referenced: (by: string, target: string) => `${by} referenced my ${target}`,
   },
-  state: {
-    changes: 'Changes requested',
-    'ci-failing': 'CI failing',
-    conflict: 'Merge conflict',
-    waiting: 'Waiting for review',
-    approved: 'Approved',
-    queued: 'In merge queue',
-    draft: 'Draft',
-  } satisfies Record<MyPrState, string>,
   // My PR fact by fact: whose turn, the next step, the chips and the open row.
   myPr: {
     turn: {

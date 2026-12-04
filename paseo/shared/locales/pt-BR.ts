@@ -60,15 +60,6 @@ export const ptBR: Messages = {
     newReview: (who: string) => `Nova revisão · ${who}`,
     referenced: (by: string, target: string) => `${by} referenciou ${target}`,
   },
-  state: {
-    changes: 'Alterações solicitadas',
-    'ci-failing': 'CI com falha',
-    conflict: 'Conflito de merge',
-    waiting: 'Aguardando revisão',
-    approved: 'Aprovado',
-    queued: 'Na fila de merge',
-    draft: 'Rascunho',
-  },
   // My PR fact by fact: whose turn, the next step, the chips and the open row.
   myPr: {
     turn: {

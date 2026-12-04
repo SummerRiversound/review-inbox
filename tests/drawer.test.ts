@@ -24,8 +24,8 @@ const RELOAD = '/home/me/.claude/plugins/data/review-inbox/reload.json'
 const REPOS = '/home/me/.claude/plugins/data/review-inbox/repos.json'
 const SHOWN = `/home/me/.claude/plugins/data/review-inbox/shown-${cacheKey('', '')}.json`
 
-const pr = (number: number, state: MyPr['state'], body?: string): MyPr =>
-  ({ repo: 'o/r', number, title: `t${number}`, url: `u${number}`, createdAt: '2026-10-01T00:00:00Z', state, ciPending: false, newReviews: [], axes: axesFor(state), ...(body ? { body } : {}) })
+const pr = (number: number, as: string, body?: string): MyPr =>
+  ({ repo: 'o/r', number, title: `t${number}`, url: `u${number}`, createdAt: '2026-10-01T00:00:00Z', ciPending: false, newReviews: [], axes: axesFor(as), ...(body ? { body } : {}) })
 const issue = (number: number, kind: IssueItem['kind']): IssueItem =>
   ({ kind, repo: 'o/i', number, title: `i${number}`, url: `i${number}`, at: '2026-10-01T00:00:00Z' })
 
@@ -96,14 +96,14 @@ async function opened(
 const shown = async (ui: { find: (q: { type: 'Text'; text: RegExp }) => Promise<unknown> }, text: RegExp) =>
   (await ui.find({ type: 'Text', text })) !== undefined
 
-test('my PRs are grouped by state, and a group folds shut and opens again', async ($, on) => {
+test('my PRs are grouped by whose turn it is, and a group folds shut and opens again', async ($, on) => {
   const ui = await opened($, on, [pr(1, 'changes'), pr(2, 'waiting')], [], 'mine')
 
   expect(await shown(ui, /#1/)).toBe(true)
-  await ui.press({ key: 'fold-mine:changes' })
+  await ui.press({ key: 'fold-mine:me' })
   expect(await shown(ui, /#1/)).toBe(false)
   expect(await shown(ui, /#2/)).toBe(true)
-  await ui.press({ key: 'fold-mine:changes' })
+  await ui.press({ key: 'fold-mine:me' })
   expect(await shown(ui, /#1/)).toBe(true)
   await ui.unmount()
 })

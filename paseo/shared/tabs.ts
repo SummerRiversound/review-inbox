@@ -1,10 +1,10 @@
-import type { Capped, IssueItem, MyPr, MyPrAxes, MyPrNext, MyPrState, Sort, TaskKind } from './types'
+import type { Capped, IssueItem, MyPr, MyPrAxes, MyPrNext, Sort, TaskKind } from './types'
 import type { Messages } from './i18n'
 import { DETAILS_FIELDS, detailsOf, hasRequest } from './inbox'
 import type { GqlDetails } from './inbox'
 import { PAGE, PAGE_ARGS } from './pages'
 import type { Place } from './sessions'
-import { knownFailures, baseKey, type MergeConfig, myPrAxes, NO_RULE, type GqlThread, type PrFacts, stateOf } from './axes'
+import { knownFailures, baseKey, type MergeConfig, myPrAxes, NO_RULE, type GqlThread, type PrFacts } from './axes'
 
 type Repo = { repository: { nameWithOwner: string; defaultBranchRef?: { name: string } | null } }
 type Item = Repo & { number: number; title: string; url: string }
@@ -104,9 +104,6 @@ export function referencesQuery(scope: string, touchedSince: string): string {
   return [`author:@me updated:>=${touchedSince.slice(0, 10)} sort:updated-desc`, scope.trim()].filter(Boolean).join(' ')
 }
 
-// Ordered by what I have to do next.
-export const ORDER: MyPrState[] = ['changes', 'ci-failing', 'conflict', 'waiting', 'approved', 'queued', 'draft']
-
 // A review submitted after my latest commit is one I have not answered with a commit yet.
 // Compared by time, not by the review's commit: a thread reply stays pinned to the commit its thread started on.
 export function newReviews(pr: GqlMyPr, me: string): MyPr['newReviews'] {
@@ -135,7 +132,6 @@ export function toMyPrs(prs: GqlMyPr[], me: string, config: MergeConfig = NO_RUL
       url: pr.url,
       createdAt: pr.createdAt,
       ...(pr.updatedAt ? { updatedAt: pr.updatedAt } : {}),
-      state: stateOf(axes),
       axes,
       ...(pr.headRefOid ? { headSha: pr.headRefOid } : {}),
       ...(pr.mergeStateStatus === 'BEHIND' ? { isBehind: true } : {}),
@@ -146,9 +142,11 @@ export function toMyPrs(prs: GqlMyPr[], me: string, config: MergeConfig = NO_RUL
       ...(pr.baseRefName ? { base: pr.baseRefName } : {}),
       ...detailsOf(pr),
     }))
+    // By whose turn it is, then by next step, then PRs with reviews I have not answered with a commit yet, oldest first.
     .sort(
       (a, b) =>
-        ORDER.indexOf(a.state) - ORDER.indexOf(b.state) ||
+        TURNS.indexOf(turnOf(a)) - TURNS.indexOf(turnOf(b)) ||
+        nextRank(a) - nextRank(b) ||
         Number(b.newReviews.length > 0) - Number(a.newReviews.length > 0) ||
         Date.parse(a.createdAt) - Date.parse(b.createdAt),
     )
@@ -194,18 +192,6 @@ export function toIssues(assigned: GqlTouched[], mentioned: GqlTouched[], refere
     .slice(0, MAX_REFERENCES)
 
   return [...out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), ...rest]
-}
-
-export function stateColor(state: MyPrState): 'error' | 'warning' | 'success' | 'subtle' | 'inactive' {
-  return state === 'changes' || state === 'ci-failing'
-    ? 'error'
-    : state === 'conflict'
-      ? 'warning'
-      : state === 'approved' || state === 'queued'
-        ? 'success'
-        : state === 'draft'
-          ? 'inactive'
-          : 'subtle'
 }
 
 // My PRs grouped by whose turn it is; a PR from a file an older release wrote is not judged yet.

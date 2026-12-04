@@ -1,5 +1,5 @@
 import { MESSAGES } from './i18n'
-import type { MyPrAxes, MyPrNext, MyPrState, ReviewerMark } from './types'
+import type { MyPrAxes, MyPrNext, ReviewerMark } from './types'
 
 // How one of my PRs stands, fact by fact: each reviewer, the threads, CI and mergeability, then whose turn it is
 // and the one next action. The merge rule is docs/merge-rule.md; docs/merge-rule-cases.json holds its cases.
@@ -218,23 +218,4 @@ export function myPrAxes(pr: PrFacts, me: string, config: MergeConfig = NO_RULE,
   }
   const [next, turn] = pick()
   return { reviewers, threads: counts, ci, failing: ci === 'fail' || ci === 'fail-known' ? failingChecks(pr) : [], merge, door, ...(byApprover ? { approver } : {}), ruleMet, turn, next }
-}
-
-// The single state word the band, toasts and hiding read, rebuilt from the axes.
-export function stateOf(axes: MyPrAxes): MyPrState {
-  switch (axes.next.kind) {
-    case 'draft':
-      return 'draft'
-    case 'queued':
-      return 'queued'
-    case 'conflict':
-      return 'conflict'
-    case 'answer-blocking':
-    case 'rerequest':
-      return 'changes'
-    case 'fix-ci':
-      return 'ci-failing'
-    default:
-      return axes.ruleMet ? 'approved' : 'waiting'
-  }
 }
