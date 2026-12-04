@@ -190,6 +190,12 @@ export const ko: Messages = {
     here: '이 세션',
     at: names => `작업 중: ${names}`,
   },
+  display: {
+    button: '표시',
+    simple: '간단히',
+    full: '자세히',
+    parts: { summary: '요약', why: '이유·영향', details: '라벨·댓글 수', checks: 'CI·스레드', author: '작성자·크기' },
+  },
   search: {
     label: '검색',
     placeholder: '저장소, #번호, 제목, 본문, 메모',

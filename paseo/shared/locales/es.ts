@@ -193,6 +193,12 @@ export const es: Messages = {
     here: 'esta sesión',
     at: names => `En curso en ${names}`,
   },
+  display: {
+    button: 'Vista',
+    simple: 'Simple',
+    full: 'Completa',
+    parts: { summary: 'Resumen', why: 'Motivo e impacto', details: 'Etiquetas y comentarios', checks: 'CI e hilos', author: 'Autor y tamaño' },
+  },
   search: {
     label: 'Buscar',
     placeholder: 'repo, #número, título, descripción o nota',

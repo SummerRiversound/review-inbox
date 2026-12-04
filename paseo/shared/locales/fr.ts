@@ -193,6 +193,12 @@ export const fr: Messages = {
     here: 'cette session',
     at: names => `En cours dans : ${names}`,
   },
+  display: {
+    button: 'Affichage',
+    simple: 'Simple',
+    full: 'Complet',
+    parts: { summary: 'Résumé', why: 'Raison et impact', details: 'Labels et commentaires', checks: 'CI et fils', author: 'Auteur et taille' },
+  },
   search: {
     label: 'Rechercher',
     placeholder: 'dépôt, #numéro, titre, description ou note',

@@ -194,6 +194,12 @@ export const ptBR: Messages = {
     here: 'esta sessão',
     at: names => `Em andamento: ${names}`,
   },
+  display: {
+    button: 'Exibição',
+    simple: 'Simples',
+    full: 'Completa',
+    parts: { summary: 'Resumo', why: 'Motivo e impacto', details: 'Rótulos e comentários', checks: 'CI e threads', author: 'Autor e tamanho' },
+  },
   search: {
     label: 'Buscar',
     placeholder: 'repo, #número, título, descrição ou nota',

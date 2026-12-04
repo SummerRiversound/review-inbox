@@ -202,6 +202,12 @@ const en = {
     here: 'this session',
     at: (names: string) => `Working in ${names}`,
   },
+  display: {
+    button: 'Display',
+    simple: 'Simple',
+    full: 'Full',
+    parts: { summary: 'Summary', why: 'Why and impact', details: 'Labels and comments', checks: 'CI and threads', author: 'Author and size' },
+  },
   search: {
     label: 'Search',
     placeholder: 'repo, #number, title, description or note',

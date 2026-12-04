@@ -314,6 +314,8 @@ declare module 'claude-code' {
       notes: Record<string, Note>
       // What the search field holds; empty shows the tabs.
       query: string
+      // The card parts turned off with Display, kept in display.json.
+      display: ('summary' | 'why' | 'details' | 'checks' | 'author')[]
       // The card whose note is being written, or empty.
       editing: string
       // Every live session's entry, this one's included, keyed by session id.
