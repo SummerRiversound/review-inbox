@@ -73,6 +73,7 @@ As opções são definidas na tela de instalação e podem ser alteradas depois 
 | --- | --- | --- |
 | `scope` | vazio | Qualificadores de busca do GitHub acrescentados a todas as buscas (`review-requested:@me`, `author:@me`, `assignee:@me`, `mentions:@me`). Vazio significa todo o GitHub. |
 | `reviewScope` | vazio | Mais qualificadores de busca do GitHub só para `Para revisar`, acrescentados depois de `scope`. `-label:wip -author:app/dependabot` deixa de fora PRs em andamento e do Dependabot; `repo:`, `-repo:`, `label:` e `base:` também funcionam. PRs deixados de fora não são buscados, resumidos nem revisados automaticamente. Não restringe meus PRs nem minhas issues. |
+| `defaultSearch` | vazio | Texto colocado no campo de busca toda vez que a caixa de revisões abre, como `acme/api` ou uma palavra dos títulos. A caixa de revisões abre então nesses resultados, com `▸ Ações para todos (N)`; esvazie o campo para ver as abas até a próxima abertura. O app móvel do Claude não tem campo de busca, então lá ele não se aplica. |
 | `githubUser` | vazio | A conta do `gh` a usar quando há várias autenticadas (`gh auth token -u <user>`). Vazio usa a conta ativa. |
 | `language` | `auto` | `auto` ou um dos códigos em [Idioma](#idioma). |
 | `refreshMinutes` | `10` | Minutos entre uma busca no GitHub e a seguinte: 5, 10, 15, 30 ou 60. Todas as sessões compartilham uma busca. |

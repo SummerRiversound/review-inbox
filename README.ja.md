@@ -73,6 +73,7 @@ claude plugin uninstall review-inbox@review-inbox
 | --- | --- | --- |
 | `scope` | 空 | すべての検索（`review-requested:@me`、`author:@me`、`assignee:@me`、`mentions:@me`）に追加する GitHub の検索修飾子です。空の場合は GitHub 全体が対象です。 |
 | `reviewScope` | 空 | `要レビュー` だけに追加で付く GitHub 検索条件で、`scope` の後ろに付きます。`-label:wip -author:app/dependabot` なら作業中ラベルと Dependabot の PR を除きます。`repo:`、`-repo:`、`label:`、`base:` も使えます。除いた PR は取得も要約も自動レビューもしません。自分の PR とイシューの一覧は絞り込みません。 |
+| `defaultSearch` | 空 | ドロワーを開くたびに検索欄へ入れておく検索語です（例: `acme/api` やタイトルによく出る語）。ドロワーはその検索結果で開き、`▸ 一括操作 (N件)` も使えます。検索欄を空にすると次に開くまでタブ表示になります。Claude モバイルアプリには検索欄がないため適用しません。 |
 | `githubUser` | 空 | 複数のアカウントでログインしているときに使う `gh` アカウントです（`gh auth token -u <user>`）。空の場合はアクティブなアカウントを使います。 |
 | `language` | `auto` | `auto`、または [言語](#言語) にあるコードのいずれかです。 |
 | `refreshMinutes` | `10` | GitHub から取得し直す間隔（分）です。5、10、15、30、60 のいずれかで、すべてのセッションが1回の取得を共有します。 |
