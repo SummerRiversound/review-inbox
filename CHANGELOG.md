@@ -2,6 +2,12 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.38.0 — 2026-12-04
+
+### Added
+
+- `defaultSearch` puts its text into the drawer's search field each time the drawer opens, so it opens on those results with `All actions (N)` over the review requests. Empty the field to see the tabs until the next open. The Claude mobile app has no search field, so there it is left out.
+
 ## 0.37.0 — 2026-12-04
 
 ### Added
