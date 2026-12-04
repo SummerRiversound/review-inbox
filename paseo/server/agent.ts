@@ -86,14 +86,19 @@ const READ_GH: Record<string, string[]> = {
 // Any of these makes `gh api` send or change something; without them it only reads.
 const WRITES = /^(?:-X|--method|-f|-F|--field|--raw-field|--input)(?:=|$)|^-[XfF]./
 
-// A command that only reads: rg (without a preprocessor), jq, and gh's view, list, diff and checks commands or an api read.
+// A repository named with its host (HOST/OWNER/REPO), which sends gh's request to that host.
+const hostRepo = (repo: string | undefined) => repo !== undefined && repo.split('/').length > 2
+// Words that point gh at a host other than GitHub's: a full URL, --hostname, or a repository named with its host.
+const otherHost = (words: string[]) =>
+  words.some((w, i) => w.includes('://') || /^--hostname(?:=|$)/.test(w) || (/^(?:-R|--repo)$/.test(w) && hostRepo(words[i + 1])) || hostRepo(/^(?:-R=?|--repo=)(.+)$/.exec(w)?.[1]))
+
+// A command that only reads from GitHub: gh's view, list, diff and checks commands or an api read. rg and jq are
+// not here: they take any path, and Read, Grep and Glob already read the run folder with a path check.
 export function readOnlyCommand(command: string): boolean {
   const words = shellWords(command)
   const [tool, sub, verb] = words ?? []
-  if (!words || !tool) return false
-  if (tool === 'rg') return !words.some(w => /^--pre(?:-glob)?(?:=|$)/.test(w))
-  if (tool === 'jq') return true
-  if (tool !== 'gh' || sub === undefined) return false
+  if (!words || tool !== 'gh' || sub === undefined || otherHost(words)) return false
+  if (sub === 'repo' && hostRepo(words[3])) return false
   if (sub === 'api') return !words.some(w => WRITES.test(w))
   return (READ_GH[sub]?.includes(verb ?? '') ?? false) && !words.some(w => /^(?:--web|-w)$/.test(w))
 }
@@ -104,7 +109,7 @@ const inside = (folder: string, path: string) => {
   return target === root || target.startsWith(root + sep)
 }
 
-// What the reviewer may do without a person: answer, read the run folder, and run read-only gh, rg and jq. Everything else is refused.
+// What the reviewer may do without a person: answer, read the run folder, and run read-only gh on GitHub. Everything else is refused.
 export function allows(request: { name: string; input?: Record<string, unknown> }, folder: string): boolean {
   if (request.name.endsWith(SUBMIT_TOOL)) return true
   const input = request.input ?? {}
