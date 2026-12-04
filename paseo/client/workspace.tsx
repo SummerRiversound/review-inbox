@@ -5,17 +5,18 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { Messages } from '../shared/i18n'
 import { hasRequest, waitingDays } from '../shared/inbox'
 import { prOfWorkspace, type ReviewSignal, reviewSignal } from '../shared/link'
+import { nextText, turnOf } from '../shared/tabs'
 import type { MyPr } from '../shared/types'
 import { workGroups } from '../shared/view'
 import { useInbox } from './inbox'
 import { useMessages } from './messages'
 
-const TONES: Record<ReviewSignal['kind'], WorkspaceRowBadgeTone> = { changes: 'danger', approved: 'success', new: 'info' }
-const ICONS: Record<ReviewSignal['kind'], string> = { changes: 'MessageSquareWarning', approved: 'CircleCheck', new: 'MessageSquare' }
+const TONES: Record<ReviewSignal['kind'], WorkspaceRowBadgeTone> = { me: 'danger', merge: 'success', new: 'info' }
+const ICONS: Record<ReviewSignal['kind'], string> = { me: 'MessageSquareWarning', merge: 'CircleCheck', new: 'MessageSquare' }
 
-// "Changes requested · jun", "Approved · sora", "2 new reviews · jun, bot".
-const signalText = (s: ReviewSignal, m: Messages, newReviews: string) => {
-  const head = s.kind === 'new' ? newReviews : m.state[s.kind]
+// "Fix CI · jun", "Merge", "2 new reviews · jun, bot".
+const signalText = (s: ReviewSignal, pr: MyPr | undefined, m: Messages, newReviews: string) => {
+  const head = s.kind === 'new' || pr === undefined ? newReviews : nextText(pr, m)
   return s.who ? `${head} · ${s.who}` : head
 }
 
@@ -49,7 +50,7 @@ function ReviewPopover(props: PluginButtonContentProps & { client: PluginClientC
   const button = (main: boolean) => ({ minHeight: 32, paddingHorizontal: 10, justifyContent: 'center' as const, borderRadius: 8, borderWidth: 1, borderColor: main ? c.accent : c.border, backgroundColor: main ? c.accent : c.surface0 })
   return (
     <View style={{ padding: 12, gap: 8, maxWidth: 360 }}>
-      <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{`${pr.repo} #${pr.number} · ${m.state[pr.state]}`}</Text>
+      <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{`${pr.repo} #${pr.number} · ${nextText(pr, m)}`}</Text>
       <ScrollView style={{ maxHeight: 240 }}>
         {pr.newReviews.map(r => (
           <View key={`${r.by}@${r.at}`} style={{ paddingVertical: 6, borderTopWidth: 1, borderTopColor: c.border }}>
@@ -61,7 +62,7 @@ function ReviewPopover(props: PluginButtonContentProps & { client: PluginClientC
         ))}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {pr.state !== 'approved' ? (
+        {turnOf(pr) !== 'merge' ? (
           <Pressable accessibilityRole="button" onPress={fill} style={button(true)}>
             <Text style={{ color: c.accentForeground, fontSize: 12, fontWeight: '600' }}>{t('link.address')}</Text>
           </Pressable>
@@ -85,9 +86,10 @@ export function reviewBadgeItem(client: PluginClientContext) {
   }
   return function ReviewBadge({ workspaceId }: PluginWorkspaceRowBadgeItemProps) {
     const { m, t } = useMessages()
-    const signal = reviewSignal(useLinkedPr(workspaceId))
+    const linked = useLinkedPr(workspaceId)
+    const signal = reviewSignal(linked)
     const agents = useAgents({ where: a => a.workspaceId === workspaceId && a.status !== 'closed' })
-    const label = signal ? signalText(signal, m, t('link.newReviews', { count: signal.count })) : undefined
+    const label = signal ? signalText(signal, linked, m, t('link.newReviews', { count: signal.count })) : undefined
     // The composer track cuts a pill at a dozen characters: a short word and the count of new reviews.
     const short = signal ? [t(`link.pill.${signal.kind}`), signal.count > 0 ? String(signal.count) : ''].filter(Boolean).join(' · ') : undefined
     // The row's meta line is as narrow: the short word and who, with the whole sentence for screen readers.

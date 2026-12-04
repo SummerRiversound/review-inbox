@@ -3,8 +3,9 @@ import { test } from 'node:test'
 import { prOfWorkspace, reviewSignal } from '../shared/link'
 import { type GqlMyPr, toMyPrs } from '../shared/tabs'
 import type { MyPr } from '../shared/types'
+import { axesFor } from './my-pr'
 
-const pr = (over: Partial<MyPr>): MyPr => ({ repo: 'acme/web', number: 1, title: 't', url: 'u', createdAt: '2026-11-01T00:00:00Z', state: 'waiting', ciPending: false, newReviews: [], ...over })
+const pr = (over: Partial<MyPr>): MyPr => ({ repo: 'acme/web', number: 1, title: 't', url: 'u', createdAt: '2026-11-01T00:00:00Z', state: 'waiting', ciPending: false, newReviews: [], ...over, axes: axesFor(over.state ?? 'waiting') })
 
 test('a workspace is linked to my PR by the branch it has checked out, and a shared branch name by the project folder', () => {
   const web = pr({ branch: 'fix/cart' })
@@ -16,12 +17,13 @@ test('a workspace is linked to my PR by the branch it has checked out, and a sha
   assert.equal(prOfWorkspace([web], 'main', '/x/web'), undefined)
 })
 
-test('a workspace row says changes requested first, then approved, then reviews not yet answered', () => {
+test('a workspace row says my turn or ready to merge first, then reviews not yet answered', () => {
   const reviews = [{ by: 'jun', at: '2', verdict: 'changes' as const }, { by: 'bot', at: '3', verdict: 'commented' as const }]
-  assert.deepEqual(reviewSignal(pr({ state: 'changes', newReviews: reviews })), { kind: 'changes', who: 'jun', count: 2 })
-  assert.deepEqual(reviewSignal(pr({ state: 'approved', newReviews: [{ by: 'sora', at: '1', verdict: 'approved' }] })), { kind: 'approved', who: 'sora', count: 1 })
+  assert.deepEqual(reviewSignal(pr({ state: 'changes', newReviews: reviews })), { kind: 'me', who: 'jun, bot', count: 2 })
+  assert.deepEqual(reviewSignal(pr({ state: 'approved', newReviews: [{ by: 'sora', at: '1', verdict: 'approved' }] })), { kind: 'merge', who: 'sora', count: 1 })
   assert.deepEqual(reviewSignal(pr({ newReviews: reviews })), { kind: 'new', who: 'jun, bot', count: 2 })
-  assert.equal(reviewSignal(pr({ state: 'ci-failing' })), undefined)
+  assert.deepEqual(reviewSignal(pr({ state: 'ci-failing' })), { kind: 'me', who: '', count: 0 })
+  assert.equal(reviewSignal(pr({})), undefined)
   assert.equal(reviewSignal(undefined), undefined)
 })
 

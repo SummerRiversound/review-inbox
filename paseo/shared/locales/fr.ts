@@ -15,7 +15,7 @@ export const fr: Messages = {
   band: {
     open: 'Ouvrir',
     reviews: n => `Revues à faire ${n}`,
-    prTodo: n => `Mes PR à traiter ${n}`,
+    prTodo: n => `Mes PR · à moi ${n}`,
     searches: n => `Recherches enregistrées ${n}`,
     autoDone: (n: number) => ` · revues automatiques ${n}`,
     autoWaiting: (n: number) => ` · ${n} en attente`,

@@ -12,7 +12,7 @@ export const ja: Messages = {
   band: {
     open: '開く',
     reviews: (n: string) => `要レビュー ${n}`,
-    prTodo: (n: string) => `要対応の自分の PR ${n}`,
+    prTodo: (n: string) => `自分の PR · 自分の番 ${n}`,
     searches: (n: string) => `保存した検索 ${n}`,
     autoDone: (n: number) => ` · 自動レビュー済み ${n}`,
     autoWaiting: (n: number) => ` · 待ち ${n}`,

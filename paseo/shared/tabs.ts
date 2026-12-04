@@ -334,13 +334,18 @@ export function checkLine(a: MyPrAxes, m: Messages): string {
   return `${ci} · ${k[a.merge]}`
 }
 
-const stuck = (pr: MyPr) => pr.state === 'changes' || pr.state === 'ci-failing' || pr.state === 'conflict'
-export const needsMe = (pr: MyPr) => stuck(pr) || pr.newReviews.length > 0
+// The next step without its counts, so answering one of two P3 threads is not news; who to ask or wait for is.
+const nextKey = (pr: MyPr) => {
+  const next = pr.axes?.next
+  return next ? [next.kind, 'who' in next ? next.who.join(',') : ''].filter(Boolean).join(':') : 'unknown'
+}
+const stuck = (pr: MyPr) => turnOf(pr) === 'me'
+export const needsMe = stuck
 
 export type Task = { kind: TaskKind; repo: string; url: string; base?: string }
 
 export function taskOf(card: MyPr | IssueItem): TaskKind | undefined {
-  if ('state' in card) return stuck(card) ? (card.state as TaskKind) : undefined
+  if ('newReviews' in card) return nextTask(card)
   return card.kind === 'assigned' ? 'work' : undefined
 }
 
@@ -361,12 +366,12 @@ export function taskPrompts(draft: string, tasks: { task: Task; place: Place }[]
 
 export const reviewers = (pr: MyPr) => [...new Set(pr.newReviews.map(r => r.by))].join(', ')
 
-// One alert per PR: it turned to a state that needs me or became ready to merge, new reviews arrived, or both.
+// One alert per PR: it became my turn with a new next step or became ready to merge, new reviews arrived, or both.
 export type PrAlert = { pr: MyPr; turned: boolean; ready?: boolean; by?: string }
 
-const stateKey = (pr: MyPr) => `${pr.url}@${pr.state}`
-// Approved with no CI running: the only success worth a toast, as CI passing alone is no news.
-const isReady = (pr: MyPr) => pr.state === 'approved' && !pr.ciPending
+const stateKey = (pr: MyPr) => `${pr.url}@next:${nextKey(pr)}`
+// Ready to merge now: the only success worth a toast, as CI passing alone is no news.
+const isReady = (pr: MyPr) => pr.axes?.next.kind === 'merge' || pr.axes?.next.kind === 'merge-local'
 const readyKey = (pr: MyPr) => `${pr.url}@ready`
 const reviewKey = (pr: MyPr, r: MyPr['newReviews'][number]) => `${pr.url}@review:${r.by}@${r.at}`
 
@@ -383,7 +388,7 @@ export function prAlerts(seen: string[] | undefined, prs: MyPr[]): PrAlert[] {
 }
 
 export function prAlertText({ pr, turned, ready, by }: PrAlert, m: Messages): string {
-  const head = turned ? m.alert.turned(m.state[pr.state]) : ready ? m.alert.ready : m.alert.reviewed
+  const head = turned ? m.alert.turned(nextText(pr, m)) : ready ? m.alert.ready : m.alert.reviewed
   return [head, (turned || ready) && by ? m.alert.by(by) : by, `${pr.repo} #${pr.number}`]
     .filter(Boolean)
     .join(' · ')
@@ -393,7 +398,7 @@ export function prAlertText({ pr, turned, ready, by }: PrAlert, m: Messages): st
 export function awayText(requests: number, prNews: PrAlert[], issues: IssueItem[], m: Messages): string | undefined {
   const labels = [
     ...Array<string>(requests).fill(m.toast.newRequest),
-    ...prNews.map(({ pr, turned, ready }) => (turned ? m.state[pr.state] : ready ? m.alert.ready : m.alert.reviewed)),
+    ...prNews.map(({ pr, turned, ready }) => (turned ? nextText(pr, m) : ready ? m.alert.ready : m.alert.reviewed)),
     ...issues.map(i => m.issueKind[i.kind]),
   ]
   if (labels.length === 0) return undefined
@@ -407,13 +412,14 @@ export const prSeenKeys = (prs: MyPr[]) =>
 
 export const issueKey = (i: IssueItem) => `${i.kind}:${i.url}:${i.target ?? ''}`
 
-// Hidden until it turns to another state or someone reviews it after the hide; my own push alone does not bring it back.
+// Hidden until its next step changes or someone reviews it after the hide; my own push alone does not bring it back.
 export const prHideKey = (pr: MyPr) => `pr:${pr.url}`
-export const prHide = (pr: MyPr, now: number): [string, string] => [prHideKey(pr), `${pr.state}@${now}`]
+export const prHide = (pr: MyPr, now: number): [string, string] => [prHideKey(pr), `${nextKey(pr)}@${now}`]
 
 export function isPrHidden(hidden: Record<string, string>, pr: MyPr): boolean {
-  const [state, at] = (hidden[prHideKey(pr)] ?? '').split('@')
-  return state === pr.state && pr.newReviews.every(r => Date.parse(r.at) <= Number(at))
+  const value = hidden[prHideKey(pr)] ?? ''
+  const at = value.lastIndexOf('@')
+  return at > 0 && value.slice(0, at) === nextKey(pr) && pr.newReviews.every(r => Date.parse(r.at) <= Number(value.slice(at + 1)))
 }
 
 // Hidden until the thread has new activity.

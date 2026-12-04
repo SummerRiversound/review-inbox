@@ -24,7 +24,7 @@ const en = {
   band: {
     open: 'Open',
     reviews: (n: string) => `To review ${n}`,
-    prTodo: (n: string) => `My PRs to act on ${n}`,
+    prTodo: (n: string) => `My PRs · my turn ${n}`,
     searches: (n: string) => `Saved searches ${n}`,
     autoDone: (n: number) => ` · auto-reviewed ${n}`,
     autoWaiting: (n: number) => ` · ${n} more waiting`,

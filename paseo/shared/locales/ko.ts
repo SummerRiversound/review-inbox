@@ -12,7 +12,7 @@ export const ko: Messages = {
   band: {
     open: '열기',
     reviews: n => `리뷰 대기 ${n}`,
-    prTodo: n => `내 PR 할 일 ${n}`,
+    prTodo: n => `내 PR · 내 차례 ${n}`,
     searches: n => `저장한 검색 ${n}`,
     autoDone: (n: number) => ` · 자동 리뷰 완료 ${n}`,
     autoWaiting: (n: number) => ` · 대기 ${n}`,

@@ -15,7 +15,7 @@ export const de: Messages = {
   band: {
     open: 'Öffnen',
     reviews: n => `Zu reviewen ${n}`,
-    prTodo: n => `Meine PRs zu bearbeiten ${n}`,
+    prTodo: n => `Meine PRs · ich bin dran ${n}`,
     searches: n => `Gespeicherte Suchen ${n}`,
     autoDone: (n: number) => ` · automatisch geprüft ${n}`,
     autoWaiting: (n: number) => ` · ${n} weitere warten`,
