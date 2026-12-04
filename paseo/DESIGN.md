@@ -113,6 +113,19 @@ components:
   auto-approve:
     textColor: "{colors.statusSuccess}"
     typography: "{typography.small}"
+  next-step:
+    textColor: "{colors.foreground}"
+    typography: "{typography.small-strong}"
+  fact-chip:
+    backgroundColor: "{colors.surface0}"
+    textColor: "{colors.foregroundMuted}"
+    typography: "{typography.small}"
+    rounded: "{rounded.flag}"
+  fact-chip-blocking:
+    backgroundColor: "{colors.surface0}"
+    textColor: "{colors.statusDanger}"
+    typography: "{typography.small}"
+    rounded: "{rounded.flag}"
 ---
 
 # review-inbox for Paseo
@@ -125,9 +138,9 @@ The inbox reads like a mail list in a narrow side panel: one line per pull reque
 
 Paseo theme keys only; the hex values above are Paseo's default dark theme as the app drew it on 2026-11-28, shown for reference. Code reads `theme.colors`, so light, dark and plugin themes follow the person's setting.
 
-- **statusWarning:** a request waiting 3 days or more, an impact line marked as a risk, a review running, my PR in conflict.
-- **statusDanger:** a request waiting 14 days or more, my PR with changes asked or CI failing, an auto review suggesting changes, a failed auto review.
-- **statusSuccess:** my PR approved, an auto review suggesting approval.
+- **statusWarning:** a request waiting 3 days or more, an impact line marked as a risk, a review running; on my PR a conflict, a branch behind, a reviewer fixed but not asked again, CI failing only on known base failures.
+- **statusDanger:** a request waiting 14 days or more, an auto review suggesting changes, a failed auto review; on my PR an unanswered P0-P2 finding and failing CI.
+- **statusSuccess:** my PR ready to merge, a reviewer who approved, an auto review suggesting approval.
 - **accent:** the main button on each row, the auto review's comment suggestion, the edge of the open or picked row, and the chosen tab's border.
 - **foreground:** names, summaries, group headers and the detail's labels; **foregroundMuted:** where a row is from, counts with nothing urgent, tabs not chosen.
 - A row or a section that needs me soon carries its tag's colour twice more: a dot before where the row is from, and the section's count on the desk's left column takes the colour of its most urgent row.
@@ -148,10 +161,11 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 ## Components
 
 - **Tabs:** 리뷰 대기 n and 내 작업 n, each a bordered control; the chosen one on surface2 with an accent border.
-- **Groups:** a bordered rounded box per kind, headed by its name and count in foreground and the name's weight, the same words on the panel and on the desk: direct requests, team requests, drafts; my PRs, assigned and mentioned, mentions of my work elsewhere.
+- **Groups:** a bordered rounded box per kind, headed by its name and count in foreground and the name's weight, the same words on the panel and on the desk: direct requests, team requests, drafts; my PRs by whose turn it is (my turn, ready to merge, reviewers' turn, drafts), assigned and mentioned, mentions of my work elsewhere.
 - **Row, folded:** a dot in the tag's colour when it needs me soon, where it is from (repo #n, team) and re-request as a small flag on the left and the tag on the right with a chevron; the name in two lines at most; one line of summary, or of what changed since my last review.
 - **Row, open:** on surface2 with a 3-point accent edge on the left, which also marks the desk's picked row; summary, why and impact with risks in warning colour and a ⚠, then author and size with the GitHub link at the right, the auto review line, and the buttons.
-- **Tag:** a review request's waiting days in its age colour; my PR's state word in its colour with its age; an issue's kind with how long ago.
+- **Tag:** a review request's waiting days in its age colour; my PR's age, muted; an issue's kind with how long ago.
+- **My PR row:** the next step on its own line above the name, in the step's colour (blocking steps in warning or danger, merge in success, waiting muted); under the name a row of fact chips: approvals counted, each reviewer (✓ approved, ↻ asked again, a P mark with the name for an open finding), the threads, CI, a conflict or a branch behind, and a one-way door. A chip is bordered at the flag radius; only a blocking chip takes the danger border, and a chip that needs nothing stays muted. The open row lists each reviewer, the merge rule's conditions met (✓) or not (✗), and CI with the branch.
 - **Auto review line:** a dot and the mod's wording: waiting to settle, queued, running, the verdict it suggests with the findings by severity and its tokens, or why it failed. The line takes the verdict's colour: changes in danger, approval in success, a comment in accent; a running review in warning, a failure in danger.
 - **Buttons:** the main one first (리뷰하기, or the next task on my PR or issue), then 임시 리뷰 보기 when my pending review exists, then 숨기기; the GitHub link sits at the right edge.
 - **Auto review line:** a bordered row above the tabs: a dot (success while on, warning and breathing while a review runs, muted while off), then on or off, the reviewer's model, today's count against the daily limit, and the request under review or how many wait. It folds open to the options it runs with and an Open settings button; a gear beside refresh opens the settings as well.

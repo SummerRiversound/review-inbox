@@ -217,7 +217,7 @@ export function myPrAxes(pr: PrFacts, me: string, config: MergeConfig = NO_RULE,
     return [{ kind: ci === 'fail-known' ? 'merge-local' : ci === 'running' ? 'merge-after-ci' : 'merge' }, 'merge']
   }
   const [next, turn] = pick()
-  return { reviewers, threads: counts, ci, merge, door, ruleMet, turn, next }
+  return { reviewers, threads: counts, ci, failing: ci === 'fail' || ci === 'fail-known' ? failingChecks(pr) : [], merge, door, ...(byApprover ? { approver } : {}), ruleMet, turn, next }
 }
 
 // The single state word the band, toasts and hiding read, rebuilt from the axes.

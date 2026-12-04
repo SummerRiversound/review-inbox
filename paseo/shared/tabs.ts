@@ -1,4 +1,4 @@
-import type { Capped, IssueItem, MyPr, MyPrState, Sort, TaskKind } from './types'
+import type { Capped, IssueItem, MyPr, MyPrAxes, MyPrNext, MyPrState, Sort, TaskKind } from './types'
 import type { Messages } from './i18n'
 import { DETAILS_FIELDS, detailsOf, hasRequest } from './inbox'
 import type { GqlDetails } from './inbox'
@@ -206,6 +206,132 @@ export function stateColor(state: MyPrState): 'error' | 'warning' | 'success' | 
         : state === 'draft'
           ? 'inactive'
           : 'subtle'
+}
+
+// My PRs grouped by whose turn it is; a PR from a file an older release wrote is not judged yet.
+export const TURNS = ['me', 'merge', 'reviewer', 'draft', 'unknown'] as const
+export type Turn = (typeof TURNS)[number]
+export const turnOf = (pr: MyPr): Turn => pr.axes?.turn ?? 'unknown'
+// The order docs/merge-rule.md picks the next step in, which also orders the PRs of one turn.
+const NEXT_ORDER: MyPrNext['kind'][] = ['conflict', 'answer-blocking', 'rerequest', 'fix-ci', 'answer-minor', 'answer-bot', 'wait', 'update-branch', 'resolve', 'merge-local', 'merge-after-ci', 'merge', 'queued', 'draft']
+const nextRank = (pr: MyPr) => (pr.axes ? NEXT_ORDER.indexOf(pr.axes.next.kind) : NEXT_ORDER.length)
+
+export function byTurn(prs: MyPr[]): { turn: Turn; prs: MyPr[] }[] {
+  return TURNS.map(turn => ({
+    turn,
+    prs: prs.filter(pr => turnOf(pr) === turn).sort((a, b) => nextRank(a) - nextRank(b) || Date.parse(a.createdAt) - Date.parse(b.createdAt)),
+  })).filter(g => g.prs.length > 0)
+}
+
+// Colour goes only where something blocks; what needs nothing stays muted.
+export type Tone = 'error' | 'warning' | 'success' | 'text' | 'subtle'
+const NEXT_TONE: Record<MyPrNext['kind'], Tone> = {
+  conflict: 'warning', 'answer-blocking': 'error', rerequest: 'warning', 'fix-ci': 'error', 'answer-minor': 'text', 'answer-bot': 'text', wait: 'subtle',
+  'update-branch': 'warning', resolve: 'text', merge: 'success', 'merge-local': 'success', 'merge-after-ci': 'success', queued: 'success', draft: 'subtle',
+}
+export const nextTone = (pr: MyPr): Tone => (pr.axes ? NEXT_TONE[pr.axes.next.kind] : 'subtle')
+
+export function nextText(pr: MyPr, m: Messages): string {
+  const next = pr.axes?.next
+  if (!next) return m.myPr.next.unknown
+  switch (next.kind) {
+    case 'answer-blocking':
+    case 'answer-minor':
+    case 'answer-bot':
+    case 'resolve':
+      return m.myPr.next[next.kind](next.n)
+    case 'rerequest':
+      return m.myPr.next.rerequest(next.who.join(', '))
+    case 'wait':
+      return next.who.length > 0 ? m.myPr.next.wait(next.who.join(', ')) : m.myPr.next.waitAny
+    default:
+      return m.myPr.next[next.kind]
+  }
+}
+
+// The next step's button: the task prompt that fits it, if any.
+export function nextTask(pr: MyPr): TaskKind | undefined {
+  switch (pr.axes?.next.kind) {
+    case 'conflict':
+      return 'conflict'
+    case 'fix-ci':
+      return 'ci-failing'
+    case 'answer-blocking':
+    case 'answer-minor':
+    case 'answer-bot':
+    case 'resolve':
+      return 'changes'
+    default:
+      return undefined
+  }
+}
+
+const severityText = (sev: string | undefined, m: Messages) => (sev === undefined || sev === 'changes' ? m.myPr.changes : sev)
+type Chip = { text: string; tone: Tone }
+
+function reviewerChip(r: MyPrAxes['reviewers'][number], m: Messages): Chip {
+  switch (r.mark) {
+    case 'approved':
+      return { text: `✓ ${r.login}`, tone: 'success' }
+    case 'rerequested':
+      return { text: `↻ ${r.login}`, tone: 'text' }
+    case 'fixed-not-asked':
+      return { text: m.myPr.chip.fixed(severityText(r.severity, m), r.login), tone: 'warning' }
+    case 'blocking':
+      return { text: `${severityText(r.severity, m)} ${r.login}`, tone: 'error' }
+    case 'requested':
+      return { text: `· ${r.login}`, tone: 'subtle' }
+    case 'commented':
+      return { text: r.login, tone: 'subtle' }
+  }
+}
+
+// The facts in a row under the PR's name: approvals counted, each reviewer, threads, CI, the branch and a one-way door.
+export function prChips(pr: MyPr, m: Messages): Chip[] {
+  const a = pr.axes
+  if (!a) return []
+  const c = m.myPr.chip
+  const ci: Partial<Record<MyPrAxes['ci'], Chip>> = { pass: { text: c.ciPass, tone: 'subtle' }, fail: { text: c.ciFail, tone: 'error' }, 'fail-known': { text: c.ciKnown, tone: 'warning' }, running: { text: c.ciRunning, tone: 'subtle' } }
+  return [
+    ...(a.reviewers.length > 0 ? [{ text: m.myPr.approvals(a.reviewers.filter(r => r.mark === 'approved').length, a.reviewers.length), tone: 'text' as const }] : []),
+    ...a.reviewers.map(r => reviewerChip(r, m)),
+    ...(a.threads.blocking > 0 ? [{ text: c.blocking(a.threads.blocking), tone: 'error' as const }] : []),
+    ...(a.threads.minor > 0 ? [{ text: c.minor(a.threads.minor), tone: 'text' as const }] : []),
+    ...(a.threads.bot > 0 ? [{ text: c.bot(a.threads.bot), tone: 'text' as const }] : []),
+    ...(a.threads.resolveLeft > 0 ? [{ text: c.resolve(a.threads.resolveLeft), tone: 'subtle' as const }] : []),
+    ...(ci[a.ci] ? [ci[a.ci]!] : []),
+    ...(a.merge === 'conflict' ? [{ text: c.conflict, tone: 'warning' as const }] : a.merge === 'behind' ? [{ text: c.behind, tone: 'warning' as const }] : []),
+    ...(a.door === 'one' ? [{ text: c.oneDoor, tone: 'subtle' as const }] : []),
+  ]
+}
+
+const MARK_SYMBOL: Record<MyPrAxes['reviewers'][number]['mark'], string> = { approved: '✓', blocking: '!', rerequested: '↻', 'fixed-not-asked': '!', commented: '·', requested: '·' }
+
+// The open row: each reviewer with where they stand.
+export function reviewerLines(a: MyPrAxes, m: Messages): { mark: string; login: string; text: string; tone: Tone }[] {
+  const k = m.myPr.mark
+  return a.reviewers.map(r => {
+    const sev = severityText(r.severity, m)
+    const text =
+      r.mark === 'blocking' ? k.blocking(sev) : r.mark === 'fixed-not-asked' ? k['fixed-not-asked'](sev) : r.mark === 'rerequested' ? (r.severity ? k.rerequestedAfter(sev) : k.rerequested) : k[r.mark]
+    return { mark: MARK_SYMBOL[r.mark], login: r.login, text, tone: reviewerChip(r, m).tone }
+  })
+}
+
+// The open row: what the merge rule asks for, met or not.
+export function ruleLines(a: MyPrAxes, m: Messages): { ok: boolean; text: string }[] {
+  const approved = a.reviewers.filter(r => r.mark === 'approved').map(r => r.login)
+  const first = a.approver
+    ? { ok: approved.some(l => l.toLowerCase() === a.approver!.toLowerCase()), text: m.myPr.rule.approver(a.approver) }
+    : { ok: approved.length > 0, text: [m.myPr.rule.any, approved.join(', ')].filter(Boolean).join(' · ') }
+  return [first, ...a.reviewers.filter(r => r.severity && r.mark !== 'approved').map(r => ({ ok: false, text: m.myPr.rule.again(severityText(r.severity, m), r.login) }))]
+}
+
+// The open row: CI and the branch.
+export function checkLine(a: MyPrAxes, m: Messages): string {
+  const k = m.myPr.checks
+  const ci = a.ci === 'fail' ? k.fail(a.failing.join(', ')) : a.ci === 'fail-known' ? k.failKnown : k[a.ci]
+  return `${ci} · ${k[a.merge]}`
 }
 
 const stuck = (pr: MyPr) => pr.state === 'changes' || pr.state === 'ci-failing' || pr.state === 'conflict'
