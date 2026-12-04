@@ -2,6 +2,12 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.39.2 — 2026-12-04
+
+### Fixed
+
+- On Claude Code 2.1.334, where each plugin draws its own row of the band above the prompt, another plugin's band, such as a plan band, shows above the review band again instead of under it.
+
 ## 0.39.1 — 2026-12-04
 
 ### Fixed
