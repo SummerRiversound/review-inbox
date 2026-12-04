@@ -242,6 +242,7 @@ const SETTING_TOOLS = { list: 'mcp__review-inbox__auto_review_settings', set: 'm
 type Options = {
   scope?: string
   reviewScope?: string
+  defaultSearch?: string
   githubUser?: string
   language?: string
   refreshMinutes?: string
@@ -273,7 +274,7 @@ const TONE_COLOR: Record<Tone, 'error' | 'warning' | 'success' | 'suggestion' | 
 // A band count that goes down shows in the success color this long; no tween, nothing moves.
 const FLASH_MS = 250
 
-let config = { scope: '', reviewScope: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
+let config = { scope: '', reviewScope: '', defaultSearch: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
 // Off by the motion option, or under auto by Claude Code's prefersReducedMotion setting.
 let isStill = false
 let lastBand: BandCounts | undefined
@@ -1292,6 +1293,7 @@ async function openDrawer($: EngineInterface) {
     const cards = await pickable($)
     await update($, requested, () => cards.filter(c => hasRequest(text, c.url)).map(c => c.key))
     await clearAdded($)
+    if (config.defaultSearch) await update($, query, () => config.defaultSearch)
     await loadSeen($)
     await loadActions($)
     // A group added or edited since the last fetch has nothing to show yet.
@@ -1588,6 +1590,7 @@ export const register: Register = (on, options) => {
   config = {
     scope: (opts.scope ?? '').trim(),
     reviewScope: (opts.reviewScope ?? '').trim(),
+    defaultSearch: (opts.defaultSearch ?? '').trim(),
     githubUser: (opts.githubUser ?? '').trim(),
     language: 'en',
     refreshMs: (Number.isFinite(minutes) && minutes >= 5 ? minutes : 10) * 60_000,
@@ -1832,7 +1835,8 @@ export const register: Register = (on, options) => {
     const notesMap = await read($, notes)
     const away = awayTests(await read($, hidden), notesMap, now)
     const rawQuery = await read($, query)
-    const q = rawQuery.trim()
+    // Without a field the search could not be cleared, so a default one is left out there.
+    const q = Input ? rawQuery.trim() : ''
     const editingKey = await read($, editing)
     const everything = await read($, items)
     const state = await read($, status)

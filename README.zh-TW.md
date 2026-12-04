@@ -73,6 +73,7 @@ claude plugin uninstall review-inbox@review-inbox
 | --- | --- | --- |
 | `scope` | 空白 | 加在每次搜尋（`review-requested:@me`、`author:@me`、`assignee:@me`、`mentions:@me`）上的 GitHub 搜尋限定詞。空白表示搜尋整個 GitHub。 |
 | `reviewScope` | 空白 | 只附加到 `待審查` 的 GitHub 搜尋條件，接在 `scope` 之後。`-label:wip -author:app/dependabot` 會排除進行中標籤和 Dependabot 的 PR；也可以用 `repo:`、`-repo:`、`label:`、`base:`。被排除的 PR 不會被取得、摘要或自動審查。不會縮小我的 PR 和議題列表。 |
+| `defaultSearch` | 空白 | 每次打開收件匣時預先填入搜尋框的內容（例如 `acme/api` 或標題裡常見的詞）。收件匣會直接顯示該搜尋結果，也可以用 `▸ 批次動作 (N 項)`；清空搜尋框後，到下次打開前都顯示分頁。Claude 行動版 App 沒有搜尋框，因此不適用。 |
 | `githubUser` | 空白 | 登入多個帳號時要使用的 `gh` 帳號（`gh auth token -u <user>`）。空白則使用目前作用中的帳號。 |
 | `language` | `auto` | `auto`，或[語言](#語言)中列出的代碼之一。 |
 | `refreshMinutes` | `10` | 從 GitHub 重新取得的間隔（分鐘）：5、10、15、30 或 60。所有工作階段共用一次取得。 |

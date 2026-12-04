@@ -73,6 +73,7 @@ Se definen en la pantalla de instalación; puedes cambiarlas después en `/confi
 | --- | --- | --- |
 | `scope` | vacío | Calificadores de búsqueda de GitHub que se añaden a todas las búsquedas (`review-requested:@me`, `author:@me`, `assignee:@me`, `mentions:@me`). Vacío significa todo GitHub. |
 | `reviewScope` | vacío | Más calificadores de búsqueda de GitHub solo para `Por revisar`, añadidos después de `scope`. `-label:wip -author:app/dependabot` deja fuera los PR en curso y los de Dependabot; también sirven `repo:`, `-repo:`, `label:` y `base:`. Los PR que deja fuera no se obtienen, ni se resumen, ni se revisan automáticamente. No acota mis PR ni mis issues. |
+| `defaultSearch` | vacío | Texto que se pone en el campo de búsqueda cada vez que se abre la bandeja, como `acme/api` o una palabra de los títulos. La bandeja se abre entonces con esos resultados, `▸ Acciones para todas (N)` incluido; vacía el campo para ver las pestañas hasta la próxima apertura. La app móvil de Claude no tiene campo de búsqueda, así que allí no se aplica. |
 | `githubUser` | vacío | La cuenta de `gh` que se usa cuando hay varias con la sesión iniciada (`gh auth token -u <user>`). Si está vacío, se usa la cuenta activa. |
 | `language` | `auto` | `auto` o uno de los códigos de [Idioma](#idioma). |
 | `refreshMinutes` | `10` | Minutos entre una consulta a GitHub y la siguiente: 5, 10, 15, 30 o 60. Todas las sesiones comparten una consulta. |

@@ -592,6 +592,40 @@ test('search results are the tab cards with their buttons, and All actions there
   await ui.unmount()
 })
 
+const opensWith = (title: string, number: number): InboxItem => ({ ...item(number), title })
+// /review-inbox with an empty prompt, as the drawer is opened by hand; the answers are set up before the session starts.
+function opener(on: On) {
+  on('prompt.read', async () => ({ value: { text: '', cursor: 0 } }))
+  on('ui.open', async () => ({ value: { isPlaced: true as const } }))
+  return ($: Parameters<TestBody>[0]) => $.command.run({ command: 'review-inbox', args: '', presentation: { columns: 100 } } as never)
+}
+
+test('defaultSearch fills the search each time the drawer opens, and clearing it shows every card until the next open', { options: { defaultSearch: 'login' } }, async ($, on) => {
+  const openDrawer = opener(on)
+  const ui = await opened($, on, [], [], 'review', { items: [opensWith('login fix', 1), opensWith('billing', 2)] })
+  const open = () => openDrawer($)
+
+  await open()
+  expect((await ui.find({ key: 'search' }))?.props.value).toBe('login')
+  expect(await ui.find({ key: 'review-o/r#1' })).toBeDefined()
+  expect(await ui.find({ key: 'review-o/r#2' })).toBe(undefined)
+
+  await ui.input({ key: 'search', text: '', kind: 'change' })
+  expect(await ui.find({ key: 'review-o/r#2' })).toBeDefined()
+  await open()
+  expect(await ui.find({ key: 'review-o/r#2' })).toBe(undefined)
+  await ui.unmount()
+})
+
+test('without defaultSearch the search the drawer last had stays as it was', async ($, on) => {
+  const openDrawer = opener(on)
+  const ui = await opened($, on, [], [], 'review', { items: [opensWith('login fix', 1), opensWith('billing', 2)] })
+  await ui.input({ key: 'search', text: 'billing', kind: 'change' })
+  await openDrawer($)
+  expect((await ui.find({ key: 'search' }))?.props.value).toBe('billing')
+  await ui.unmount()
+})
+
 test('with only drafts waiting there is no All actions', async ($, on) => {
   const ui = await opened($, on, [], [], 'review', { items: [{ ...item(3), isDraft: true }] })
 

@@ -73,6 +73,7 @@ Set on the install screen; change them later in `/config`. A change applies righ
 | --- | --- | --- |
 | `scope` | empty | GitHub search qualifiers added to every search (`review-requested:@me`, `author:@me`, `assignee:@me`, `mentions:@me`). Empty means all of GitHub. |
 | `reviewScope` | empty | More GitHub search qualifiers for `To review` alone, added after `scope`. `-label:wip -author:app/dependabot` leaves out work-in-progress and Dependabot PRs; `repo:`, `-repo:`, `label:` and `base:` work too. PRs it leaves out are not fetched, summarized or auto reviewed. My PRs and issues are not narrowed. |
+| `defaultSearch` | empty | Text put into the drawer's search field each time the drawer opens, such as `acme/api` or a word from the titles. The drawer then opens on those results, `▸ All actions (N)` included; empty the field to see the tabs until the next open. The Claude mobile app has no search field, so there it is left out. |
 | `githubUser` | empty | The `gh` account to use when several are logged in (`gh auth token -u <user>`). Empty uses the active account. |
 | `language` | `auto` | `auto`, or one of the codes in [Language](#language). |
 | `refreshMinutes` | `10` | Minutes between fetches from GitHub: 5, 10, 15, 30 or 60. All sessions share one fetch. |

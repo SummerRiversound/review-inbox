@@ -27,6 +27,12 @@
       "description": "More GitHub search qualifiers for To review alone, after the search scope, e.g. -label:wip -author:app/dependabot; empty adds none",
       "default": ""
     },
+    "defaultSearch": {
+      "type": "string",
+      "title": "Default search",
+      "description": "Text put into the drawer's search field each time it opens, e.g. a repository or a label; empty opens on the tabs",
+      "default": ""
+    },
     "githubUser": {
       "type": "string",
       "title": "GitHub account",
