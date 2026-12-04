@@ -29,7 +29,7 @@ Review Inbox lists the GitHub pull requests waiting for your review, your own op
 
 - GitHub is read and written with your `gh` sign-in. The only writes are auto review's: its pending review, and, when you set it, posting that review as a comment, an approval or a change request under your name.
 - Summaries send each pull request's repository, title, size, changed file paths and description to Anthropic through Claude Code under your Claude account, with no tools, none of your Claude Code settings, skills or MCP servers, and no saved session. They are billed to that account.
-- An auto review runs as a background agent of the provider you chose, with your own agent setup and tools, in a folder holding the diff, the description, the comments and the checks. That content goes to the provider. Permission requests during the run are refused, and a run stops after 30 minutes. It is billed to the provider account.
+- An auto review runs as a background agent of the provider you chose, with your own agent setup and tools, in a folder holding the diff, the description, the comments and the checks. That content goes to the provider. During the run, reading the folder and read-only `gh` commands on GitHub are allowed and every other permission request is refused; a run stops after 30 minutes. It is billed to the provider account.
 - Lists, summaries and auto review state are saved on the daemon machine, in `plugin-data/review-inbox/` inside the daemon's Paseo home (`~/.paseo` by default). Each run folder is removed when its review ends.
 - Summaries and reviews follow Claude Code's language setting, then the machine's locale.
 

