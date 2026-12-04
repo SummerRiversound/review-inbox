@@ -10,16 +10,14 @@ import { GH_MISSING } from '../shared/fetch'
 import { ageColor, isUnchangedRerequest, itemKey, reviewPrompt, waitingDays } from '../shared/inbox'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
-import { atLeast, issueHide, prHide, REFERENCE_DAYS, reviewers, stateColor, taskOf, taskPrompts, workWhere } from '../shared/tabs'
-import type { AutoState, InboxItem, IssueItem, MyPr, MyPrState } from '../shared/types'
+import { atLeast, byTurn, checkLine, issueHide, nextTask, nextText, nextTone, prChips, prHide, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
+import type { AutoState, InboxItem, IssueItem, MyPr } from '../shared/types'
 import { cardKey, reviewGroups, workGroups } from '../shared/view'
 import { useHide, useInbox, useRefresh } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 
 const TABS = ['review', 'work'] as const
-// My PRs on the desk, one section a state, in the order of what needs me first.
-const PR_STATES: MyPrState[] = ['changes', 'ci-failing', 'conflict', 'approved', 'queued', 'waiting', 'draft']
 const tabState = z.object({ tab: z.enum(TABS), open: z.array(z.string()), folded: z.array(z.string()).default([]) })
 type TabState = z.infer<typeof tabState>
 const START: TabState = { tab: 'review', open: [], folded: [] }
@@ -27,6 +25,8 @@ const START: TabState = { tab: 'review', open: [], folded: [] }
 type Tone = 'error' | 'warning' | 'success' | 'suggestion' | 'subtle' | 'inactive'
 const toneColor = (c: PluginTheme['colors'], tone: Tone) =>
   tone === 'error' ? c.statusDanger : tone === 'warning' ? c.statusWarning : tone === 'success' ? c.statusSuccess : tone === 'suggestion' ? c.accent : c.foregroundMuted
+// A fact about my PR: colour only where something blocks, plain text where it is mine to do, muted otherwise.
+const factColor = (c: PluginTheme['colors'], tone: FactTone) => (tone === 'text' ? c.foreground : toneColor(c, tone))
 
 const styles = (c: PluginTheme['colors'], compact: boolean) => {
   const pad = compact ? 12 : 16
@@ -52,6 +52,12 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     tag: (color: string, strong: boolean) => ({ color, fontSize: 12, fontWeight: strong ? ('600' as const) : ('400' as const) }),
     name: { color: c.foreground, fontSize: 13, fontWeight: '600' as const, marginTop: 2 },
     line: { color: c.foreground, fontSize: 13, marginTop: 2 },
+    lead: (color: string) => ({ color, fontSize: 12, fontWeight: '600' as const, marginTop: 4 }),
+    chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, gap: 4, marginTop: 6 },
+    chip: (color: string, border: string) => ({ color, fontSize: 11, lineHeight: 18, paddingHorizontal: 6, borderRadius: 4, borderWidth: 1, borderColor: border, backgroundColor: c.surface0, overflow: 'hidden' as const, fontVariant: ['tabular-nums' as const] }),
+    fact: { flexDirection: 'row' as const, gap: 6, marginTop: 2 },
+    factMark: (color: string) => ({ width: 16, color, fontSize: 12, fontWeight: '600' as const }),
+    factText: { flex: 1, color: c.foreground, fontSize: 12 },
     label: { color: c.foreground, fontSize: 12, fontWeight: '600' as const, marginTop: 12 },
     warn: { color: c.statusWarning, fontSize: 13 },
     metaRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, marginTop: 8 },
@@ -138,8 +144,8 @@ function Where({ s, where, flag, dot }: { s: Styles; where: string; flag?: strin
 }
 
 // One card: its top line, name and first line always; the rest only while it is open.
-function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, strong, name, line, children, label, flash }: {
-  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; children: ReactNode; label: string
+function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, strong, name, line, lead, chips, children, label, flash }: {
+  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; children: ReactNode; label: string
 }) {
   const [hovered, setHovered] = useState(false)
   return (
@@ -153,16 +159,28 @@ function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, str
             <Chevron open={open} color={c.foregroundMuted} />
           </View>
         </View>
+        {lead ? <Text style={s.lead(lead.color)} numberOfLines={1}>{lead.text}</Text> : null}
         <Text style={s.name} numberOfLines={open ? undefined : 2}>{name}</Text>
         {line ? <Text style={s.line} numberOfLines={open ? undefined : 1}>{line}</Text> : null}
+        <Chips s={s} chips={chips} />
       </Press>
       <Collapse open={open}>{children}</Collapse>
     </View>
   )
 }
 
+// My PR's facts as small bordered chips; the border takes the colour only where something blocks.
+function Chips({ s, chips }: { s: Styles; chips?: Card['chips'] }) {
+  if (!chips || chips.length === 0) return null
+  return <View style={s.chips}>{chips.map(chip => <Text key={chip.text} style={s.chip(chip.color, chip.border)}>{chip.text}</Text>)}</View>
+}
+
 // A card as both views draw it: the folding list opens `detail` under its head, the desk shows it on the right.
-type Card = { key: string; where: string; flag?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; label: string; detail: ReactNode; text: string }
+// My PRs lead with the next step and carry their facts as chips; `dot` marks a PR that is my turn.
+type Card = {
+  key: string; where: string; flag?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; label: string; detail: ReactNode; text: string
+  lead?: { text: string; color: string }; chips?: { text: string; color: string; border: string }[]; dot?: string
+}
 
 // A group of cards under a header that folds it away; the header keeps its count while folded.
 function Group({ s, c, title, folded, onFold, children }: { s: Styles; c: PluginTheme['colors']; title: string; folded: boolean; onFold: () => void; children: ReactNode[] }) {
@@ -317,15 +335,26 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   }
 
   const prCard = (pr: MyPr): Card => {
-    const task = taskOf(pr)
-    const who = reviewers(pr)
-    const tag = `${m.state[pr.state]} · ${m.card.waiting(waitingDays(pr.createdAt, now))}`
+    const task = nextTask(pr)
+    const days = m.card.waiting(waitingDays(pr.createdAt, now))
+    const next = nextText(pr, m)
+    const tone = nextTone(pr)
+    const color = factColor(c, tone)
+    const a = pr.axes
+    const fact = (mark: string, markColor: string, text: string) => (
+      <View key={`${mark}${text}`} style={s.fact}><Text style={s.factMark(markColor)}>{mark}</Text><Text style={s.factText}>{text}</Text></View>
+    )
     return {
-      key: cardKey(pr), where: `${pr.repo} #${pr.number}`, tag, tagColor: toneColor(c, stateColor(pr.state)), strong: pr.state !== 'waiting',
-      name: pr.title, line: who ? m.card.newReview(who) : pr.ciPending ? m.card.ciRunning.replace(/^ · /, '') : undefined, label: `${pr.title}, ${pr.repo} #${pr.number}, ${tag}`,
+      key: cardKey(pr), where: `${pr.repo} #${pr.number}`, tag: days, tagColor: c.foregroundMuted, strong: false,
+      lead: { text: next, color }, dot: a?.turn === 'me' ? (tone === 'text' ? c.accent : color) : undefined,
+      chips: prChips(pr, m).map(chip => ({ text: chip.text, color: factColor(c, chip.tone), border: chip.tone === 'error' ? c.statusDanger : c.border })),
+      name: pr.title, label: `${pr.title}, ${pr.repo} #${pr.number}, ${next}, ${days}`,
       text: `${pr.repo} #${pr.number} ${pr.title} ${pr.branch ?? ''}`,
       detail: (
         <>
+        {a && a.reviewers.length > 0 ? <><Text style={s.label}>{m.myPr.detail.reviewers}</Text>{reviewerLines(a, m).map(r => fact(r.mark, factColor(c, r.tone), `${r.login} · ${r.text}`))}</> : null}
+        {a ? <><Text style={s.label}>{m.myPr.detail.rule}</Text>{ruleLines(a, m).map(r => fact(r.ok ? '✓' : '✗', r.ok ? c.statusSuccess : c.foregroundMuted, r.text))}</> : null}
+        {a ? <><Text style={s.label}>{m.myPr.detail.checks}</Text>{fact(a.ci === 'fail' || a.merge === 'conflict' ? '✗' : '✓', a.ci === 'fail' || a.merge === 'conflict' ? c.statusDanger : c.statusSuccess, checkLine(a, m))}</> : null}
         {pr.newReviews.map(r => (
           <View key={`${r.by}@${r.at}`} style={s.metaRow}>
             <Text style={s.line}>
@@ -366,12 +395,12 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   }
 
   // A card that needs me soon, by its wait or its state, keeps the colour its tag already has.
-  const urgent = (card: Card) => (card.strong && card.tagColor !== c.foregroundMuted ? card.tagColor : undefined)
+  const urgent = (card: Card) => card.dot ?? (card.strong && card.tagColor !== c.foregroundMuted ? card.tagColor : undefined)
   // The flash names a card key and when it was asked for, so the same card can be flashed again.
   const flashOf = (key: string) => (flash.startsWith(`${key}@`) ? flash : '')
   const row = (card: Card, first: boolean) => (
     <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key)} onToggle={() => toggle(card.key)} label={card.label}
-      where={card.where} flag={card.flag} dot={urgent(card)} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line}>
+      where={card.where} flag={card.flag} dot={urgent(card)} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips}>
       {card.detail}
     </Row>
   )
@@ -428,10 +457,10 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
         reviewSection('drafts', review.drafts),
       ]],
       work: [
-        PR_STATES.map(state => {
-          const cards = work.prs.filter(pr => pr.state === state).map(prCard)
-          return { id: `pr:${state}`, title: m.state[state], head: `${m.state[state]} ${cards.length}`, cards, tone: toneColor(c, stateColor(state)) }
-        }).filter(x => x.cards.length > 0),
+        byTurn(work.prs).map(({ turn, prs }) => {
+          const cards = prs.map(prCard)
+          return { id: `pr:${turn}`, title: m.myPr.turn[turn], head: `${m.myPr.turn[turn]} ${cards.length}`, cards, tone: worst(cards) }
+        }),
         [
           { id: 'issues', title: t('desk.issues'), head: m.tabs.issues(`${work.issues.length}`), cards: work.issues.map(issueCard) },
           { id: 'references', title: t('desk.references'), head: m.sections.references(REFERENCE_DAYS, work.references.length), cards: work.references.map(issueCard) },
@@ -454,8 +483,10 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
           <Where s={s} where={card.where} flag={card.flag} dot={urgent(card)} />
           <Text style={s.tag(card.tagColor, card.strong)}>{card.tag}</Text>
         </View>
+        {card.lead ? <Text style={s.lead(card.lead.color)} numberOfLines={1}>{card.lead.text}</Text> : null}
         <Text style={s.name} numberOfLines={2}>{card.name}</Text>
         {card.line ? <Text style={s.line} numberOfLines={1}>{card.line}</Text> : null}
+        <Chips s={s} chips={card.chips} />
       </Press>
     )
     // A section on the left moves the list to it; nothing is filtered away.
@@ -511,7 +542,9 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
                 )}
                 <Text style={s.detailWhere}>{[open.where, open.flag, open.tag].filter(Boolean).join(' · ')}</Text>
                 <Text style={s.detailName}>{open.name}</Text>
+                {open.lead ? <Text style={s.lead(open.lead.color)}>{open.lead.text}</Text> : null}
                 {open.line ? <Text style={s.detailLead}>{open.line}</Text> : null}
+                <Chips s={s} chips={open.chips} />
                 {open.detail}
               </Appear>
             ) : known ? <Text style={s.empty}>{t('desk.pick')}</Text> : null}
@@ -537,7 +570,9 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
           </>
         ) : (
           <>
-            <Group s={s} c={c} folded={state.folded.includes('prs')} onFold={() => foldGroup('prs')} title={m.tabs.mine(`${work.prs.length}`)}>{work.prs.map((pr, n) => row(prCard(pr), n === 0))}</Group>
+            {byTurn(work.prs).map(({ turn, prs }: { turn: Turn; prs: MyPr[] }) => (
+              <Group key={turn} s={s} c={c} folded={state.folded.includes(`pr:${turn}`)} onFold={() => foldGroup(`pr:${turn}`)} title={`${m.myPr.turn[turn]} ${prs.length}`}>{prs.map((pr, n) => row(prCard(pr), n === 0))}</Group>
+            ))}
             <Group s={s} c={c} folded={state.folded.includes('issues')} onFold={() => foldGroup('issues')} title={m.tabs.issues(`${work.issues.length}`)}>{work.issues.map((i, n) => row(issueCard(i), n === 0))}</Group>
             <Group s={s} c={c} folded={state.folded.includes('references')} onFold={() => foldGroup('references')} title={m.sections.references(REFERENCE_DAYS, work.references.length)}>{work.references.map((i, n) => row(issueCard(i), n === 0))}</Group>
             {view.fetchedAt !== null && workCount === 0 ? <Text style={s.empty}>{m.empty.mine}</Text> : null}

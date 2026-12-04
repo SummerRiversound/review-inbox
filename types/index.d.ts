@@ -145,8 +145,12 @@ export type MyPrAxes = {
   threads: { blocking: number; minor: number; bot: number; resolveLeft: number }
   // fail-known: every failing check also fails on another PR of mine into the same base.
   ci: 'pass' | 'fail' | 'fail-known' | 'running' | 'none'
+  // The newest run of each check that failed.
+  failing: string[]
   merge: 'clean' | 'conflict' | 'behind' | 'unknown'
   door: 'one' | 'two' | null
+  // The approver a one-way door waits for, when the settings name one.
+  approver?: string
   // The approvals the merge rule asks for are in.
   ruleMet: boolean
   turn: 'me' | 'merge' | 'reviewer' | 'draft'
