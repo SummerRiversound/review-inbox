@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # The build the mod is tested on; mods are in early access and their API can change between releases.
-      CLAUDE_CODE_VERSION: 2.1.292
+      CLAUDE_CODE_VERSION: 2.1.334
       DISABLE_AUTOUPDATER: 1
     steps:
       - uses: actions/checkout@v7

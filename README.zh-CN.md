@@ -40,7 +40,7 @@ paseo plugin add summerriversound/review-inbox
 
 ## 环境要求
 
-- Claude Code 2.1.287 或更高版本，这是最早支持 mod（函数钩子插件）的版本。已在 2.1.292 上测试。mod 目前处于早期体验阶段，其 API 可能在不同版本之间发生变化。
+- Claude Code 2.1.287 或更高版本，这是最早支持 mod（函数钩子插件）的版本。已在 2.1.334 上测试。mod 目前处于早期体验阶段，其 API 可能在不同版本之间发生变化。
 - [GitHub CLI](https://cli.github.com/)（`gh`）已加入 `PATH` 并已登录（`gh auth login`），且有权访问你要审查的仓库。
 - GitHub Enterprise Server：在启动 Claude Code 的环境中设置 `GH_HOST`，所有 `gh` 调用都会发往该主机。
 

@@ -17,7 +17,7 @@ function session(on: On, hasMv: boolean) {
   on('settings.read', async () => ({ value: {} }))
   on('session.start', async () => ({ cwd: '/work' }))
   on('ui.panes', async () => ({ value: [] }))
-  on('command.register', async () => ({ value: undefined }))
+  on('command.register', async () => ({ value: { command: 'review-inbox' } }))
   // As the issue found it: the claim write cut short a minute ago, a NUL where the closing brace belongs.
   const files = new Map([[INBOX, { text: '{"items":[],"fetchingSince":1,"fetchingBy":"gone"\0', mtimeMs: Date.now() - 60_000 }]])
   const file = (path: string) => {
@@ -72,7 +72,7 @@ function slowReviews(on: On, reviews: 'hang' | 'fail' | 'ok', env: Record<string
   on('session.start', async () => ({ cwd: '/work' }))
   on('session.id', async () => ({ value: 'self' }))
   on('ui.panes', async () => ({ value: [] }))
-  on('command.register', async () => ({ value: undefined }))
+  on('command.register', async () => ({ value: { command: 'review-inbox' } }))
   const files = new Map<string, string>()
   on('fs.exists', async ($, e) => ({ value: files.has(e.path) }))
   on('fs.read', async ($, e) => {

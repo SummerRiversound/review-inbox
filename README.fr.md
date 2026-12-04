@@ -40,7 +40,7 @@ Il faut Paseo 0.17.5 ou plus récent et un `gh` connecté sur la machine qui ex�
 
 ## Prérequis
 
-- Claude Code 2.1.287 ou ultérieur, les premières versions à prendre en charge les mods (plugins à hooks de fonction). Testé sur 2.1.292. Les mods sont en accès anticipé, et leur API peut changer d'une version à l'autre.
+- Claude Code 2.1.287 ou ultérieur, les premières versions à prendre en charge les mods (plugins à hooks de fonction). Testé sur 2.1.334. Les mods sont en accès anticipé, et leur API peut changer d'une version à l'autre.
 - [GitHub CLI](https://cli.github.com/) (`gh`) dans votre `PATH`, connecté (`gh auth login`) avec un accès aux dépôts dont vous faites la revue.
 - GitHub Enterprise Server : définissez `GH_HOST` dans l'environnement où Claude Code démarre ; tous les appels `gh` vont alors vers cet hôte.
 
