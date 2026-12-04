@@ -6,6 +6,7 @@ import type { Activity, GroupResult, InboxItem, IssueItem, MyPr, Presence, Threa
 import { contentKey, switchedOn } from '../paseo/shared/autoreview'
 import { INBOX_FORMAT, cacheKey } from '../paseo/shared/inbox'
 import { prSeenKeys } from '../paseo/shared/tabs'
+import { axesFor } from '../paseo/tests/my-pr'
 
 const PANE = {
   plugin: 'review-inbox',
@@ -24,7 +25,7 @@ const REPOS = '/home/me/.claude/plugins/data/review-inbox/repos.json'
 const SHOWN = `/home/me/.claude/plugins/data/review-inbox/shown-${cacheKey('', '')}.json`
 
 const pr = (number: number, state: MyPr['state'], body?: string): MyPr =>
-  ({ repo: 'o/r', number, title: `t${number}`, url: `u${number}`, createdAt: '2026-10-01T00:00:00Z', state, ciPending: false, newReviews: [], ...(body ? { body } : {}) })
+  ({ repo: 'o/r', number, title: `t${number}`, url: `u${number}`, createdAt: '2026-10-01T00:00:00Z', state, ciPending: false, newReviews: [], axes: axesFor(state), ...(body ? { body } : {}) })
 const issue = (number: number, kind: IssueItem['kind']): IssueItem =>
   ({ kind, repo: 'o/i', number, title: `i${number}`, url: `i${number}`, at: '2026-10-01T00:00:00Z' })
 
@@ -116,7 +117,7 @@ test('a new session sums up in one toast what changed since the last session loo
   const last = { reviews: [], prs: prSeenKeys([pr(1, 'waiting')]), issues: [] }
   const ui = await opened($, on, [pr(1, 'ci-failing'), pr(2, 'waiting')], [], 'mine', { files: { [SHOWN]: JSON.stringify(last) } })
 
-  expect(toasts).toEqual(['While you were away · CI failing 1'])
+  expect(toasts).toEqual(['While you were away · Fix CI 1'])
   expect(JSON.parse(files.get(SHOWN)!).prs).toEqual(prSeenKeys([pr(1, 'ci-failing'), pr(2, 'waiting')]))
   await clock.advance(30_000)
   expect(toasts).toHaveLength(1)
@@ -703,7 +704,7 @@ test('a saved search counted in the band adds Saved searches N to it; the others
   await pane.unmount()
   const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
 
-  expect(await shown(band, /My PRs to act on 1/)).toBe(true)
+  expect(await shown(band, /My PRs · my turn 1/)).toBe(true)
   expect(await shown(band, /Saved searches 3/)).toBe(true)
   await band.unmount()
 })
@@ -718,7 +719,7 @@ test('the band keeps what a plugin beneath it draws above the prompt', async ($,
 
   const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
 
-  expect(await shown(band, /My PRs to act on 1/)).toBe(true)
+  expect(await shown(band, /My PRs · my turn 1/)).toBe(true)
   expect(await shown(band, /next: run the tests/)).toBe(true)
   await band.unmount()
 })
@@ -734,7 +735,7 @@ test('the band draws what a plugin beneath it draws above its own rows, so a pla
   const band = await $.ui.mount({ plugin: 'review-inbox', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 10 } })
   const texts = (await band.findAll({ type: 'Text' })).map(t => t.text ?? '')
   const beneath = texts.findIndex(t => /next: run the tests/.test(t))
-  const own = texts.findIndex(t => /My PRs to act on 1/.test(t))
+  const own = texts.findIndex(t => /My PRs · my turn 1/.test(t))
 
   expect(beneath).toBeGreaterThanOrEqual(0)
   expect(own).toBeGreaterThan(beneath)

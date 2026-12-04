@@ -2,9 +2,10 @@ import { expect, test } from 'claude-code/testing'
 
 import type { InboxItem, MyPr } from '../types'
 import { autoPost, canMerge, issueActions, prActions, reviewActions, writeArgs } from '../paseo/shared/direct'
+import { axesFor, axesOf } from '../paseo/tests/my-pr'
 
 const pr = (more: Partial<MyPr>): MyPr =>
-  ({ repo: 'o/r', number: 1, title: 't', url: 'u', createdAt: '2026-10-01T00:00:00Z', state: 'waiting', ciPending: false, newReviews: [], headSha: 'abc', ...more })
+  ({ repo: 'o/r', number: 1, title: 't', url: 'u', createdAt: '2026-10-01T00:00:00Z', state: 'waiting', ciPending: false, newReviews: [], headSha: 'abc', ...more, axes: axesFor(more.state ?? 'waiting') })
 
 test('a card offers only the writes its state makes useful', () => {
   expect(prActions(pr({ state: 'draft' }))).toEqual(['ready'])
@@ -17,7 +18,7 @@ test('a card offers only the writes its state makes useful', () => {
   expect(issueActions({ kind: 'mention' } as never)).toEqual(['assign'])
   expect(issueActions({ kind: 'assigned' } as never)).toEqual([])
   expect(canMerge(pr({ state: 'approved' }))).toBe(true)
-  expect(canMerge(pr({ state: 'approved', ciPending: true }))).toBe(false)
+  expect(canMerge({ ...pr({ state: 'approved' }), axes: axesOf({ kind: 'merge-after-ci' }) })).toBe(false)
 })
 
 test('an approve is pinned to the commit I looked at, and Update branch merges rather than rebases', () => {

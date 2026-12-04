@@ -12,7 +12,7 @@ export const zhTW: Messages = {
   band: {
     open: '開啟',
     reviews: n => `待審查 ${n}`,
-    prTodo: n => `我的 PR 待處理 ${n}`,
+    prTodo: n => `我的 PR · 輪到我 ${n}`,
     searches: n => `已儲存的搜尋 ${n}`,
     autoDone: (n: number) => ` · 已自動審查 ${n}`,
     autoWaiting: (n: number) => ` · 等待中 ${n}`,

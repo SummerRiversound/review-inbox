@@ -15,7 +15,7 @@ export const ptBR: Messages = {
   band: {
     open: 'Abrir',
     reviews: (n: string) => `Para revisar ${n}`,
-    prTodo: (n: string) => `Meus PRs a resolver ${n}`,
+    prTodo: (n: string) => `Meus PRs · minha vez ${n}`,
     searches: (n: string) => `Buscas salvas ${n}`,
     autoDone: (n: number) => ` · revisadas automaticamente ${n}`,
     autoWaiting: (n: number) => ` · ${n} na fila`,

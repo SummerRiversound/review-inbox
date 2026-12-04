@@ -12,7 +12,7 @@ export const zhCN: Messages = {
   band: {
     open: '打开',
     reviews: n => `待审查 ${n}`,
-    prTodo: n => `我的 PR 待处理 ${n}`,
+    prTodo: n => `我的 PR · 轮到我 ${n}`,
     searches: n => `已保存的搜索 ${n}`,
     autoDone: (n: number) => ` · 已自动审查 ${n}`,
     autoWaiting: (n: number) => ` · 等待中 ${n}`,

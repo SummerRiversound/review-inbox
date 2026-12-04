@@ -14,7 +14,7 @@ export const es: Messages = {
   band: {
     open: 'Abrir',
     reviews: (n: string) => `Por revisar ${n}`,
-    prTodo: (n: string) => `Mis PR por atender ${n}`,
+    prTodo: (n: string) => `Mis PR · me toca ${n}`,
     searches: (n: string) => `Búsquedas guardadas ${n}`,
     autoDone: (n: number) => ` · revisadas automáticamente ${n}`,
     autoWaiting: (n: number) => ` · ${n} en espera`,

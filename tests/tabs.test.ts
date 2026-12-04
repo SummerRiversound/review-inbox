@@ -5,6 +5,7 @@ import type { GqlMyPr, GqlReferenced, GqlTouched } from '../paseo/shared/tabs'
 import { MESSAGES } from '../paseo/shared/i18n'
 import { INBOX_QUERY } from '../paseo/shared/inbox'
 import { STYLE_QUERY } from '../paseo/shared/style'
+import { axesFor, axesOf } from '../paseo/tests/my-pr'
 import {
   awayText, bandCounts, bandLabels, droppedCounts, issueAlerts, issueHide, issueKey, isIssueHidden, isPrHidden, prAlertText, prHide, prAlerts, prSeenKeys, referencesQuery, REFERENCES_QUERY, TAB_QUERIES, tabQueries, taskOf, taskPrompts, toIssues, toMyPrs, toReferences,
   sortCards,
@@ -27,7 +28,7 @@ const touched = (url: string, updatedAt: string): GqlTouched =>
   ({ repository: { nameWithOwner: 'o/r' }, number: 1, title: 't', url, updatedAt })
 
 const myPr = (state: MyPr['state'], url = 'u', newReviews: MyPr['newReviews'] = []): MyPr =>
-  ({ repo: 'o/r', number: 1, title: 't', url, createdAt: '2026-10-01T00:00:00Z', state, ciPending: false, newReviews })
+  ({ repo: 'o/r', number: 1, title: 't', url, createdAt: '2026-10-01T00:00:00Z', state, ciPending: false, newReviews, axes: axesFor(state) })
 
 test('my PRs put what needs me first: changes requested, CI failing, conflict, then waiting, approved, in the merge queue, drafts', async () => {
   const approved = { reviews: { nodes: [review('bob', '2026-10-04T00:00:00Z', 'APPROVED')] } }
@@ -164,16 +165,16 @@ test('the band counts only what needs me and shows it without issues or zeros', 
   expect(quiet).toEqual({ reviews: 0, prTodo: 0, issues: 0, searches: 0 })
   expect(bandLabels(quiet, MESSAGES.en)).toEqual([])
   const busy = bandCounts(2, [myPr('changes'), myPr('waiting')], [{ ...ref, kind: 'mention' }, ref])
-  expect(bandLabels(busy, MESSAGES.ko)).toEqual(['리뷰 대기 2', '내 PR 할 일 1'])
-  expect(bandLabels(busy, MESSAGES.en)).toEqual(['To review 2', 'My PRs to act on 1'])
-  expect(bandLabels({ reviews: 0, prTodo: 3, issues: 0, searches: 0 }, MESSAGES.en)).toEqual(['My PRs to act on 3'])
+  expect(bandLabels(busy, MESSAGES.ko)).toEqual(['리뷰 대기 2', '내 PR · 내 차례 1'])
+  expect(bandLabels(busy, MESSAGES.en)).toEqual(['To review 2', 'My PRs · my turn 1'])
+  expect(bandLabels({ reviews: 0, prTodo: 3, issues: 0, searches: 0 }, MESSAGES.en)).toEqual(['My PRs · my turn 3'])
   expect(bandLabels(bandCounts(1, [], [], 4), MESSAGES.en)).toEqual(['To review 1', 'Saved searches 4'])
 })
 
 test('a count from a search that had more than one page reads as at least that many', async () => {
   const counts = { reviews: 100, prTodo: 2, issues: 97, searches: 0 }
-  expect(bandLabels(counts, MESSAGES.ko, { review: true, issues: true })).toEqual(['리뷰 대기 100+', '내 PR 할 일 2'])
-  expect(bandLabels(counts, MESSAGES.en)).toEqual(['To review 100', 'My PRs to act on 2'])
+  expect(bandLabels(counts, MESSAGES.ko, { review: true, issues: true })).toEqual(['리뷰 대기 100+', '내 PR · 내 차례 2'])
+  expect(bandLabels(counts, MESSAGES.en)).toEqual(['To review 100', 'My PRs · my turn 2'])
 })
 
 test('every search is paged by the same two variables and asks for its cursor', async () => {
@@ -221,13 +222,13 @@ test('a review submitted after my latest commit shows as new, bots and thread re
   ])
 })
 
-test('a waiting PR with a new review counts as something to do and comes before quiet ones', async () => {
+test('a waiting PR with a new review comes before quiet ones, and the band counts only PRs that are my turn', async () => {
   const prs = toMyPrs([
     gqlPr({ number: 1, createdAt: '2026-09-01T00:00:00Z' }),
     gqlPr({ number: 2, createdAt: '2026-10-05T00:00:00Z', reviews: { nodes: [review('kim')] } }),
   ], 'me')
   expect(prs.map(p => p.number)).toEqual([2, 1])
-  expect(bandCounts(0, prs, []).prTodo).toBe(1)
+  expect(bandCounts(0, prs, []).prTodo).toBe(0)
 })
 
 test('new reviewers are announced once per review, never on the first look', async () => {
@@ -244,8 +245,8 @@ test('what changed while no session was open is one line of counts, each PR coun
   const mention = { kind: 'mention', repo: 'o/i', number: 3, title: 'i3', url: 'i3', at: '1' } as IssueItem
   const { en, ko } = MESSAGES
   const news = prAlerts(prSeenKeys(before), after)
-  expect(awayText(2, news, [mention], en)).toBe('While you were away · New review request 2 · CI failing 2 · New review on my PR 1 · Mentions me 1')
-  expect(awayText(0, news, [], ko)).toBe('자리를 비운 사이 · CI 실패 2 · 내 PR 새 리뷰 1')
+  expect(awayText(2, news, [mention], en)).toBe('While you were away · New review request 2 · Fix CI 2 · New review on my PR 1 · Mentions me 1')
+  expect(awayText(0, news, [], ko)).toBe('자리를 비운 사이 · CI 고치기 2 · 내 PR 새 리뷰 1')
   expect(awayText(0, [], [], en)).toBe(undefined)
 })
 
@@ -254,21 +255,21 @@ test('a review that also turns my PR to changes requested is one toast, not two'
   const after = [{ ...myPr('changes', 'a', [{ by: 'kim', at: '1' }]), repo: 'o/r', number: 5 }]
   const alerts = prAlerts(prSeenKeys(before), after)
   const { en, ko } = MESSAGES
-  expect(alerts.map(a => prAlertText(a, ko))).toEqual(['내 PR 변경 요청 · 새 리뷰 kim · o/r #5'])
+  expect(alerts.map(a => prAlertText(a, ko))).toEqual(['내 PR P0–P2 1건 답하기 · 새 리뷰 kim · o/r #5'])
   expect(prAlertText({ pr: after[0]!, turned: false, by: 'review-bot' }, ko)).toBe('내 PR 새 리뷰 · review-bot · o/r #5')
-  expect(prAlertText({ pr: after[0]!, turned: true }, ko)).toBe('내 PR 변경 요청 · o/r #5')
-  expect(alerts.map(a => prAlertText(a, en))).toEqual(['My PR: Changes requested · new review kim · o/r #5'])
+  expect(prAlertText({ pr: after[0]!, turned: true }, ko)).toBe('내 PR P0–P2 1건 답하기 · o/r #5')
+  expect(alerts.map(a => prAlertText(a, en))).toEqual(['My PR: Answer 1 P0–P2 · new review kim · o/r #5'])
   expect(prAlertText({ pr: after[0]!, turned: false, by: 'review-bot' }, en)).toBe('New review on my PR · review-bot · o/r #5')
 })
 
-test('a hidden PR of mine comes back when it turns to another state or gets a review after the hide', async () => {
+test('a hidden PR of mine comes back when its next step changes or it gets a review after the hide', async () => {
   const pr = myPr('changes', 'a', [{ by: 'kim', at: '2026-10-06T00:00:00Z' }])
   const [key, mark] = prHide(pr, Date.parse('2026-10-07T00:00:00Z'))
   const hidden = { [key]: mark }
   expect(isPrHidden(hidden, pr)).toBe(true)
   // My own push clears the new reviews; that alone is no reason to show it again.
   expect(isPrHidden(hidden, { ...pr, newReviews: [] })).toBe(true)
-  expect(isPrHidden(hidden, { ...pr, state: 'waiting' })).toBe(false)
+  expect(isPrHidden(hidden, { ...pr, axes: axesFor('waiting') })).toBe(false)
   expect(isPrHidden(hidden, { ...pr, newReviews: [{ by: 'lee', at: '2026-10-08T00:00:00Z' }] })).toBe(false)
   expect(isPrHidden(hidden, myPr('changes', 'b'))).toBe(false)
 })
@@ -323,8 +324,8 @@ test('a task request names the PR, its next step and where to work, and a PR the
   expect(taskPrompts('Look at https://github.com/o/r/pull/1', [conflict], m)).toBe('')
 })
 
-test('my PR turning approved with no CI running is announced once as ready to merge, never on the first look', async () => {
-  const before = [myPr('waiting', 'a'), { ...myPr('approved', 'b'), ciPending: true }]
+test('my PR turning ready to merge now is announced once, never on the first look', async () => {
+  const before = [myPr('waiting', 'a'), { ...myPr('approved', 'b'), axes: axesOf({ kind: 'merge-after-ci' }) }]
   const after = [{ ...myPr('approved', 'a'), number: 5 }, myPr('approved', 'b')]
   expect(prAlerts(undefined, after)).toEqual([])
   const alerts = prAlerts(prSeenKeys(before), after)

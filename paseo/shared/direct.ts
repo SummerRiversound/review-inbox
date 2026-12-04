@@ -31,17 +31,17 @@ export const reviewActions = (item: InboxItem): DirectAction[] => (item.isDraft 
 
 export function prActions(pr: MyPr): DirectAction[] {
   return [
-    ...(pr.state === 'draft' ? ['ready' as const] : []),
+    ...(pr.axes?.turn === 'draft' ? ['ready' as const] : []),
     ...(pr.isBehind && pr.headSha ? ['update-branch' as const] : []),
-    ...(pr.state === 'ci-failing' && pr.headSha ? ['rerun' as const] : []),
+    ...((pr.axes?.ci === 'fail' || pr.axes?.ci === 'fail-known') && pr.headSha ? ['rerun' as const] : []),
   ]
 }
 
 // Mentions only: an assigned issue is mine already, and a reference is about one of mine.
 export const issueActions = (issue: IssueItem): DirectAction[] => (issue.kind === 'mention' ? ['assign'] : [])
 
-// Approved with nothing running: the Merge button fills the prompt, it never merges by itself.
-export const canMerge = (pr: MyPr) => pr.state === 'approved' && !pr.ciPending
+// Ready to merge now, by the merge rule: the Merge button fills the prompt, it never merges by itself.
+export const canMerge = (pr: MyPr) => pr.axes?.next.kind === 'merge' || pr.axes?.next.kind === 'merge-local'
 
 // The gh call for each write but rerun, which lists the failed runs first; `assignees` takes a PR's number as well as an issue's.
 export function writeArgs(action: Exclude<DirectAction, 'rerun'>, target: DirectTarget, login: string, isUndo = false): string[] {
