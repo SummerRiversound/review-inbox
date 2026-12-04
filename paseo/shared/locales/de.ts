@@ -194,6 +194,12 @@ export const de: Messages = {
     here: 'diese Sitzung',
     at: names => `In Arbeit: ${names}`,
   },
+  display: {
+    button: 'Anzeige',
+    simple: 'Knapp',
+    full: 'Ausführlich',
+    parts: { summary: 'Zusammenfassung', why: 'Grund und Auswirkung', details: 'Labels und Kommentare', checks: 'CI und Threads', author: 'Autor und Größe' },
+  },
   search: {
     label: 'Suche',
     placeholder: 'Repo, #Nummer, Titel, Beschreibung oder Notiz',

@@ -632,6 +632,52 @@ test('defaultSearch fills the search each time the drawer opens, and clearing it
   await ui.unmount()
 })
 
+const DISPLAY = '/home/me/.claude/plugins/data/review-inbox/display.json'
+const described = { ...item(1), summary: 'Adds a retry', why: 'Timeouts lost jobs', impact: [{ text: 'The worker', warn: false }], author: 'kim', labels: ['bug'] }
+
+test('Display hides the parts a person picks on every card, and Simple and Full switch them all', async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [described] })
+  expect(await shown(ui, /^Adds a retry$/)).toBe(true)
+
+  await ui.press({ key: 'display-open' })
+  await ui.press({ key: 'display-summary' })
+  expect(await shown(ui, /^Adds a retry$/)).toBe(false)
+  expect(await shown(ui, /^Timeouts lost jobs$/)).toBe(true)
+  expect(JSON.parse(files.get(DISPLAY)!)).toEqual({ hidden: ['summary'] })
+
+  await ui.press({ key: 'display-simple' })
+  expect(await shown(ui, /^Timeouts lost jobs$/)).toBe(false)
+  expect(await shown(ui, /The worker/)).toBe(false)
+  expect(await shown(ui, /^kim · /)).toBe(false)
+  expect(await shown(ui, /bug/)).toBe(false)
+  expect(await ui.find({ key: 'review-o/r#1' })).toBeDefined()
+
+  await ui.press({ key: 'display-full' })
+  expect(await shown(ui, /^Adds a retry$/)).toBe(true)
+  expect(await shown(ui, /^kim · /)).toBe(true)
+  expect(await shown(ui, /bug/)).toBe(true)
+  expect(JSON.parse(files.get(DISPLAY)!)).toEqual({ hidden: [] })
+  await ui.unmount()
+})
+
+test('on the desktop Display hides the same parts', async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [described], surface: 'desktop' })
+  await ui.press({ key: 'display-open' })
+  await ui.press({ key: 'display-simple' })
+  expect(await shown(ui, /^Adds a retry$/)).toBe(false)
+  expect(await ui.find({ key: 'review-o/r#1' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the parts hidden in another session are hidden too once the drawer opens', async ($, on) => {
+  const openDrawer = opener(on)
+  const ui = await opened($, on, [], [], 'review', { items: [described], files: { [DISPLAY]: JSON.stringify({ hidden: ['why', 'a-later-part'] }) } })
+  await openDrawer($)
+  expect(await shown(ui, /^Timeouts lost jobs$/)).toBe(false)
+  expect(await shown(ui, /^Adds a retry$/)).toBe(true)
+  await ui.unmount()
+})
+
 test('without defaultSearch the search the drawer last had stays as it was', async ($, on) => {
   const openDrawer = opener(on)
   const ui = await opened($, on, [], [], 'review', { items: [opensWith('login fix', 1), opensWith('billing', 2)] })

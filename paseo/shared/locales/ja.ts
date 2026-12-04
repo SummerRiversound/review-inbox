@@ -190,6 +190,12 @@ export const ja: Messages = {
     here: 'このセッション',
     at: names => `作業中: ${names}`,
   },
+  display: {
+    button: '表示',
+    simple: '簡易',
+    full: '詳細',
+    parts: { summary: '要約', why: '理由・影響', details: 'ラベル・コメント数', checks: 'CI・スレッド', author: '作成者・サイズ' },
+  },
   search: {
     label: '検索',
     placeholder: 'リポジトリ、#番号、タイトル、本文、メモ',

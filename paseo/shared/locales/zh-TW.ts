@@ -190,6 +190,12 @@ export const zhTW: Messages = {
     here: '此工作階段',
     at: names => `正在處理：${names}`,
   },
+  display: {
+    button: '顯示',
+    simple: '簡潔',
+    full: '詳細',
+    parts: { summary: '摘要', why: '原因·影響', details: '標籤·留言數', checks: 'CI·討論', author: '作者·大小' },
+  },
   search: {
     label: '搜尋',
     placeholder: '儲存庫、#編號、標題、內文或備註',

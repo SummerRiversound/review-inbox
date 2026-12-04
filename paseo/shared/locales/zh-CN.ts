@@ -190,6 +190,12 @@ export const zhCN: Messages = {
     here: '此会话',
     at: names => `正在处理：${names}`,
   },
+  display: {
+    button: '显示',
+    simple: '简洁',
+    full: '详细',
+    parts: { summary: '摘要', why: '原因·影响', details: '标签·评论数', checks: 'CI·讨论', author: '作者·大小' },
+  },
   search: {
     label: '搜索',
     placeholder: '仓库、#编号、标题、正文或备注',

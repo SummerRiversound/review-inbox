@@ -1,5 +1,6 @@
 import type { Capped, IssueItem, MyPr, MyPrAxes, MyPrNext, Sort, TaskKind } from './types'
 import type { Messages } from './i18n'
+import type { DisplayPart } from './display'
 import { DETAILS_FIELDS, detailsOf, hasRequest } from './inbox'
 import type { GqlDetails } from './inbox'
 import { PAGE, PAGE_ARGS } from './pages'
@@ -255,19 +256,21 @@ export function nextTask(pr: MyPr): TaskKind | undefined {
 const severityText = (sev: string | undefined, m: Messages) => (sev === undefined || sev === 'changes' ? m.myPr.changes : sev)
 type Chip = { text: string; tone: Tone }
 
-// The facts in a row under the PR's name: approvals counted, threads, CI, the branch and a one-way door. Who reviewed is in the open row.
-export function prChips(pr: MyPr, m: Messages): Chip[] {
+// The facts in a row under the PR's name: approvals counted, threads, CI, the branch and a one-way door. Who reviewed is in the open row;
+// the threads and CI leave when the person hides them.
+export function prChips(pr: MyPr, m: Messages, hidden: readonly DisplayPart[] = []): Chip[] {
   const a = pr.axes
   if (!a) return []
   const c = m.myPr.chip
   const ci: Partial<Record<MyPrAxes['ci'], Chip>> = { pass: { text: c.ciPass, tone: 'subtle' }, fail: { text: c.ciFail, tone: 'error' }, 'fail-known': { text: c.ciKnown, tone: 'warning' }, running: { text: c.ciRunning, tone: 'subtle' } }
+  const checks = !hidden.includes('checks')
   return [
     ...(a.reviewers.length > 0 ? [{ text: m.myPr.approvals(a.reviewers.filter(r => r.mark === 'approved').length, a.reviewers.length), tone: 'text' as const }] : []),
-    ...(a.threads.blocking > 0 ? [{ text: c.blocking(a.threads.blocking), tone: 'error' as const }] : []),
-    ...(a.threads.minor > 0 ? [{ text: c.minor(a.threads.minor), tone: 'text' as const }] : []),
-    ...(a.threads.bot > 0 ? [{ text: c.bot(a.threads.bot), tone: 'text' as const }] : []),
-    ...(a.threads.resolveLeft > 0 ? [{ text: c.resolve(a.threads.resolveLeft), tone: 'subtle' as const }] : []),
-    ...(ci[a.ci] ? [ci[a.ci]!] : []),
+    ...(checks && a.threads.blocking > 0 ? [{ text: c.blocking(a.threads.blocking), tone: 'error' as const }] : []),
+    ...(checks && a.threads.minor > 0 ? [{ text: c.minor(a.threads.minor), tone: 'text' as const }] : []),
+    ...(checks && a.threads.bot > 0 ? [{ text: c.bot(a.threads.bot), tone: 'text' as const }] : []),
+    ...(checks && a.threads.resolveLeft > 0 ? [{ text: c.resolve(a.threads.resolveLeft), tone: 'subtle' as const }] : []),
+    ...(checks && ci[a.ci] ? [ci[a.ci]!] : []),
     ...(a.merge === 'conflict' ? [{ text: c.conflict, tone: 'warning' as const }] : a.merge === 'behind' ? [{ text: c.behind, tone: 'warning' as const }] : []),
     ...(a.door === 'one' ? [{ text: c.oneDoor, tone: 'subtle' as const }] : []),
   ]

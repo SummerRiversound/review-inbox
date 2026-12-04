@@ -32,6 +32,8 @@ export const inboxSettings = defineSettings({
     // The mod's mergeApprover and mergeDoorLabel: the merge rule in docs/merge-rule.md.
     approver: z.string().default(''),
     doorLabel: z.string().default(''),
+    // The card parts I turned off with the panel's display button; read through parseHidden, so a later release's part never fails the settings.
+    hidden: z.array(z.string()).default([]),
   }),
 })
 

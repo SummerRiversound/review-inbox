@@ -152,7 +152,7 @@ Paseo's UI font. Weight marks a row's name, group headers, the detail's labels, 
 
 ## Layout
 
-One column. A head line (when it was fetched, whether an auto review runs, and the refresh button), two tabs side by side, then the groups. The same view fills the Explorer panel and the full screen; the screen's own header names it, so the view has no title of its own. Buttons and tabs are 32 points high, 44 on phones and narrow windows (`layout.compact`).
+One column. A head line (when it was fetched, whether an auto review runs, the refresh button, the display button and the settings gear), two tabs side by side, then the groups. The same view fills the Explorer panel and the full screen; the screen's own header names it, so the view has no title of its own. Buttons and tabs are 32 points high, 44 on phones and narrow windows (`layout.compact`).
 
 ## Elevation & Depth
 
@@ -165,10 +165,11 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 - **Row, folded:** a dot in the tag's colour when it needs me soon, where it is from (repo #n, team) and re-request as a small flag on the left and the tag on the right with a chevron; the name in two lines at most; one line of summary, or of what changed since my last review.
 - **Row, open:** on surface2 with a 3-point accent edge on the left, which also marks the desk's picked row; summary, why and impact with risks in warning colour and a ⚠, then author and size with the GitHub link at the right, the auto review line, and the buttons.
 - **Tag:** a review request's waiting days in its age colour; my PR's age, muted; an issue's kind with how long ago.
-- **My PR row:** the next step on its own line above the name, in the step's colour (blocking steps in warning or danger, merge in success, waiting muted); under the name a row of fact chips: approvals counted, each reviewer (✓ approved, ↻ asked again, a P mark with the name for an open finding), the threads, CI, a conflict or a branch behind, and a one-way door. A chip is bordered at the flag radius; only a blocking chip takes the danger border, and a chip that needs nothing stays muted. The open row lists each reviewer, the merge rule's conditions met (✓) or not (✗), and CI with the branch.
+- **My PR row:** the next step on its own line above the name, in the step's colour (blocking steps in warning or danger, merge in success, waiting muted); under the name a row of fact chips: approvals counted, the threads, CI, a conflict or a branch behind, and a one-way door. Reviewers are named only in the open row. A chip is bordered at the flag radius; only a blocking chip takes the danger border, and a chip that needs nothing stays muted. The open row lists each reviewer, the merge rule's conditions met (✓) or not (✗), and CI with the branch.
 - **Auto review line:** a dot and the mod's wording: waiting to settle, queued, running, the verdict it suggests with the findings by severity and its tokens, or why it failed. The line takes the verdict's colour: changes in danger, approval in success, a comment in accent; a running review in warning, a failure in danger.
 - **Buttons:** the main one first (리뷰하기, or the next task on my PR or issue), then 임시 리뷰 보기 when my pending review exists, then 숨기기; the GitHub link sits at the right edge.
 - **Auto review line:** a bordered row above the tabs: a dot (success while on, warning and breathing while a review runs, muted while off), then on or off, the reviewer's model, today's count against the daily limit, and the request under review or how many wait. It folds open to the options it runs with and an Open settings button; a gear beside refresh opens the settings as well.
+- **Display preferences:** the sliders icon in the head line folds open one row of buttons under it: Simple and Full, the main style on whichever matches, then one button per part (summary, why and impact, CI and threads, author and size), marked ✓ while shown. A press saves at once to the plugin's settings; hidden parts leave folded and open rows alike, and the row's name, next step and buttons always stay.
 - **Sidebar row:** 리뷰 인박스 with a count badge of the direct and team requests, coloured by the oldest wait; it opens the screen.
 - **New request notice:** a device notice on Paseo 0.18 or later, an in-app toast before it; drafts and the first fetch raise none.
 

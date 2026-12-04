@@ -10,6 +10,7 @@ import { GH_MISSING } from '../shared/fetch'
 import { ageColor, isUnchangedRerequest, itemKey, reviewPrompt, waitingDays } from '../shared/inbox'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
+import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, nextTask, nextText, nextTone, prChips, prHide, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import type { AutoState, InboxItem, IssueItem, MyPr } from '../shared/types'
 import { cardKey, reviewGroups, workGroups } from '../shared/view'
@@ -255,6 +256,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const hide = useHide()
   const toast = useToast()
   const [composer] = useComposers({ focused: true })
+  const settings = useSettings(inboxSettings)
+  const [displayOpen, setDisplayOpen] = useState(false)
   const c = theme.colors
   const s = useMemo(() => styles(c, layout.compact), [c, layout.compact])
   // Where each section starts in the desk's list, so a section on the left can move the list to it.
@@ -279,6 +282,11 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   if (view === undefined) return <Text style={s.empty}>{m.status.error(q.error instanceof Error ? q.error.message : String(q.error))}</Text>
 
   const now = Date.now()
+  const hiddenParts = settings.status === 'ready' ? parseHidden(settings.values.hidden) : []
+  const shows = (part: DisplayPart) => !hiddenParts.includes(part)
+  const setDisplay = (next: DisplayPart[]) => {
+    if (settings.status === 'ready') void settings.save({ ...settings.values, hidden: next }, settings.revision)
+  }
   const isOpen = (key: string) => state.open.includes(key)
   const toggle = (key: string) => setState({ ...state, open: isOpen(key) ? state.open.filter(k => k !== key) : [...state.open, key] })
   const foldGroup = (id: string) => setState({ ...state, folded: state.folded.includes(id) ? state.folded.filter(k => k !== id) : [...state.folded, id] })
@@ -310,17 +318,17 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const replies = item.isRerequest && item.repliesSince ? m.card.repliesSince(item.repliesSince) : undefined
     return {
       key, where, flag, tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
-      name: item.title, line: since ?? (item.summary !== item.title ? item.summary : undefined), label: [item.title, where, flag, m.card.waiting(days)].filter(Boolean).join(', '),
+      name: item.title, line: shows('summary') ? since ?? (item.summary !== item.title ? item.summary : undefined) : undefined, label: [item.title, where, flag, m.card.waiting(days)].filter(Boolean).join(', '),
       text: `${item.repo} #${item.number} ${item.title} ${item.author}`,
       detail: (
         <>
           {replies ? <Text style={s.line}>{replies}</Text> : null}
-          {since ? <><Text style={s.label}>{m.card.summary}</Text><Text style={s.line}>{item.summary}</Text></> : null}
-          {item.why ? <><Text style={s.label}>{m.card.why}</Text><Text style={s.line}>{item.why}</Text></> : null}
-          {item.impact.length > 0 ? <Text style={s.label}>{m.card.impact}</Text> : null}
-          {item.impact.map(i => <Text key={i.text} style={i.warn ? s.warn : s.line}>{i.warn ? '⚠ ' : '· '}{i.text}</Text>)}
+          {shows('summary') && since ? <><Text style={s.label}>{m.card.summary}</Text><Text style={s.line}>{item.summary}</Text></> : null}
+          {shows('why') && item.why ? <><Text style={s.label}>{m.card.why}</Text><Text style={s.line}>{item.why}</Text></> : null}
+          {shows('why') && item.impact.length > 0 ? <Text style={s.label}>{m.card.impact}</Text> : null}
+          {(shows('why') ? item.impact : []).map(i => <Text key={i.text} style={i.warn ? s.warn : s.line}>{i.warn ? '⚠ ' : '· '}{i.text}</Text>)}
           <View style={s.metaRow}>
-            <Text style={s.meta}>{`${item.author} · ${m.card.size(item.files, `${item.additions}`, `${item.deletions}`)}`}</Text>
+            <Text style={s.meta}>{shows('author') ? `${item.author} · ${m.card.size(item.files, `${item.additions}`, `${item.deletions}`)}` : ''}</Text>
             <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(item.url)} />
           </View>
           {auto ? <View style={s.auto}><View style={s.dot(toneColor(c, auto.tone))} /><Text style={s.autoText(auto.tone === 'subtle' ? c.foregroundMuted : toneColor(c, auto.tone))}>{auto.text}</Text></View> : null}
@@ -347,7 +355,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     return {
       key: cardKey(pr), where: `${pr.repo} #${pr.number}`, tag: days, tagColor: c.foregroundMuted, strong: false,
       lead: { text: next, color }, dot: a?.turn === 'me' ? (tone === 'text' ? c.accent : color) : undefined,
-      chips: prChips(pr, m).map(chip => ({ text: chip.text, color: factColor(c, chip.tone), border: chip.tone === 'error' ? c.statusDanger : c.border })),
+      chips: prChips(pr, m, hiddenParts).map(chip => ({ text: chip.text, color: factColor(c, chip.tone), border: chip.tone === 'error' ? c.statusDanger : c.border })),
       name: pr.title, label: `${pr.title}, ${pr.repo} #${pr.number}, ${next}, ${days}`,
       text: `${pr.repo} #${pr.number} ${pr.title} ${pr.branch ?? ''}`,
       detail: (
@@ -413,12 +421,27 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
         <Pressable accessibilityRole="button" accessibilityLabel={t('refresh')} disabled={view.status === 'loading'} onPress={() => refresh.mutate()} hitSlop={12}>
           <Icon name="RefreshCw" size={14} color={view.status === 'loading' ? c.foregroundMuted : c.foreground} />
         </Pressable>
+        {settings.status === 'ready' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={m.display.button} aria-expanded={displayOpen} onPress={() => setDisplayOpen(!displayOpen)} hitSlop={12}>
+            <Icon name="SlidersHorizontal" size={14} color={displayOpen ? c.accent : c.foreground} />
+          </Pressable>
+        ) : null}
         {openSettings ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('status.openSettings')} onPress={openSettings} hitSlop={12}>
             <Icon name="Settings" size={14} color={c.foreground} />
           </Pressable>
         ) : null}
       </View>
+      {displayOpen ? (
+        <View style={s.buttons}><View style={s.buttonGroup}>
+          <Button s={s} main={hiddenParts.length === DISPLAY_PARTS.length} label={m.display.simple} onPress={() => setDisplay([...DISPLAY_PARTS])} />
+          <Button s={s} main={hiddenParts.length === 0} label={m.display.full} onPress={() => setDisplay([])} />
+          {/* The panel draws no labels or comment counts, so that switch is the mod's alone. */}
+          {DISPLAY_PARTS.filter(part => part !== 'details').map(part => (
+            <Button key={part} s={s} label={`${shows(part) ? '✓ ' : ''}${m.display.parts[part]}`} onPress={() => setDisplay(toggled(hiddenParts, part))} />
+          ))}
+        </View></View>
+      ) : null}
       {view.status === 'error' && view.error !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : m.status.error(view.error)}</Text> : null}
     </View>
   )

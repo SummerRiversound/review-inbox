@@ -137,6 +137,7 @@ import {
 import type { PendingReview, PrDetail, SearchHit, Summary, UnchangedRerequests } from '../paseo/shared/inbox'
 import { isLanguage, MESSAGES, pickLanguage } from '../paseo/shared/i18n'
 import { isSnoozed, keptNotes, matches, snoozeUntil } from '../paseo/shared/notes'
+import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../paseo/shared/display'
 import { hereFirst, isHere, liveSessions, mainCheckout, mappedPath, olderSessions, parseRepoPaths, placeOf, remember, repoOf, shouldReload, thisRepos, workingOn } from '../paseo/shared/sessions'
 import type { Place, ReloadRequest } from '../paseo/shared/sessions'
 import type { Language, Messages } from '../paseo/shared/i18n'
@@ -200,6 +201,8 @@ const collapsed = atom({ plugin: 'review-inbox', key: 'collapsed' } as const, []
 const pages = atom({ plugin: 'review-inbox', key: 'pages' } as const, {} as Record<string, number>)
 const notes = atom({ plugin: 'review-inbox', key: 'notes' } as const, {} as Record<string, Note>)
 const query = atom({ plugin: 'review-inbox', key: 'query' } as const, '')
+// The card parts this person turned off, for every account and session on this computer.
+const display = atom({ plugin: 'review-inbox', key: 'display' } as const, [] as DisplayPart[])
 const editing = atom({ plugin: 'review-inbox', key: 'editing' } as const, '')
 const sessions = atom({ plugin: 'review-inbox', key: 'sessions' } as const, {} as Record<string, Presence>)
 const repos = atom({ plugin: 'review-inbox', key: 'repos' } as const, {} as RepoPaths)
@@ -291,6 +294,8 @@ const MERGE = '@merge'
 const ALL = 'all:review'
 // The sort choices' place in `more`, so they open one row at a time like a card's.
 const SORT = 'sort:choices'
+const DISPLAY = 'display:choices'
+const DISPLAY_FILE = 'display.json'
 let languageOption: string | undefined
 let m: Messages = MESSAGES.en
 let isFetching = false
@@ -1286,6 +1291,16 @@ async function loadSeen($: EngineInterface) {
   await update($, seenAt, () => seen?.at ?? 0)
 }
 
+async function loadDisplay($: EngineInterface) {
+  const file = await readJson($, DISPLAY_FILE, {} as { hidden?: unknown })
+  if (file) await update($, display, () => parseHidden(file.hidden))
+}
+
+async function setDisplay($: EngineInterface, hiddenParts: DisplayPart[]) {
+  await update($, display, () => hiddenParts)
+  await writeJson($, DISPLAY_FILE, { hidden: hiddenParts })
+}
+
 async function openDrawer($: EngineInterface) {
   // Opening an open drawer only brings it forward; its picks wait for the close that fills them.
   if (!(await $.ui.panes()).some(p => p.id === PANE)) {
@@ -1296,6 +1311,7 @@ async function openDrawer($: EngineInterface) {
     await clearAdded($)
     if (config.defaultSearch) await update($, query, () => config.defaultSearch)
     await loadSeen($)
+    await loadDisplay($)
     await loadActions($)
     // A group added or edited since the last fetch has nothing to show yet.
     const results = await read($, groupResults)
@@ -1836,6 +1852,8 @@ export const register: Register = (on, options) => {
     const notesMap = await read($, notes)
     const away = awayTests(await read($, hidden), notesMap, now)
     const rawQuery = await read($, query)
+    const hiddenParts = await read($, display)
+    const shows = (part: DisplayPart) => !hiddenParts.includes(part)
     // Without a field the search could not be cleared, so a default one is left out there.
     const q = Input ? rawQuery.trim() : ''
     const editingKey = await read($, editing)
@@ -2060,7 +2078,7 @@ export const register: Register = (on, options) => {
     // Only when the tabs mix repositories; on every card it would say nothing.
     const hereTag = (repo: string) => isMixed && isHere(repo, here) && <Text dimColor> · {m.card.thisRepo}</Text>
     const detailsLine = (card: Parameters<typeof detailsText>[0]) => {
-      const text = detailsText(card, m)
+      const text = shows('details') && detailsText(card, m)
       return (
         text && (
           <Text dimColor wrap="truncate-end">
@@ -2220,23 +2238,25 @@ export const register: Register = (on, options) => {
             {autoLine(item)}
             {item.isRerequest && !!item.repliesSince && <Text color="suggestion">{m.card.repliesSince(item.repliesSince)}</Text>}
 
-            {item.sinceLastReview && (
+            {shows('summary') && item.sinceLastReview && (
               <Box flexDirection="column" marginTop={1}>
                 <Text color="suggestion">{m.card.sinceMyReview}</Text>
                 <Text>{item.sinceLastReview}</Text>
               </Box>
             )}
-            <Box flexDirection="column" marginTop={1}>
-              <Text dimColor>{m.card.summary}</Text>
-              <Text bold>{item.summary}</Text>
-            </Box>
-            {item.why && (
+            {shows('summary') && (
+              <Box flexDirection="column" marginTop={1}>
+                <Text dimColor>{m.card.summary}</Text>
+                <Text bold>{item.summary}</Text>
+              </Box>
+            )}
+            {shows('why') && item.why && (
               <Box flexDirection="column" marginTop={1}>
                 <Text dimColor>{m.card.why}</Text>
                 <Text>{item.why}</Text>
               </Box>
             )}
-            {item.impact.length > 0 && (
+            {shows('why') && item.impact.length > 0 && (
               <Box flexDirection="column" marginTop={1}>
                 <Text dimColor>{m.card.impact}</Text>
                 {item.impact.map(i =>
@@ -2251,7 +2271,7 @@ export const register: Register = (on, options) => {
 
             <Box flexDirection="row" justifyContent="space-between" flexWrap="wrap" columnGap={1} marginTop={1}>
               <Text dimColor>
-                {item.author} · {m.card.size(item.files, item.additions.toLocaleString(), item.deletions.toLocaleString())}
+                {shows('author') && `${item.author} · ${m.card.size(item.files, item.additions.toLocaleString(), item.deletions.toLocaleString())}`}
               </Text>
               <Box flexDirection="row" gap={1} flexShrink={0}>
                 {moreButton(itemKey(item))}
@@ -2296,7 +2316,7 @@ export const register: Register = (on, options) => {
 
     const prCard = (pr: MyPr) => {
       const tone = TONE_COLOR[nextTone(pr)]
-      const chips = prChips(pr, m)
+      const chips = prChips(pr, m, hiddenParts)
       return (
       <Box key={`pr-${pr.url}`} flexDirection="row" marginBottom={1}>
         <Box width={1} flexShrink={0} backgroundColor={tone} />
@@ -2708,11 +2728,26 @@ export const register: Register = (on, options) => {
                   />
                 ))}
               </Box>
-              {/* The order in use, at the right of the tabs; a press opens the choices under it. */}
-              <Box flexShrink={0}>
+              {/* The order in use and what cards show, at the right of the tabs; a press opens the choices under it. */}
+              <Box flexDirection="row" columnGap={1} flexShrink={0}>
+                <Button key="display-open" label={`${moreKey === DISPLAY ? '▾' : '▸'} ${m.display.button}`} dimColor onPress={() => void update($, more, open => (open === DISPLAY ? '' : DISPLAY))} />
                 <Button key="sort-open" label={`⇅ ${m.sort[order]}`} dimColor onPress={() => void update($, more, open => (open === SORT ? '' : SORT))} />
               </Box>
             </Box>
+            {moreKey === DISPLAY && (
+              <Box flexDirection="row" flexWrap="wrap" justifyContent="flex-end" columnGap={1} marginBottom={1}>
+                <Button key="display-simple" label={m.display.simple} {...(hiddenParts.length === DISPLAY_PARTS.length ? { variant: 'primary' as const } : { dimColor: true })} onPress={() => void setDisplay($, [...DISPLAY_PARTS])} />
+                <Button key="display-full" label={m.display.full} {...(hiddenParts.length === 0 ? { variant: 'primary' as const } : { dimColor: true })} onPress={() => void setDisplay($, [])} />
+                {DISPLAY_PARTS.map(part => (
+                  <Button
+                    key={`display-${part}`}
+                    label={`${shows(part) ? '✓' : '·'} ${m.display.parts[part]}`}
+                    {...(shows(part) ? {} : { dimColor: true })}
+                    onPress={() => void setDisplay($, toggled(hiddenParts, part))}
+                  />
+                ))}
+              </Box>
+            )}
             {moreKey === SORT && (
               <Box flexDirection="row" flexWrap="wrap" justifyContent="flex-end" columnGap={1} marginBottom={1}>
                 {SORTS.filter(s => s !== 'size' || active === 'review').map(s => (

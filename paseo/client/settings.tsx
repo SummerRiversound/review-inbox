@@ -44,6 +44,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           unchangedRerequests: unchanged,
           approver: text('approver'),
           doorLabel: text('doorLabel'),
+          hidden: v.hidden,
         }
   const set = (key: keyof InboxConfig) => (value: string | boolean) => setDraft(d => ({ ...d, [key]: value }))
   return (
