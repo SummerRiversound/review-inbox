@@ -2,6 +2,24 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.37.0 — 2026-12-04
+
+### Added
+
+- My PRs are grouped by whose turn it is: my turn, ready to merge, the reviewers' turn, drafts. Each card leads with its one next step and shows its facts separately: approvals counted, each reviewer (approved, asked again, an open finding, fixed but not asked again), open threads, CI, and a conflict or a branch behind. In the Paseo plugin an opened card also lists each reviewer and the merge rule's conditions, met or not.
+- The merge rule is written down in `docs/merge-rule.md`, with shared cases in `docs/merge-rule-cases.json` that another tool merging by the same rule can test itself against.
+- `mergeApprover` and `mergeDoorLabel` (Paseo: Merge approver and Door line label) make a PR whose door line says one-way wait for one approver. Both empty, any one approval is enough.
+- `reviewScope` (Paseo: To review scope) narrows To review alone with GitHub search qualifiers, such as `-label:wip`, leaving My PRs and issues as they are.
+- Search results are drawn as the tabs' cards, with their buttons, and a To review search has an `All actions` over the cards it found.
+
+### Changed
+
+- A person's P0-P2 or change request holds the PR until that person approves again, resolved thread or not. Fixed but not asked again is my turn to ask; asked again is their turn, and an approval they gave before waits for their new review.
+- Only an approving review approves; a comment saying it approves does not.
+- CI is read check by check: a run a newer run of the same check replaced does not fail the PR, and a check that also fails on another of my PRs into the same base reads as a known base failure that does not hold the merge.
+- Toasts, hiding, the band and the Paseo workspace badge follow the next step: a PR is announced when it becomes my turn with a new step, comes back from hiding when its step changes, and the band counts `My PRs · my turn`. `Ready to merge` is announced when the PR can merge now.
+- My PRs read 15 a page instead of 25, since each now carries its checks and threads.
+
 ## 0.36.2 — 2026-12-04
 
 ### Fixed
