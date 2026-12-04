@@ -40,7 +40,7 @@ export function createSync(deps: SyncDeps) {
     try {
       const env = await deps.env(config.githubUser)
       const [tabs, fetched] = await Promise.all([
-        fetchTabs(deps.gh, config.scope, env, file.issues ?? [], save),
+        fetchTabs(deps.gh, config.scope, env, file.issues ?? [], save, { approver: config.approver, doorLabel: config.doorLabel }),
         fetchInbox(deps.gh, config.scope, env, file.items, deps.summarizer(env), () => save({})).then(async found => (await save({ items: found.items }), found)),
       ])
       result = { ...file, items: fetched.items, ...tabs, capped: { ...tabs.capped, review: fetched.capped }, fetchedAt: deps.now() }

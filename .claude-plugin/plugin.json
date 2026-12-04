@@ -77,6 +77,18 @@
       "options": ["show", "quiet", "hide"],
       "default": "show"
     },
+    "mergeApprover": {
+      "type": "string",
+      "title": "Merge approver",
+      "description": "The GitHub login a PR marked one-way in its door line waits for before My PRs calls it ready to merge; empty, any one approval is enough",
+      "default": ""
+    },
+    "mergeDoorLabel": {
+      "type": "string",
+      "title": "Door line label",
+      "description": "The label of the line in a PR description that says one-way or two-way, such as Door:; empty, every PR needs any one approval",
+      "default": ""
+    },
     "autoReview": {
       "type": "string",
       "title": "Auto review",

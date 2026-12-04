@@ -1,9 +1,10 @@
 import type { Capped, IssueItem, MyPr, MyPrState, Sort, TaskKind } from './types'
-import { type Messages, MESSAGES } from './i18n'
+import type { Messages } from './i18n'
 import { DETAILS_FIELDS, detailsOf, hasRequest } from './inbox'
 import type { GqlDetails } from './inbox'
 import { PAGE, PAGE_ARGS } from './pages'
 import type { Place } from './sessions'
+import { knownFailures, baseKey, type MergeConfig, myPrAxes, NO_RULE, type GqlThread, type PrFacts, stateOf } from './axes'
 
 type Repo = { repository: { nameWithOwner: string; defaultBranchRef?: { name: string } | null } }
 type Item = Repo & { number: number; title: string; url: string }
@@ -20,21 +21,11 @@ export type GqlMyPr = Item & Body & GqlDetails & {
   mergeStateStatus?: string
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
-  commits: { nodes: { commit: { committedDate: string; authoredDate?: string; statusCheckRollup: { state: string; contexts?: { nodes: GqlCheck[] } } | null } }[] }
-  reviews: { nodes: { id?: string; state: string; submittedAt: string | null; body?: string | null; author: GqlActor | null }[] }
-  latestReviews?: { nodes: { state: string }[] }
-  reviewRequests?: { nodes: { requestedReviewer: { login?: string } | null }[] }
+  commits: PrFacts['commits']
+  reviews: PrFacts['reviews']
+  latestOpinionatedReviews?: PrFacts['reviews']
+  reviewRequests?: PrFacts['reviewRequests']
   reviewThreads?: { nodes: GqlThread[] }
-}
-
-export type GqlActor = { login: string; __typename?: string }
-// A check run or a commit status; the same check can run more than once on a commit.
-export type GqlCheck = { __typename?: string; name?: string; conclusion?: string | null; startedAt?: string | null; context?: string; state?: string; createdAt?: string }
-// A review thread: its first comment, and who wrote its last one.
-export type GqlThread = {
-  isResolved: boolean
-  comments: { nodes: { body: string; createdAt?: string; author?: GqlActor | null; pullRequestReview?: { id: string; submittedAt?: string | null } | null }[] }
-  last?: { nodes: { author: GqlActor | null }[] }
 }
 
 export type GqlTouched = Item & Body & GqlDetails & { updatedAt: string }
@@ -59,7 +50,7 @@ export const TAB_QUERIES = {
     commits(last: 1) { nodes { commit { committedDate authoredDate statusCheckRollup { state
       contexts(first: 50) { nodes { __typename ... on CheckRun { name conclusion startedAt } ... on StatusContext { context state createdAt } } } } } } }
     reviews(last: 30) { nodes { id state submittedAt body author { login __typename } } }
-    latestReviews(first: 50) { nodes { state } }
+    latestOpinionatedReviews(first: 20) { nodes { id state submittedAt author { login __typename } } }
     reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Bot { login } } } }
     reviewThreads(first: 100) { nodes { isResolved
       comments(first: 1) { nodes { body createdAt author { login __typename } pullRequestReview { id submittedAt } } }
@@ -116,58 +107,6 @@ export function referencesQuery(scope: string, touchedSince: string): string {
 // Ordered by what I have to do next.
 export const ORDER: MyPrState[] = ['changes', 'ci-failing', 'conflict', 'waiting', 'approved', 'queued', 'draft']
 
-// Reviewers and bots (Codex among them) often post a must-fix finding as a plain comment, which GitHub's review decision never counts,
-// so a thread nobody resolved whose first line marks it P0, P1 or P2 asks for changes too; P3 is optional.
-const BLOCKING = /\bP[0-2]\b/
-// A review written without P marks counts too when it carries the auto review's own marks for a blocker or major finding, in any language it
-// posts in: `**<severity> · ` opening a comment, or a `### <severity>` heading in a review body.
-const SEVERE = [...new Set(Object.values(MESSAGES).flatMap(m => [m.auto.severities.blocker, m.auto.severities.major]))]
-const isSevereMark = (line: string) => SEVERE.some(name => line.startsWith(`**${name} · `) || (/^#{1,6}\s/.test(line) && line.replace(/^#{1,6}\s+/, '') === name))
-// Only symbols, emoji or table pipes may come before the mark: \W also matches Hangul, which read "확인된 P1 문제는 없습니다" as a P1.
-const PRIORITY_MARK = /^[\p{P}\p{S}\p{M}\s]*P[0-2]\b/u
-const opensBlocking = (line: string) => BLOCKING.test(line) || isSevereMark(line)
-// A review body has no resolve button: each reviewer's latest review that says something stands until they review again,
-// or until every thread that review opened is resolved, as when the body only tallies the findings it posted as threads.
-// A thread reply is a review of its own with an empty body, so it does not stand in for the review before it.
-const hasBlockingReview = (pr: GqlMyPr, me: string) => {
-  const latest = new Map<string, GqlMyPr['reviews']['nodes'][number]>()
-  for (const r of pr.reviews.nodes) {
-    const who = r.author?.login
-    if (!who || who === me || r.state === 'PENDING' || (r.state === 'COMMENTED' && !r.body?.trim())) continue
-    latest.set(who, r)
-  }
-  const threads = pr.reviewThreads?.nodes ?? []
-  const answered = (r: GqlMyPr['reviews']['nodes'][number]) => {
-    const own = threads.filter(t => r.id && t.comments.nodes[0]?.pullRequestReview?.id === r.id)
-    return own.length > 0 && own.every(t => t.isResolved)
-  }
-  return [...latest.values()].some(r => r.state === 'COMMENTED' && !answered(r) && (r.body ?? '').split('\n').some(line => PRIORITY_MARK.test(line.trim()) || isSevereMark(line.trim())))
-}
-const hasOpenFinding = (pr: GqlMyPr, me: string) =>
-  (pr.reviewThreads?.nodes ?? []).some(t => !t.isResolved && opensBlocking(t.comments.nodes[0]?.body.split('\n')[0] ?? '')) || hasBlockingReview(pr, me)
-
-// GitHub leaves the review decision empty where the branch needs no approval, so each reviewer's latest verdict stands in.
-// latestReviews, unlike latestOpinionatedReviews, drops a reviewer I asked again, so an approval I asked to be redone waits as on the PR page.
-const decisionOf = (pr: GqlMyPr) => {
-  if (pr.reviewDecision) return pr.reviewDecision
-  const states = (pr.latestReviews?.nodes ?? []).map(r => r.state)
-  return states.includes('CHANGES_REQUESTED') ? 'CHANGES_REQUESTED' : states.includes('APPROVED') ? 'APPROVED' : null
-}
-
-export function myPrState(pr: GqlMyPr, me = ''): MyPrState {
-  const decision = decisionOf(pr)
-  const ci = pr.commits.nodes[0]?.commit.statusCheckRollup?.state
-  if (pr.isDraft) return 'draft'
-  // Nothing left for me: GitHub merges it once the queue's checks pass, or drops it back to a state that is.
-  if (pr.isInMergeQueue) return 'queued'
-  if (decision === 'CHANGES_REQUESTED' || hasOpenFinding(pr, me)) return 'changes'
-  if (ci === 'FAILURE' || ci === 'ERROR') return 'ci-failing'
-  // UNKNOWN is GitHub not having computed it yet, not a conflict.
-  if (pr.mergeable === 'CONFLICTING') return 'conflict'
-  if (decision === 'APPROVED') return 'approved'
-  return 'waiting'
-}
-
 // A review submitted after my latest commit is one I have not answered with a commit yet.
 // Compared by time, not by the review's commit: a thread reply stays pinned to the commit its thread started on.
 export function newReviews(pr: GqlMyPr, me: string): MyPr['newReviews'] {
@@ -185,16 +124,19 @@ export function newReviews(pr: GqlMyPr, me: string): MyPr['newReviews'] {
 const REVIEW_LINE = 200
 const REVIEW_VERDICTS: Record<string, NonNullable<MyPr['newReviews'][number]['verdict']>> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes', COMMENTED: 'commented' }
 
-export function toMyPrs(prs: GqlMyPr[], me: string): MyPr[] {
+export function toMyPrs(prs: GqlMyPr[], me: string, config: MergeConfig = NO_RULE): MyPr[] {
+  const known = knownFailures(prs)
   return prs
-    .map(pr => ({
+    .map(pr => ({ pr, axes: myPrAxes(pr, me, config, known.get(baseKey(pr))) }))
+    .map(({ pr, axes }) => ({
       repo: pr.repository.nameWithOwner,
       number: pr.number,
       title: pr.title,
       url: pr.url,
       createdAt: pr.createdAt,
       ...(pr.updatedAt ? { updatedAt: pr.updatedAt } : {}),
-      state: myPrState(pr, me),
+      state: stateOf(axes),
+      axes,
       ...(pr.headRefOid ? { headSha: pr.headRefOid } : {}),
       ...(pr.mergeStateStatus === 'BEHIND' ? { isBehind: true } : {}),
       ciPending: ['PENDING', 'EXPECTED'].includes(pr.commits.nodes[0]?.commit.statusCheckRollup?.state ?? ''),

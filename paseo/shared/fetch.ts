@@ -1,6 +1,7 @@
 import { BODY_CHARS } from './notes'
 import { headCommittedAt, INBOX_QUERY, itemKey, lastReviewedSha, repliesSince, requestedAt, requestedTeam, reusableSummary, searchQuery, sortItems, toDetail } from './inbox'
 import type { GqlPr, PrDetail, SearchHit, Summary } from './inbox'
+import { type MergeConfig, NO_RULE } from './axes'
 import { readPages, SEARCH_LIMIT } from './pages'
 import type { Page, Pages } from './pages'
 import { AUTHORED_DAYS, REFERENCE_DAYS, REFERENCE_PAGE, REFERENCES_QUERY, referencesQuery, TAB_QUERIES, tabQueries, toIssues, toMyPrs, toReferences } from './tabs'
@@ -49,6 +50,7 @@ export async function fetchTabs(
   env: Record<string, string>,
   previous: IssueItem[],
   save: Save,
+  rule: MergeConfig = NO_RULE,
 ): Promise<{ mine: MyPr[]; issues: IssueItem[]; capped: Capped }> {
   const q = tabQueries(scope)
   const tabSearch = <T,>(key: keyof typeof q): Promise<Pages<T>> =>
@@ -57,7 +59,7 @@ export async function fetchTabs(
   const me = minePrs.login ?? assigned.login ?? ''
   const real = <T,>(nodes: Partial<T & { number: number }>[]) =>
     nodes.filter((n): n is T & { number: number } => typeof n.number === 'number')
-  const mine = toMyPrs(real<GqlMyPr>(minePrs.nodes), me)
+  const mine = toMyPrs(real<GqlMyPr>(minePrs.nodes), me, rule)
   const withReferences = (references: IssueItem[]) => toIssues(real<GqlTouched>(assigned.nodes), real<GqlTouched>(mentioned.nodes), references)
   const capped = { mine: minePrs.capped, issues: assigned.capped || mentioned.capped }
   const lastReferences = previous.filter(i => i.kind === 'reference')

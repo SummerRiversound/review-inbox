@@ -19,7 +19,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
   const v = state.values
-  const text = (key: 'scope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames') => String(draft[key] ?? v[key]).trim()
+  const text = (key: 'scope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel') => String(draft[key] ?? v[key]).trim()
   const daily = wholeOr(String(draft.daily ?? v.daily ?? ''), null)
   const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
   const flag = (key: 'autoReview' | 'verify') => (draft[key] === undefined ? v[key] : draft[key] === true)
@@ -41,6 +41,8 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           instructions: text('instructions'),
           severityNames: text('severityNames'),
           unchangedRerequests: unchanged,
+          approver: text('approver'),
+          doorLabel: text('doorLabel'),
         }
   const set = (key: keyof InboxConfig) => (value: string | boolean) => setDraft(d => ({ ...d, [key]: value }))
   return (
@@ -60,6 +62,8 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
             ]}
             onValueChange={set('unchangedRerequests')}
           />
+          <SettingsInput label={t('settings.approver')} hint={t('settings.approverHint')} initialValue={v.approver} onChangeText={set('approver')} />
+          <SettingsInput label={t('settings.doorLabel')} hint={t('settings.doorLabelHint')} initialValue={v.doorLabel} placeholder="Door:" onChangeText={set('doorLabel')} />
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t('settings.auto')}>

@@ -80,6 +80,8 @@ claude plugin uninstall review-inbox@review-inbox
 | `directActions` | `off` | 設為 `on` 時，卡片上會有直接寫入 GitHub 的按鈕。詳見下方的「直接寫入 GitHub」。 |
 | `reviewSkill` | 空白 | `請 Claude 審查` 審查時使用的技能，例如 `my-review`。設定後，請求會變成 `用 /my-review 技能幫我審查一下 <PR>。`。有你待送出審查的 PR 仍像以前一樣修改那則審查。空白表示不指定技能。 |
 | `unchangedRerequests` | `show` | 停在你上次審查的提交上的重新請求如何處理。`show` 像其他請求一樣列出並計數。`quiet` 放在清單末尾，不計入橫幅數字，也不發新請求通知。`hide` 收起，直到有新提交。有新提交後恢復為一般的重新請求。 |
+| `mergeApprover` | 空白 | door 行標為 `one-way` 的 PR，在「我的 PR」視為可合併之前要等待的核准人 GitHub 登入名稱。留空則任一核准即可。規則見 [docs/merge-rule.md](docs/merge-rule.md)。 |
+| `mergeDoorLabel` | 空白 | PR 描述中寫明 `one-way` 或 `two-way` 的那一行的名稱，例如 `Door:`。留空則每個 PR 只需任一核准。 |
 | `autoReview` | `off` | 設為 `on` 時，會在背景審查請求你的 PR，並把每份審查保留為你的待送出審查，直到你發布為止。**會明顯多用 token。**這只是初始值：一旦按過待審查分頁頂端的 `自動審查` 按鈕，之後就只由按鈕開關，開啟前會先確認。 請見下方的自動審查。 |
 | `autoReviewPost` | `pending` | 審查結束後怎麼處理：`pending` 保留為待送出審查，由你在卡片上送出；`comment` 以評論送出；`verdict` 依建議的結論送出，包括核准和要求變更。不是 `pending` 時會不經確認以你的名義送出。 |
 | `autoReviewModel` | `sonnet` | 審查者使用的模型：`sonnet` 或 `opus`；`opus` 審查得更深入，花費也更高。 |

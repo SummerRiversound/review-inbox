@@ -80,6 +80,8 @@ claude plugin uninstall review-inbox@review-inbox
 | `directActions` | `off` | `on`이면 카드에서 GitHub에 직접 쓰는 버튼을 붙입니다. 자세한 내용은 아래 "GitHub 직접 실행"에 있습니다. |
 | `reviewSkill` | 비어 있음 | `Claude에게 리뷰`가 리뷰에 쓰게 할 스킬입니다. 예: `my-review`. 지정하면 요청 문장이 `/my-review 스킬로 <PR> 리뷰해 줘.`가 됩니다. 내 보류 리뷰가 있는 PR은 지금처럼 그 리뷰를 다듬습니다. 비워 두면 스킬 없이 요청합니다. |
 | `unchangedRerequests` | `show` | 내가 마지막으로 리뷰한 커밋 그대로 다시 온 요청을 어떻게 둘지 정합니다. `show`는 다른 요청처럼 목록과 숫자에 넣습니다. `quiet`는 목록 맨 뒤에 두고, 배너 숫자와 새 요청 알림에서 뺍니다. `hide`는 새 커밋이 올 때까지 숨깁니다. 새 커밋이 오면 다시 보통 재요청이 됩니다. |
+| `mergeApprover` | 비어 있음 | door 줄에 `one-way`로 적힌 PR을 내 PR 탭이 머지 가능으로 보기 전에 기다리는 승인자의 GitHub 아이디입니다. 비우면 승인 1명이면 됩니다. 규칙은 [docs/merge-rule.md](docs/merge-rule.md)에 있습니다. |
+| `mergeDoorLabel` | 비어 있음 | PR 설명에서 `one-way`나 `two-way`를 적는 줄의 이름입니다. 예: `Door:`. 비우면 모든 PR이 승인 1명이면 됩니다. |
 | `autoReview` | `off` | `on`이면 나에게 리뷰를 요청한 PR을 백그라운드에서 리뷰하고, 게시하기 전까지 각 리뷰를 내 임시 리뷰로 보관합니다. **토큰을 눈에 띄게 더 씁니다.** 이 값은 처음 상태일 뿐입니다. 리뷰 대기 탭 맨 위의 `자동 리뷰` 버튼을 한 번 누르면 그 뒤로는 버튼만 켜고 끕니다. 켤 때는 먼저 확인을 받습니다. 아래 "자동 리뷰"를 보세요. |
 | `autoReviewPost` | `pending` | 끝난 리뷰를 어떻게 할지 정합니다. `pending`은 내 임시 리뷰로 두어 카드에서 게시하게 하고, `comment`는 코멘트로 게시하며, `verdict`는 제안한 판정(승인·변경 요청 포함) 그대로 게시합니다. `pending`이 아니면 묻지 않고 내 이름으로 게시됩니다. |
 | `autoReviewModel` | `sonnet` | 리뷰어가 쓰는 모델입니다. `sonnet` 또는 `opus`이며, `opus`는 더 깊이 리뷰하지만 비용이 더 듭니다. |
