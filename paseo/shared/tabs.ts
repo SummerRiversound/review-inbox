@@ -20,10 +20,21 @@ export type GqlMyPr = Item & Body & GqlDetails & {
   mergeStateStatus?: string
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
-  commits: { nodes: { commit: { committedDate: string; statusCheckRollup: { state: string } | null } }[] }
-  reviews: { nodes: { id?: string; state: string; submittedAt: string | null; body?: string | null; author: { login: string } | null }[] }
+  commits: { nodes: { commit: { committedDate: string; authoredDate?: string; statusCheckRollup: { state: string; contexts?: { nodes: GqlCheck[] } } | null } }[] }
+  reviews: { nodes: { id?: string; state: string; submittedAt: string | null; body?: string | null; author: GqlActor | null }[] }
   latestReviews?: { nodes: { state: string }[] }
-  reviewThreads?: { nodes: { isResolved: boolean; comments: { nodes: { body: string; pullRequestReview?: { id: string } | null }[] } }[] }
+  reviewRequests?: { nodes: { requestedReviewer: { login?: string } | null }[] }
+  reviewThreads?: { nodes: GqlThread[] }
+}
+
+export type GqlActor = { login: string; __typename?: string }
+// A check run or a commit status; the same check can run more than once on a commit.
+export type GqlCheck = { __typename?: string; name?: string; conclusion?: string | null; startedAt?: string | null; context?: string; state?: string; createdAt?: string }
+// A review thread: its first comment, and who wrote its last one.
+export type GqlThread = {
+  isResolved: boolean
+  comments: { nodes: { body: string; createdAt?: string; author?: GqlActor | null; pullRequestReview?: { id: string; submittedAt?: string | null } | null }[] }
+  last?: { nodes: { author: GqlActor | null }[] }
 }
 
 export type GqlTouched = Item & Body & GqlDetails & { updatedAt: string }
@@ -45,10 +56,14 @@ export const TAB_QUERIES = {
   mine: tabSearch(`... on PullRequest {
     number title url body headRefName baseRefName isDraft createdAt updatedAt isInMergeQueue headRefOid mergeStateStatus repository { nameWithOwner defaultBranchRef { name } } reviewDecision mergeable
     ${DETAILS_FIELDS}
-    commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
-    reviews(last: 30) { nodes { id state submittedAt body author { login } } }
+    commits(last: 1) { nodes { commit { committedDate authoredDate statusCheckRollup { state
+      contexts(first: 50) { nodes { __typename ... on CheckRun { name conclusion startedAt } ... on StatusContext { context state createdAt } } } } } } }
+    reviews(last: 30) { nodes { id state submittedAt body author { login __typename } } }
     latestReviews(first: 50) { nodes { state } }
-    reviewThreads(first: 100) { nodes { isResolved comments(first: 1) { nodes { body pullRequestReview { id } } } } } }`),
+    reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Bot { login } } } }
+    reviewThreads(first: 100) { nodes { isResolved
+      comments(first: 1) { nodes { body createdAt author { login __typename } pullRequestReview { id submittedAt } } }
+      last: comments(last: 1) { nodes { author { login __typename } } } } } }`),
   assigned: tabSearch(`... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }`),
   mentioned: tabSearch(
     `... on Issue { number title url body updatedAt repository { nameWithOwner } ${DETAILS_FIELDS} }

@@ -37,6 +37,10 @@ export function searchAll<T>(gh: Gh, query: string, vars: Record<string, string>
   )
 }
 
+// My PRs carry each check, thread and review request: measured on an account with 29 open PRs, a page of 25 took
+// 5-10 s against GitHub's ~10 s limit, a page of 15 under 5 s.
+const MINE_PAGE = 15
+
 export const trimBodies = (chars: number) => `.data | .search.nodes |= map(if .body then .body |= .[:${chars}] else . end)`
 
 export async function fetchTabs(
@@ -47,7 +51,8 @@ export async function fetchTabs(
   save: Save,
 ): Promise<{ mine: MyPr[]; issues: IssueItem[]; capped: Capped }> {
   const q = tabQueries(scope)
-  const tabSearch = <T,>(key: keyof typeof q): Promise<Pages<T>> => searchAll(gh, TAB_QUERIES[key], { q: q[key] }, env, SEARCH_LIMIT, trimBodies(BODY_CHARS))
+  const tabSearch = <T,>(key: keyof typeof q): Promise<Pages<T>> =>
+    searchAll(gh, TAB_QUERIES[key], { q: q[key] }, env, SEARCH_LIMIT, trimBodies(BODY_CHARS), key === 'mine' ? MINE_PAGE : undefined)
   const [minePrs, assigned, mentioned] = await Promise.all([tabSearch<GqlMyPr>('mine'), tabSearch<GqlTouched>('assigned'), tabSearch<GqlTouched>('mentioned')])
   const me = minePrs.login ?? assigned.login ?? ''
   const real = <T,>(nodes: Partial<T & { number: number }>[]) =>
