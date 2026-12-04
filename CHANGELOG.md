@@ -2,6 +2,12 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.39.1 — 2026-12-04
+
+### Fixed
+
+- `set_auto_review_setting` no longer fails for every setting in a session that `claude -p`, an app or the SDK started, where `/config` lists no plugin rows. There it saves the value with `claude plugin configure`, and the value applies once Claude Code restarts.
+
 ## 0.39.0 — 2026-12-04
 
 ### Added
