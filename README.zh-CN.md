@@ -289,7 +289,7 @@ mod 只通过你自己的 `gh` 访问 GitHub；它把 PR 文本发给 Claude 以
 - **读取环境变量**：读取 `CLAUDE_CONFIG_DIR`、`HOME` 和 `USERPROFILE` 来找到该文件夹；像 `gh` 一样读取 `GH_REPO` 来确定当前会话的仓库；只有 `language` 为 `auto` 时才读取 `LC_ALL`、`LC_MESSAGES` 和 `LANG`。不设置任何环境变量。
 - **读取 Claude Code 设置**：只有 `language` 为 `auto` 时才读取 `language` 键，只有 `motion` 为 `auto` 时才读取 `prefersReducedMotion` 键。
 - **读取并填写输入框**：仅在抽屉打开和关闭时进行。打开抽屉时读取输入框中已有的内容，以标记其中已经请求审查的 PR；关闭抽屉时，把你添加的 PR 的审查请求另起新行，追加到已有内容之后。
-- **修改自己的设置**：只在你要求时进行。在 `设置 ▸` 里选的值会像 `/config` 一样用 `$.config.set` 写入。它会添加两个 Claude 可以调用的工具：读取自动审查设置的 `auto_review_settings` 和修改其中一项的 `set_auto_review_setting`，后者会拒绝列表里没有的设置或值。
+- **修改自己的设置**：只在你要求时进行。在 `设置 ▸` 里选的值会像 `/config` 一样用 `$.config.set` 写入。它会添加两个 Claude 可以调用的工具：读取自动审查设置的 `auto_review_settings` 和修改其中一项的 `set_auto_review_setting`，后者会拒绝列表里没有的设置或值。 在 `/config` 没有插件设置行的会话里（`claude -p`、由应用或 SDK 启动的会话），`set_auto_review_setting` 改用 `claude plugin configure <id> --values-stdin` 保存，`<id>` 从 `claude plugin list --json` 找到；新值在重启 Claude Code 后生效。
 
 ## 工作原理
 
