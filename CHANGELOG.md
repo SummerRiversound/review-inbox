@@ -2,6 +2,16 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.39.0 — 2026-12-04
+
+### Added
+
+- `▸ Display`, left of `⇅`, picks what cards show: `Simple` hides the summary, why and impact, labels and comments, CI and threads, and author and size; `Full` shows them all; one button per part turns it on or off. The name, the next step and the buttons always stay. The choice is kept on this computer for every session, terminal and desktop alike. Paseo plugin: the sliders icon at the top of the panel picks the same, without labels and comments, and keeps it in the plugin's settings.
+
+### Changed
+
+- A PR card's fact line counts approvals instead of naming each reviewer. In the drawer, the card's `▸ Actions` lists each reviewer with where they stand; in the Paseo plugin, the open row already does.
+
 ## 0.38.0 — 2026-12-04
 
 ### Added
