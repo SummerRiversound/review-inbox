@@ -1,6 +1,6 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { autoRpc, hideRpc, inboxRpc, refreshRpc } from '../shared/rpc'
+import { autoRpc, directRpc, hideRpc, inboxRpc, refreshRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -28,6 +28,13 @@ export const useHide = () => {
 // A press on a card's auto review; the lists are read again at once, so the card shows the job's new state.
 export const useAuto = () => {
   const act = useRpc(autoRpc)
+  const client = useQueryClient()
+  return useMutation({ mutationFn: (input: Parameters<typeof act>[0]) => act(input), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
+}
+
+// A press of a card's Direct GitHub action; the lists are read again once the server has fetched them.
+export const useDirect = () => {
+  const act = useRpc(directRpc)
   const client = useQueryClient()
   return useMutation({ mutationFn: (input: Parameters<typeof act>[0]) => act(input), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
 }

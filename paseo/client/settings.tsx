@@ -25,7 +25,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   const text = (key: 'scope' | 'reviewScope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel') => String(draft[key] ?? v[key]).trim()
   const daily = wholeOr(String(draft.daily ?? v.daily ?? ''), null)
   const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
-  const flag = (key: 'autoReview' | 'verify' | 'large' | 'backlog') => (draft[key] === undefined ? v[key] : draft[key] === true)
+  const flag = (key: 'autoReview' | 'verify' | 'large' | 'backlog' | 'directActions') => (draft[key] === undefined ? v[key] : draft[key] === true)
   const post = (draft.post ?? v.post) as InboxConfig['post']
   const unchanged = (draft.unchangedRerequests ?? v.unchangedRerequests) as InboxConfig['unchangedRerequests']
   const turns = String(draft.maxTurns ?? v.maxTurns)
@@ -53,6 +53,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           unchangedRerequests: unchanged,
           approver: text('approver'),
           doorLabel: text('doorLabel'),
+          directActions: flag('directActions'),
           hidden: v.hidden,
         }
   const set = (key: keyof InboxConfig) => (value: string | boolean) => setDraft(d => ({ ...d, [key]: value }))
@@ -76,6 +77,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           />
           <SettingsInput label={t('settings.approver')} hint={t('settings.approverHint')} initialValue={v.approver} onChangeText={set('approver')} />
           <SettingsInput label={t('settings.doorLabel')} hint={t('settings.doorLabelHint')} initialValue={v.doorLabel} placeholder="Door:" onChangeText={set('doorLabel')} />
+          <SettingsSwitch label={t('settings.directActions')} hint={t('settings.directActionsHint')} value={flag('directActions')} onValueChange={set('directActions')} />
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t('settings.auto')}>

@@ -4,15 +4,17 @@ import { gh, ghEnv } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { announce, type Notice } from './server/notify'
 import { LANGUAGE, loadAuto, loadHidden, loadInbox, loadSeen, runsDir, saveAuto, saveHidden, saveInbox, saveSeen } from './server/store'
+import { createDirect } from './server/direct'
 import { autoSettings, createAutoReview } from './server/review'
 import { findSkill } from './server/skills'
 import { summarizer } from './server/summarize'
 import { createSync } from './server/sync'
 import { PASEO_ENV } from './shared/host'
+import { UNDO_MS } from './shared/activity'
 import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { REFRESH_MS } from './shared/inbox'
-import { autoRpc, hideRpc, inboxRpc, refreshRpc } from './shared/rpc'
+import { autoRpc, directRpc, hideRpc, inboxRpc, refreshRpc } from './shared/rpc'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { toView } from './shared/view'
 
@@ -59,6 +61,8 @@ export default function contribute(server: PluginServerContext) {
     }
     return login
   }
+  const direct = createDirect({ gh, env: user => ghEnv(gh, user), config, loadInbox, login: loginOf, language: LANGUAGE })
+  let isStopped = false
 
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
   // An auto reviewer opened in its run folder also gets the tool it answers with.
@@ -78,7 +82,7 @@ export default function contribute(server: PluginServerContext) {
     const jobs = (await loadAuto(c)) ?? { jobs: {} }
     const auto = autoStates(jobs, file?.items ?? [], autoSettings(c), now)
     const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), unchanged: c.unchangedRerequests, notifies: notifications !== undefined })
-    const hasWrite = Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
+    const hasWrite = c.directActions || Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
     const login = hasWrite ? await loginOf(c).catch(() => undefined) : undefined
     return login === undefined ? view : { ...view, login }
   })
@@ -88,6 +92,16 @@ export default function contribute(server: PluginServerContext) {
     const out = await review.act(input)
     if (out.ok && input.action !== 'run') fetch(true)
     if (out.ok && (input.action === 'run' || input.action === 'review-again')) startReview()
+    return out
+  })
+  // A card's Direct GitHub action: the lists are fetched again so the card moves, an Assign me only once its Undo is gone,
+  // as the card would otherwise move to Assigned and take its Undo with it.
+  server.handle(directRpc, async input => {
+    const out = await direct(input)
+    if (out.ok && !input.undo) {
+      if (input.action === 'assign') setTimeout(() => isStopped || fetch(true), UNDO_MS)
+      else fetch(true)
+    }
     return out
   })
   // Hides one card, or with no key shows every hidden card again.
@@ -112,6 +126,7 @@ export default function contribute(server: PluginServerContext) {
 
   return () => {
     clearInterval(timer)
+    isStopped = true
     stopSettings()
   }
 }

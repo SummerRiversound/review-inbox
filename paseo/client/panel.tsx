@@ -6,16 +6,17 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
 import { severityCounts } from '../shared/autoreview'
-import { type AutoAction, autoOffer, CONFIRM_GUARD_MS, CONFIRM_MS } from '../shared/direct'
+import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, directOffer, isAutoAction, mergePrompt, needsConfirm } from '../shared/direct'
+import { UNDO_MS } from '../shared/activity'
 import { GH_MISSING } from '../shared/fetch'
 import { ageColor, isUnchangedRerequest, itemKey, reviewPrompt, waitingDays } from '../shared/inbox'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, nextTask, nextText, nextTone, prChips, prHide, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
-import type { AutoState, InboxItem, IssueItem, MyPr } from '../shared/types'
+import type { AutoState, DirectAction, InboxItem, IssueItem, MyPr } from '../shared/types'
 import { cardKey, reviewGroups, workGroups } from '../shared/view'
-import { useAuto, useHide, useInbox, useRefresh } from './inbox'
+import { useAuto, useDirect, useHide, useInbox, useRefresh } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 
@@ -135,40 +136,52 @@ function Button({ s, label, main = false, icon, onPress, color }: { s: Styles; l
   )
 }
 
-// A card's auto review writes and runs, as the drawer's card offers them. A write others see asks on the card first, naming the account it
-// goes out as; the ask goes back by itself after 10 s, and a confirm right after the press is that press repeated, not a decision.
-// The press and how it went stay on the card; the server refuses one the PR or the job has moved past.
-function AutoActions({ s, c, item, state, login }: { s: Styles; c: PluginTheme['colors']; item: InboxItem; state: AutoState | undefined; login?: string }) {
+// A card's writes to GitHub, as the drawer's card row offers them: an auto review's posts, Discard, Review again and its run, and with Direct
+// GitHub actions on, Approve, Ready for review, Update branch, Rerun failed CI and Assign me. A write others see asks on the card first, naming
+// the account it goes out as; the ask goes back by itself after 10 s, and a confirm right after the press is that press repeated, not a decision.
+// Rerun and Assign me go at once, and Assign me keeps an Undo for 10 s. The press and how it went stay on the card; the server refuses one the
+// PR or the job has moved past.
+type Writes = { actions: DirectAction[]; suggested?: DirectAction; run?: 'retry' | 'start' }
+type CardTarget = { key: string; repo: string; number: number; title: string; sha?: string }
+type Out = { ok: boolean; message: string }
+function WriteRow({ s, c, card, offer, login }: { s: Styles; c: PluginTheme['colors']; card: CardTarget; offer: Writes; login?: string }) {
   const { m, t } = useMessages()
-  const act = useAuto()
+  const auto = useAuto()
+  const direct = useDirect()
   const toast = useToast()
-  const [asking, setAsking] = useState<{ action: AutoAction; at: number }>()
-  const [result, setResult] = useState<{ action: AutoAction | 'run'; phase: 'sending' | 'done' | 'failed'; message: string }>()
+  const [asking, setAsking] = useState<{ action: AskedAction; at: number }>()
+  const [result, setResult] = useState<{ action: DirectAction | 'run'; phase: 'sending' | 'done' | 'failed'; message: string; undo?: boolean }>()
   useEffect(() => {
     if (asking === undefined) return
     const timer = setTimeout(() => setAsking(a => (a === asking ? undefined : a)), CONFIRM_MS)
     return () => clearTimeout(timer)
   }, [asking])
-  const offer = autoOffer(state)
-  const send = (action: AutoAction | 'run') => {
+  useEffect(() => {
+    if (!result?.undo) return
+    const timer = setTimeout(() => setResult(r => (r === result ? { ...r, undo: false } : r)), UNDO_MS)
+    return () => clearTimeout(timer)
+  }, [result])
+  const failed = (action: DirectAction | 'run', error: unknown) => setResult({ action, phase: 'failed', message: m.direct.failed(error instanceof Error ? error.message : String(error)) })
+  const send = (action: DirectAction | 'run') => {
     setResult({ action, phase: 'sending', message: '' })
-    act.mutate(
-      { key: itemKey(item), action, sha: item.headSha },
-      {
-        onSuccess: out => {
-          // A run asked for shows on the auto review line; a write keeps its outcome here.
-          setResult(out.ok ? (action === 'run' ? undefined : { action, phase: 'done', message: out.message }) : out.message ? { action, phase: 'failed', message: out.message } : undefined)
-          if (out.ok && out.message) toast.show(out.message)
-        },
-        onError: error => setResult({ action, phase: 'failed', message: m.direct.failed(error instanceof Error ? error.message : String(error)) }),
+    const after = {
+      onSuccess: (out: Out) => {
+        // A run asked for shows on the auto review line; a write keeps its outcome here.
+        setResult(out.ok ? (action === 'run' ? undefined : { action, phase: 'done', message: out.message, undo: action === 'assign' }) : out.message ? { action, phase: 'failed', message: out.message } : undefined)
+        if (out.ok && out.message) toast.show(out.message)
       },
-    )
+      onError: (error: unknown) => failed(action, error),
+    }
+    if (action === 'run' || isAutoAction(action)) auto.mutate({ key: card.key, action, sha: card.sha ?? '' }, after)
+    else direct.mutate({ key: card.key, action, sha: card.sha }, after)
   }
+  const undo = () =>
+    direct.mutate({ key: card.key, action: 'assign', undo: true }, { onSuccess: (out: Out) => setResult(out.ok ? undefined : { action: 'assign', phase: 'failed', message: out.message }), onError: error => failed('assign', error) })
   if (asking !== undefined) {
     const { action, at } = asking
     return (
       <View style={{ marginTop: 10 }}>
-        <Text style={s.warn} accessibilityLiveRegion="polite">{m.direct.ask[action](`${item.repo}#${item.number} "${item.title}"`, login || '…')}</Text>
+        <Text style={s.warn} accessibilityLiveRegion="polite">{m.direct.ask[action](`${card.repo}#${card.number} "${card.title}"`, login || '…')}</Text>
         <View style={s.buttons}>
           <Button s={s} label={m.direct.cancel} onPress={() => setAsking(undefined)} />
           <Button s={s} main label={m.direct.confirm[action]} onPress={() => {
@@ -184,11 +197,13 @@ function AutoActions({ s, c, item, state, login }: { s: Styles; c: PluginTheme['
   const shown = offer.actions.filter(a => !(result?.action === a && result.phase !== 'failed'))
   if (result === undefined && shown.length === 0 && offer.run === undefined) return null
   const run = offer.run === 'retry' ? m.auto.retry : offer.run === 'start' ? t('autoStart') : undefined
+  const press = (a: DirectAction) => (needsConfirm(a) ? (setResult(undefined), setAsking({ action: a, at: Date.now() })) : send(a))
   return (
     <>
-      {shown.length > 0 || run ? (
+      {shown.length > 0 || run || result?.undo ? (
         <View style={s.buttons}><View style={s.buttonGroup}>
-          {shown.map(a => <Button key={a} s={s} main={a === offer.suggested} label={m.direct.label[a]} onPress={() => (setResult(undefined), setAsking({ action: a, at: Date.now() }))} />)}
+          {result?.undo ? <Button s={s} label={m.activity.undo} onPress={undo} /> : null}
+          {shown.map(a => <Button key={a} s={s} main={a === offer.suggested} label={m.direct.label[a]} onPress={() => press(a)} />)}
           {run && result?.phase !== 'sending' ? <Button s={s} label={run} onPress={() => send('run')} /> : null}
         </View></View>
       ) : null}
@@ -354,6 +369,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const now = Date.now()
   const hiddenParts = settings.status === 'ready' ? parseHidden(settings.values.hidden) : []
   const shows = (part: DisplayPart) => !hiddenParts.includes(part)
+  // Direct GitHub actions are off until the settings say otherwise; an auto review's writes show either way.
+  const directOn = settings.status === 'ready' && settings.values.directActions
   const setDisplay = (next: DisplayPart[]) => {
     if (settings.status === 'ready') void settings.save({ ...settings.values, hidden: next }, settings.revision)
   }
@@ -409,7 +426,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             {reviewId !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
             <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
           </View></View>
-          <AutoActions s={s} c={c} item={item} state={done} login={view.login} />
+          <WriteRow s={s} c={c} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} />
         </>
       ),
     }
@@ -447,10 +464,13 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
         <View style={s.buttons}>
           <View style={s.buttonGroup}>
             {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: pr.repo, url: pr.url, ...(pr.base ? { base: pr.base } : {}) }, place: here }], m))} /> : null}
+            {/* Nothing merges directly: Merge asks the agent to check the merge methods and run gh pr merge, which the person sends. */}
+            {canMerge(pr) ? <Button s={s} main label={m.direct.merge} onPress={() => fill(d => mergePrompt(d, pr, m))} /> : null}
             <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = prHide(pr, now); hide.mutate({ key: k, value: v }) }} />
           </View>
           <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(pr.url)} />
         </View>
+        <WriteRow s={s} c={c} card={{ key: cardKey(pr), repo: pr.repo, number: pr.number, title: pr.title, ...(pr.headSha ? { sha: pr.headSha } : {}) }} offer={{ actions: directOn ? directOffer(pr) : [] }} login={view.login} />
         </>
       ),
     }
@@ -464,13 +484,16 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       name: issue.title, line: issue.by && issue.target ? m.card.referenced(issue.by, issue.target) : undefined, label: `${issue.title}, ${issue.repo} #${issue.number}, ${tag}`,
       text: `${issue.repo} #${issue.number} ${issue.title} ${issue.by ?? ''}`,
       detail: (
-        <View style={s.buttons}>
-          <View style={s.buttonGroup}>
-            {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: issue.repo, url: issue.url }, place: here }], m))} /> : null}
-            <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }} />
+        <>
+          <View style={s.buttons}>
+            <View style={s.buttonGroup}>
+              {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: issue.repo, url: issue.url }, place: here }], m))} /> : null}
+              <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }} />
+            </View>
+            <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(issue.url)} />
           </View>
-          <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(issue.url)} />
-        </View>
+          <WriteRow s={s} c={c} card={{ key: cardKey(issue), repo: issue.repo, number: issue.number, title: issue.title }} offer={{ actions: directOn ? directOffer(issue) : [] }} login={view.login} />
+        </>
       ),
     }
   }
