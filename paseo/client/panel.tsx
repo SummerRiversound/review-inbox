@@ -16,14 +16,15 @@ import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
-import type { Actions, AutoState, ButtonScope, DirectAction, InboxItem, IssueItem, MyPr, Note } from '../shared/types'
-import { awayTests, cardKey, reviewGroups, search, workGroups } from '../shared/view'
+import { resultOf, searchGroups, searchUrl } from '../shared/searches'
+import type { Actions, AutoState, ButtonScope, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, SearchGroup, Thread } from '../shared/types'
+import { awayTests, cardKey, notifications, reviewGroups, search, workGroups } from '../shared/view'
 import { useFill } from './fill'
-import { useAuto, useButtons, useDirect, useHide, useInbox, useNote, useRefresh } from './inbox'
+import { useAuto, useButtons, useDirect, useHide, useInbox, useNote, useRefresh, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 
-const TABS = ['review', 'work'] as const
+const TABS = ['review', 'work', 'browse'] as const
 const tabState = z.object({ tab: z.enum(TABS), open: z.array(z.string()), folded: z.array(z.string()).default([]) })
 type TabState = z.infer<typeof tabState>
 const START: TabState = { tab: 'review', open: [], folded: [] }
@@ -101,6 +102,10 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     kvValue: { flex: 1, color: c.foreground, fontSize: 12 },
     search: { flex: 1, minHeight: 32, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface1 },
     noteLine: { color: c.accent, fontSize: 12, marginTop: 2 },
+    // A list's name inside Browse: Saved searches, then Notifications.
+    heading: { color: c.foreground, fontSize: 13, fontWeight: '600' as const, paddingHorizontal: pad, paddingTop: 6, paddingBottom: 8 },
+    // A saved search's loading, failed or empty line, or its link to the rest on GitHub, inside its group.
+    groupNote: (color: string) => ({ color, fontSize: 12, paddingHorizontal: 10, paddingVertical: 8, minHeight: compact ? 44 : 0 }),
     noteInput: { minHeight: compact ? 44 : 32, marginTop: 10, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface0 },
   }
 }
@@ -379,6 +384,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const refresh = useRefresh()
   const hide = useHide()
   const note = useNote()
+  const thread = useThread()
   const toast = useToast()
   const fill = useFill()
   const buttons = useButtons()
@@ -596,6 +602,73 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     }
   }
 
+  // Browse, as the drawer has it: the saved searches, built-in and mine, each with its last results, then the notifications no other tab
+  // covers, by reason. A row opens to its link; a notification also to Done and Unsubscribe, which wait out their Undo on the server.
+  const { groups: searches, extra: extraSearches } = searchGroups(m, own.groups)
+  const notified = notifications(view)
+  const reasonText = (reason: string) => (m.activity.reasons as Record<string, string>)[reason] ?? reason.replace(/_/g, ' ')
+  const searchHead = (group: SearchGroup) => {
+    const result = resultOf(group, view.groups)
+    return `${group.name} ${result ? result.count : '…'}`
+  }
+  const hitsOf = (group: SearchGroup) => {
+    const result = resultOf(group, view.groups)
+    return result?.error === undefined ? (result?.hits ?? []) : []
+  }
+  // Each search keeps its group even with no row, so it never seems lost: loading, why it failed, nothing found, or the rest on GitHub.
+  const searchNotes = (group: SearchGroup): ReactNode[] => {
+    const result = resultOf(group, view.groups)
+    const line = (text: string, color = c.foregroundMuted) => <Text key="note" style={s.groupNote(color)}>{text}</Text>
+    if (result === undefined) return [line(m.status.loading)]
+    if (result.error !== undefined) return [line(m.searches.failed(result.error), c.statusWarning)]
+    if (result.hits.length === 0) return [line(m.searches.none)]
+    if (result.count <= result.hits.length) return []
+    return [
+      <Pressable key="more" accessibilityRole="link" onPress={() => void openExternalUrl(searchUrl(group))}>
+        <Text style={s.groupNote(c.accent)}>{m.searches.more(result.count - result.hits.length)} ↗</Text>
+      </Pressable>,
+    ]
+  }
+  const hitCard = (group: SearchGroup, hit: GroupHit): Card => {
+    const tag = `${hit.author} · ${m.card.ago(waitingDays(hit.updatedAt, now))}`
+    return {
+      key: `hit:${group.id}:${hit.url}`, where: `${hit.repo} #${hit.number}`, tag, tagColor: c.foregroundMuted, strong: false, name: hit.title, label: `${hit.title}, ${hit.repo} #${hit.number}, ${tag}`,
+      detail: <View style={s.buttons}><View style={s.buttonGroup}><Button s={s} main label={t('github')} onPress={() => void openExternalUrl(hit.url)} /></View></View>,
+    }
+  }
+  const threadCard = (th: Thread): Card => {
+    const pending = view.settling[th.id]
+    const failure = view.settleErrors[th.id]
+    const tag = m.card.ago(waitingDays(th.updatedAt, now))
+    const press = (action: 'done' | 'unsubscribe', undo?: boolean) => thread.mutate({ id: th.id, action, ...(undo ? { undo } : {}) }, { onError: () => toast.show(m.toast.retry) })
+    return {
+      key: `thread:${th.id}`, where: th.repo, dot: th.unread && !pending ? c.accent : undefined, tag, tagColor: c.foregroundMuted, strong: false, name: th.title,
+      line: pending === undefined ? undefined : pending === 'done' ? m.activity.wasDone : m.activity.wasUnsubscribed,
+      label: [th.title, th.repo, reasonText(th.reason), th.unread ? t('browse.unread') : '', tag].filter(Boolean).join(', '),
+      detail: (
+        <>
+          <View style={s.buttons}>
+            <View style={s.buttonGroup}>
+              {pending ? <Button s={s} label={m.activity.undo} onPress={() => press(pending, true)} /> : null}
+              {pending ? null : <Button s={s} label={m.activity.done} onPress={() => press('done')} />}
+              {pending ? null : <Button s={s} label={m.activity.unsubscribe} onPress={() => press('unsubscribe')} />}
+            </View>
+            <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(th.url)} />
+          </View>
+          {failure ? <Text style={s.note(c.statusWarning)}>{m.activity.failed(failure)}</Text> : null}
+        </>
+      ),
+    }
+  }
+  const warnLine = (key: string, text: string) => <Text key={key} style={[s.empty, { color: c.statusWarning }]}>{text}</Text>
+  // Under the saved searches: the ones past the first 15. Under the notifications' name: no access, a failed read, or none to show.
+  const tooManySearches = extraSearches > 0 ? warnLine('too-many', m.searches.tooMany(extraSearches)) : null
+  const activityNotes = [
+    view.activity.noAccess ? warnLine('no-access', m.activity.noAccess) : null,
+    view.activity.error !== undefined ? warnLine('activity-error', m.status.error(view.activity.error)) : null,
+    view.fetchedAt !== null && !view.activity.noAccess && notified.sections.length === 0 ? <Text key="none" style={s.empty}>{m.empty.activity}</Text> : null,
+  ]
+
   // A card that needs me soon, by its wait or its state, keeps the colour its tag already has.
   const urgent = (card: Card) => card.dot ?? (card.strong && card.tagColor !== c.foregroundMuted ? card.tagColor : undefined)
   // The flash names a card key and when it was asked for, so the same card can be flashed again.
@@ -656,7 +729,12 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
         const on = state.tab === tab
         // Before a first fetch the counts are unknown, so the tabs show none.
         // My work counts my PRs only: issues stay open for weeks and would keep the number from meaning "needs me".
-        const label = (tab === 'review' ? m.tabs.review(known ? atLeast(reviewCount, view.capped.review === true) : '') : m.tabs.work(known ? atLeast(work.prs.length, view.capped.mine === true) : '')).trim()
+        // Browse counts the unread notifications, as the drawer's does.
+        const label = (
+          tab === 'review' ? m.tabs.review(known ? atLeast(reviewCount, view.capped.review === true) : '')
+          : tab === 'work' ? m.tabs.work(known ? atLeast(work.prs.length, view.capped.mine === true) : '')
+          : m.tabs.browse(known ? `${notified.unread}` : '')
+        ).trim()
         return (
           <Press key={tab} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setState({ ...state, tab })} containerStyle={{ flex: 1 }} style={({ hovered }) => s.segItem(on, hovered)}>
             <Text style={s.segText(on)}>{label}</Text>
@@ -667,29 +745,38 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   )
 
   if (desk) {
-    // `title` names the section on the left; `head` is the panel's own group header, count included.
-    type Section = { id: string; title: string; head: string; cards: Card[]; tone?: string }
+    // `title` names the section on the left; `head` is the panel's own group header, count included. A saved search counts GitHub's total, not
+    // its rows, and keeps its loading, failed, empty or more line in `notes`.
+    type Section = { id: string; title: string; head: string; cards: Card[]; tone?: string; count?: string; notes?: ReactNode[] }
     // A section's count takes the colour of its most urgent card.
     const worst = (cards: Card[]) => [c.statusDanger, c.statusWarning].find(color => cards.some(card => urgent(card) === color))
     const reviewSection = (id: 'direct' | 'team' | 'drafts', items: InboxItem[]): Section => {
       const cards = items.map(reviewCard)
       return { id, title: t(`desk.${id}`), head: m.sections[id](items.length), cards, tone: worst(cards) }
     }
-    const tabs: Record<(typeof TABS)[number], Section[][]> = {
-      review: [[
+    // Each tab's sections in blocks, a gap between them on the left; a block with a heading names it there, as Browse names its two lists.
+    const tabs: Record<(typeof TABS)[number], { heading?: string; sections: Section[] }[]> = {
+      review: [{ sections: [
         reviewSection('direct', review.direct),
         reviewSection('team', review.team),
         reviewSection('drafts', review.drafts),
-      ]],
+      ] }],
       work: [
-        byTurn(work.prs).map(({ turn, prs }) => {
+        { sections: byTurn(work.prs).map(({ turn, prs }) => {
           const cards = prs.map(prCard)
           return { id: `pr:${turn}`, title: m.myPr.turn[turn], head: `${m.myPr.turn[turn]} ${cards.length}`, cards, tone: worst(cards) }
-        }),
-        [
+        }) },
+        { sections: [
           { id: 'issues', title: t('desk.issues'), head: m.tabs.issues(`${work.issues.length}`), cards: work.issues.map(issueCard) },
           { id: 'references', title: t('desk.references'), head: m.sections.references(REFERENCE_DAYS, work.references.length), cards: work.references.map(issueCard) },
-        ],
+        ] },
+      ],
+      browse: [
+        { heading: m.tabs.searches, sections: searches.map(g => {
+          const result = resultOf(g, view.groups)
+          return { id: `searches:${g.id}`, title: g.name, head: searchHead(g), count: result ? `${result.count}` : '…', cards: hitsOf(g).map(h => hitCard(g, h)), notes: searchNotes(g) }
+        }) },
+        { heading: m.tabs.activity(`${notified.unread}`), sections: notified.sections.map(([reason, list]) => ({ id: `activity:${reason}`, title: reasonText(reason), head: `${reasonText(reason)} ${list.length}`, cards: list.map(threadCard) })) },
       ],
     }
     const groups = tabs[state.tab]
@@ -705,8 +792,9 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       ...hits.mine.map(pr => ({ ...prCard(pr), away: away.pr(pr) })),
       ...hits.issues.map(i => ({ ...issueCard(i), away: away.issue(i) })),
     ]
-    const hiddenKeys = state.tab === 'review' ? review.hidden : work.hidden
-    const shown = groups.flat().filter(x => x.cards.length > 0)
+    const hiddenKeys = state.tab === 'review' ? review.hidden : state.tab === 'work' ? work.hidden : []
+    const isEmpty = (x: Section) => x.cards.length === 0 && !x.notes?.length
+    const shown = groups.flatMap(g => g.sections).filter(x => !isEmpty(x))
     const cards = found ?? shown.flatMap(x => (desk.folded.includes(x.id) ? [] : x.cards))
     // Too narrow for three columns, the detail takes the list's place until Back.
     const wide = desk.width === 0 || desk.width >= DESK_WIDE
@@ -742,12 +830,13 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             {groups.map((group, n) => (
               <View key={n}>
                 {n > 0 ? <View style={s.sectionGap} /> : null}
-                {group.map(x => {
+                {group.heading ? <Text style={s.heading} accessibilityRole="header" numberOfLines={1}>{group.heading}</Text> : null}
+                {group.sections.map(x => {
                   const on = !query && x.id === desk.section
                   return (
-                    <Press key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={x.cards.length === 0} onPress={() => jump(x.id)} scale={0.98} style={({ hovered }) => s.section(on, hovered && x.cards.length > 0)}>
+                    <Press key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={isEmpty(x)} onPress={() => jump(x.id)} scale={0.98} style={({ hovered }) => s.section(on, hovered && !isEmpty(x))}>
                       <Text style={s.sectionText(on)} numberOfLines={2}>{x.title}</Text>
-                      {known ? <Text style={s.count(x.tone && x.cards.length > 0 ? x.tone : c.foregroundMuted)}>{x.cards.length}</Text> : null}
+                      {known ? <Text style={s.count(x.tone && x.cards.length > 0 ? x.tone : c.foregroundMuted)}>{x.count ?? x.cards.length}</Text> : null}
                     </Press>
                   )
                 })}
@@ -764,11 +853,12 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
                       <Text style={s.deskHeadText}>{x.head}</Text>
                       <Chevron open={!desk.folded.includes(x.id)} color={c.foregroundMuted} />
                     </Press>
-                    <Collapse open={!desk.folded.includes(x.id)}>{x.cards.map((card, n) => rowOf(card, n === 0, x.id))}</Collapse>
+                    <Collapse open={!desk.folded.includes(x.id)}>{x.cards.map((card, n) => rowOf(card, n === 0, x.id))}{x.notes}</Collapse>
                   </View>
                 ))}
+            {!found && state.tab === 'browse' ? <>{tooManySearches}{activityNotes}</> : null}
             {known && found?.length === 0 ? <Text style={s.empty}>{m.search.empty}</Text> : null}
-            {known && !found && shown.length === 0 ? <Text style={s.empty}>{t('desk.empty')}</Text> : null}
+            {known && !found && shown.length === 0 && state.tab !== 'browse' ? <Text style={s.empty}>{t('desk.empty')}</Text> : null}
             {!found && hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
             {buttonWarnings}
           </Appear></ScrollView></View> : null}
@@ -796,7 +886,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     )
   }
 
-  const hiddenKeys = state.tab === 'review' ? review.hidden : work.hidden
+  const hiddenKeys = state.tab === 'review' ? review.hidden : state.tab === 'work' ? work.hidden : []
   return (
     <View style={s.screen}>
       {head}
@@ -810,6 +900,24 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             <Group s={s} c={c} folded={state.folded.includes('team')} onFold={() => foldGroup('team')} title={m.sections.team(review.team.length)}>{review.team.map((i, n) => row(reviewCard(i), n === 0))}</Group>
             <Group s={s} c={c} folded={state.folded.includes('drafts')} onFold={() => foldGroup('drafts')} title={m.sections.drafts(review.drafts.length)}>{review.drafts.map((i, n) => row(reviewCard(i), n === 0))}</Group>
             {view.fetchedAt !== null && review.direct.length + review.team.length + review.drafts.length === 0 ? <Text style={s.empty}>{m.empty.review}</Text> : null}
+          </>
+        ) : state.tab === 'browse' ? (
+          <>
+            <Text style={s.heading} accessibilityRole="header">{m.tabs.searches}</Text>
+            {searches.length === 0 ? <Text style={s.empty}>{t('browse.noSearches')}</Text> : null}
+            {searches.map(g => (
+              <Group key={g.id} s={s} c={c} folded={state.folded.includes(`searches:${g.id}`)} onFold={() => foldGroup(`searches:${g.id}`)} title={searchHead(g)}>
+                {[...hitsOf(g).map((h, n) => row(hitCard(g, h), n === 0)), ...searchNotes(g)]}
+              </Group>
+            ))}
+            {tooManySearches}
+            <Text style={s.heading} accessibilityRole="header">{m.tabs.activity(`${notified.unread}`)}</Text>
+            {activityNotes}
+            {notified.sections.map(([reason, list]) => (
+              <Group key={reason} s={s} c={c} folded={state.folded.includes(`activity:${reason}`)} onFold={() => foldGroup(`activity:${reason}`)} title={`${reasonText(reason)} ${list.length}`}>
+                {list.map((th, n) => row(threadCard(th), n === 0))}
+              </Group>
+            ))}
           </>
         ) : (
           <>
@@ -842,6 +950,7 @@ export function InboxPanel({ theme, layout, tab, openSettings }: PluginWorkspace
 export function InboxScreen({ theme, layout, params, openSettings }: PluginScreenProps & { openSettings?: () => void }) {
   const [state, setState] = useState<TabState>(START)
   const [flash, setFlash] = useState('')
+  const settings = useSettings(inboxSettings)
   // A pressed notice opens this screen on its request: the review tab, its section unfolded, the request open and flashed.
   const focus = params.focus ?? ''
   useEffect(() => {
@@ -854,6 +963,15 @@ export function InboxScreen({ theme, layout, params, openSettings }: PluginScree
     return () => clearTimeout(timer)
   }, [focus])
   const [desk, setDesk] = useState({ section: '', open: '', query: '', width: 0, folded: [] as string[] })
+  // The Default search setting fills the search box each time the screen opens, as the drawer's does each time it opens; emptied, the box
+  // shows the tabs until the next open. A notice's request opens the screen on that request instead.
+  const isFilled = useRef(false)
+  useEffect(() => {
+    if (settings.status !== 'ready' || isFilled.current) return
+    isFilled.current = true
+    const text = settings.values.defaultSearch.trim()
+    if (text && !focus) setDesk(d => ({ ...d, query: text }))
+  }, [settings, focus])
   const props: DeskProps = {
     ...desk,
     pick: section => setDesk(d => ({ ...d, section, query: '' })),

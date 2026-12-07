@@ -1,6 +1,6 @@
 import { defineRpc } from '@getpaseo/plugin'
 import { z } from 'zod'
-import type { Actions, AutoState, Capped, InboxItem, IssueItem, MyPr, Note } from './types'
+import type { Actions, Activity, AutoState, Capped, GroupResult, InboxItem, IssueItem, MyPr, Note, Settling } from './types'
 
 // The fetched lists as the mod keeps them: the panel draws them with the mod's own rules from ./shared.
 // They come from this plugin's own server, so they are typed here and not checked field by field.
@@ -13,6 +13,13 @@ export const inboxView = z.object({
   mine: z.custom<MyPr[]>(),
   issues: z.custom<IssueItem[]>(),
   capped: z.custom<Capped>(),
+  // Each saved search's last results by its id, with the query they answer.
+  groups: z.custom<Record<string, GroupResult>>(),
+  // My GitHub notifications as last read, or why they could not be.
+  activity: z.custom<Activity>(),
+  // A notification's Done or Unsubscribe waiting out its Undo, and the reason one GitHub refused, by thread id.
+  settling: z.record(z.string(), z.custom<Settling['kind']>()),
+  settleErrors: z.record(z.string(), z.string()),
   // Each review request's auto-review line by card key; empty while auto review is off.
   auto: z.custom<Record<string, AutoState>>(),
   // Auto reviews started today, counted against the daily limit.
@@ -70,3 +77,10 @@ export const directRpc = defineRpc({
 // My card buttons as actions.json holds them, read at each call so an edit shows without a restart, and where that file is on the daemon
 // machine, for Add a button to name.
 export const buttonsRpc = defineRpc({ name: 'inbox.buttons', input: z.object({}), output: z.object({ path: z.string(), actions: z.custom<Actions>() }) })
+
+// Done or Unsubscribe on a notification: sent as the configured gh account once its Undo has run out, or with `undo` taken back before.
+export const threadRpc = defineRpc({
+  name: 'inbox.thread',
+  input: z.object({ id: z.string(), action: z.enum(['done', 'unsubscribe']), undo: z.boolean().optional() }),
+  output: z.object({}),
+})

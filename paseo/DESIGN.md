@@ -132,7 +132,7 @@ components:
 
 ## Overview
 
-The inbox reads like a mail list in a narrow side panel: one line per pull request, the oldest wait in colour, and only the row you press unfolded. It is the mod's review tab and My work tab (variant B, folding rows, picked on 2026-11-28) drawn as Paseo draws its own panels. The rules are in `docs/design-reference/paseo/README.md`.
+The inbox reads like a mail list in a narrow side panel: one line per pull request, the oldest wait in colour, and only the row you press unfolded. It is the mod's review tab, My work tab and Browse tab (variant B, folding rows, picked on 2026-11-28) drawn as Paseo draws its own panels. The rules are in `docs/design-reference/paseo/README.md`.
 
 ## Colors
 
@@ -141,7 +141,7 @@ Paseo theme keys only; the hex values above are Paseo's default dark theme as th
 - **statusWarning:** a request waiting 3 days or more, an impact line marked as a risk, a review running, a pending review that new commits left stale, a card's confirm question and a write GitHub refused; on my PR a conflict, a branch behind, a reviewer fixed but not asked again, CI failing only on known base failures.
 - **statusDanger:** a request waiting 14 days or more, an auto review suggesting changes, a failed auto review; on my PR an unanswered P0-P2 finding and failing CI.
 - **statusSuccess:** my PR ready to merge, a reviewer who approved, an auto review suggesting approval, a card's write that went through.
-- **accent:** my note above a row's name, the main button on each row, the post an auto review suggests, the auto review's comment suggestion, the edge of the open or picked row, and the chosen tab's border.
+- **accent:** my note above a row's name, an unread notification's dot, a saved search's link to the rest on GitHub, the main button on each row, the post an auto review suggests, the auto review's comment suggestion, the edge of the open or picked row, and the chosen tab's border.
 - **foreground:** names, summaries, group headers and the detail's labels; **foregroundMuted:** where a row is from, counts with nothing urgent, tabs not chosen.
 - A row or a section that needs me soon carries its tag's colour twice more: a dot before where the row is from, and the section's count on the desk's left column takes the colour of its most urgent row.
 - **surface0** the panel, **surface1** groups, **surface2** an open row and the chosen tab; **border** group edges and row dividers.
@@ -152,7 +152,7 @@ Paseo's UI font. Weight marks a row's name, group headers, the detail's labels, 
 
 ## Layout
 
-One column. A head line (when it was fetched, whether an auto review runs, the refresh button, the display button and the settings gear), two tabs side by side, then the groups. The same view fills the Explorer panel and the full screen; the screen's own header names it, so the view has no title of its own. Buttons and tabs are 32 points high, 44 on phones and narrow windows (`layout.compact`).
+One column. A head line (when it was fetched, whether an auto review runs, the refresh button, the display button and the settings gear), three tabs side by side, then the groups. The same view fills the Explorer panel and the full screen; the screen's own header names it, so the view has no title of its own. Buttons and tabs are 32 points high, 44 on phones and narrow windows (`layout.compact`).
 
 ## Elevation & Depth
 
@@ -160,7 +160,7 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 
 ## Components
 
-- **Tabs:** 리뷰 대기 n and 내 작업 n, each a bordered control; the chosen one on surface2 with an accent border.
+- **Tabs:** 리뷰 대기 n, 내 작업 n and 둘러보기 n (its unread notifications), each a bordered control; the chosen one on surface2 with an accent border.
 - **Groups:** a bordered rounded box per kind, headed by its name and count in foreground and the name's weight, the same words on the panel and on the desk: direct requests, team requests, drafts; my PRs by whose turn it is (my turn, ready to merge, reviewers' turn, drafts), assigned and mentioned, mentions of my work elsewhere.
 - **Row, folded:** a dot in the tag's colour when it needs me soon, where it is from (repo #n, team) and re-request as a small flag on the left and the tag on the right with a chevron; the name in two lines at most; one line of summary, or of what changed since my last review.
 - **Row, open:** on surface2 with a 3-point accent edge on the left, which also marks the desk's picked row; summary, why and impact with risks in warning colour and a ⚠, then author and size with the GitHub link at the right, the auto review line, and the buttons.
@@ -172,7 +172,8 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 - **Card button warnings:** an actions.json entry left out, or a kind of row with more than 20 buttons, in warning colour under the tab's lists, with a muted line pointing to Card buttons in the settings.
 - **Card writes:** a row under the buttons, the mod's card row. On a finished review: 코멘트로 게시, 게시하고 승인, 게시하고 변경 요청 and 버리기, the post the review suggests in the main style; on a stale one 다시 리뷰 and 버리기; on a failed run 다시 시도; on a card auto review left alone a start by hand. With GitHub 직접 실행 on: 승인 on a review request without my pending review, 리뷰 준비 완료, 브랜치 업데이트 and 실패한 CI 다시 실행 on my PR, 나에게 할당 on an issue that mentions me, then 되돌리기 for 10 s after an assign. A post, a discard, a review again, an approve, a ready or a branch update turns the row into its question in warning colour, naming the PR and the account, over Cancel and the main-style confirm; left alone it goes back after 10 s. Below, the write's progress muted, then ✓ and what was done in success colour, or why GitHub refused it in warning colour.
 - **Note:** my note and the day its snooze ends (메모: …, 12/8까지 미룸) on its own line above the row's name in accent, small, on the folded row, the open row and the desk's detail. 메모 opens the editor under the buttons: a bordered field on surface0, then 저장 in the main style, 내일까지 미루기, 다음 주까지 미루기 and 취소. A snoozed or hidden row leaves its group until its day or its news; the muted "숨김 n · 모두 보기" under the tab's groups brings back that tab's rows and ends their snoozes.
-- **Search:** the desk's search field, the drawer's placeholder, looks through both tabs and lists the matching rows in one list; a row I hid or snoozed carries a muted 숨김 line above where it is from, and nothing matching shows the drawer's empty text.
+- **Browse:** the heading 저장한 검색, then one group per saved search headed by its name and GitHub's count (… until read), whose rows are the newest matches with author and age as the tag; a search with no row keeps its group with a muted 불러오는 중…, 찾은 항목이 없습니다 or, in warning colour, why it failed, and one with more matches ends in an accent link to the rest on GitHub. Then the heading GitHub 알림 n and one group per reason, each row a notification with an accent dot while unread; opened, it offers 완료 and 구독 해제, which turn the row's line into 완료함 or 구독 해제함 with 되돌리기 for 10 s, and the GitHub link at the right edge; a refusal shows in warning colour under the buttons. No access, a failed read and searches past 15 are warning lines under their list. On the desk the left column carries both headings over their sections, a saved search counting GitHub's total.
+- **Search:** the desk's search field, the drawer's placeholder, starting with the Default search setting's text each time the screen opens, looks through To review and My work and lists the matching rows in one list; a row I hid or snoozed carries a muted 숨김 line above where it is from, and nothing matching shows the drawer's empty text.
 - **Auto review line:** a bordered row above the tabs: a dot (success while on, warning and breathing while a review runs, muted while off), then on or off, the reviewer's model, today's count against the daily limit, and the request under review or how many wait. It folds open to the options it runs with and an Open settings button; a gear beside refresh opens the settings as well.
 - **Display preferences:** the sliders icon in the head line folds open one row of buttons under it: Simple and Full, the main style on whichever matches, then one button per part (summary, why and impact, CI and threads, author and size), marked ✓ while shown. A press saves at once to the plugin's settings; hidden parts leave folded and open rows alike, and the row's name, next step and buttons always stay.
 - **Sidebar row:** 리뷰 인박스 with a count badge of the direct and team requests, coloured by the oldest wait; it opens the screen.
@@ -186,4 +187,4 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 - Do fill the agent's prompt and leave sending to the person; never send for them.
 - Do show the loading state, the error line or the empty text rather than a count that may be wrong.
 - Don't bring the terminal's marks: bracket buttons, a left-edge bar coloured by the wait, full URLs in the text. The left edge carries only the accent of the open or picked row.
-- Don't add the Browse tab or the review lock here; they are left for later.
+- Don't add the review lock here; it is left for later.

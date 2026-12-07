@@ -25,7 +25,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
   const v = state.values
-  const text = (key: 'scope' | 'reviewScope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel' | 'reviewSkill') => String(draft[key] ?? v[key]).trim()
+  const text = (key: 'scope' | 'reviewScope' | 'defaultSearch' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel' | 'reviewSkill') => String(draft[key] ?? v[key]).trim()
   const daily = wholeOr(String(draft.daily ?? v.daily ?? ''), null)
   const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
   const flag = (key: 'autoReview' | 'verify' | 'large' | 'backlog' | 'directActions') => (draft[key] === undefined ? v[key] : draft[key] === true)
@@ -39,6 +39,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
       : {
           scope: text('scope'),
           reviewScope: text('reviewScope'),
+          defaultSearch: text('defaultSearch'),
           githubUser: text('githubUser'),
           autoReview: flag('autoReview'),
           reviewer: text('reviewer') || v.reviewer,
@@ -67,6 +68,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
         <SettingsCard>
           <SettingsInput label={t('settings.scope')} hint={t('settings.scopeHint')} initialValue={v.scope} placeholder="org:my-org" onChangeText={set('scope')} />
           <SettingsInput label={t('settings.reviewScope')} hint={t('settings.reviewScopeHint')} initialValue={v.reviewScope} placeholder="-label:wip" onChangeText={set('reviewScope')} />
+          <SettingsInput label={t('settings.defaultSearch')} hint={t('settings.defaultSearchHint')} initialValue={v.defaultSearch} placeholder="acme/api" onChangeText={set('defaultSearch')} />
           <SettingsInput label={t('settings.account')} hint={t('settings.accountHint')} initialValue={v.githubUser} onChangeText={set('githubUser')} />
           <SettingsSelect
             label={t('settings.unchanged')}
@@ -140,7 +142,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
 }
 
 // The drawer's /review-inbox buttons: where my buttons file is on the daemon machine, what it holds, each entry left out with its reason,
-// and Add a button, which asks the agent on screen to write one with me.
+// and Add a button and Add a saved search, which ask the agent on screen to write one with me.
 function ButtonsSection() {
   const { m, t } = useMessages()
   const buttons = useButtons()
@@ -159,6 +161,7 @@ function ButtonsSection() {
       <SettingsCard>
         <SettingsRow label={m.buttons.file(path)} hint={isEmpty ? m.buttons.none : m.buttons.counts(actions.buttons.length, actions.groups.length)} error={problems.length > 0 ? problems.join('\n') : null} />
         <SettingsAction label={t('buttons.add')} hint={t('buttons.addHint')} actionLabel={t('buttons.addAction')} onPress={() => fill(d => onNewLine(d, m.prompt.addButton(path, VARIABLES.join(', '))))} />
+        <SettingsAction label={t('buttons.addSearch')} hint={t('buttons.addSearchHint')} actionLabel={t('buttons.addAction')} onPress={() => fill(d => onNewLine(d, m.prompt.addGroup(path)))} />
       </SettingsCard>
     </SettingsSection>
   )

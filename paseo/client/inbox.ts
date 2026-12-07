@@ -1,6 +1,6 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc } from '../shared/rpc'
+import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, threadRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -50,4 +50,11 @@ export const useDirect = () => {
 export const useButtons = () => {
   const read = useRpc(buttonsRpc)
   return useQuery({ queryKey: ['review-inbox', 'buttons'], queryFn: () => read({}), refetchInterval: POLL_MS })
+}
+
+// Done, Unsubscribe or Undo on a notification; the lists are read again at once, so the row shows its Undo or comes back.
+export const useThread = () => {
+  const act = useRpc(threadRpc)
+  const client = useQueryClient()
+  return useMutation({ mutationFn: (input: Parameters<typeof act>[0]) => act(input), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
 }

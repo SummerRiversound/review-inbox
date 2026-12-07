@@ -12,6 +12,8 @@ export const inboxSettings = defineSettings({
     scope: z.string().default(''),
     // The mod's reviewScope: more qualifiers for the review requests alone.
     reviewScope: z.string().default(''),
+    // The mod's defaultSearch: the text the desk's search box starts with each time the inbox's screen opens.
+    defaultSearch: z.string().default(''),
     githubUser: z.string().default(''),
     autoReview: z.boolean().default(false),
     // Paseo's provider/model, e.g. claude/claude-opus-5-5; auto review runs on Claude only.
