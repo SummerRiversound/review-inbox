@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   autoStates,
@@ -64,6 +64,8 @@ export type ReviewDeps = {
   saveAuto: (config: InboxConfig, file: AutoReviewFile) => Promise<void>
   runsDir: string
   reviewer: Reviewer
+  // The folder of a skill the settings name, or undefined when it is not installed.
+  skill: (name: string) => Promise<string | undefined>
   now: () => number
   language: Language
 }
@@ -185,7 +187,18 @@ export function createAutoReview(deps: ReviewDeps) {
         severities: names,
         ...(instructions ? { instructions } : {}),
       }
-      const skills = config.skills.trim() ? `Before you review, load and follow these skills: ${config.skills.trim()}.` : ''
+      // The reviewer has no skills of its own: each one named is copied into the run folder for it to read.
+      const named = config.skills.split(',').map(s => s.trim()).filter(Boolean)
+      const copied = (
+        await Promise.all(
+          named.map(async name => {
+            const from = await deps.skill(name)
+            const to = `skills/${name.replace(':', '-')}`
+            return from && (await cp(from, join(folder, to), { recursive: true, dereference: true }).then(() => `${to}/SKILL.md`, () => undefined))
+          }),
+        )
+      ).filter((path): path is string => Boolean(path))
+      const skills = copied.length > 0 ? `Before you review, read and follow these skills, copied into the run folder: ${copied.join(', ')}.` : ''
       const ask = async (prompt: string, title: string): Promise<AutoResult> => {
         const out = await deps.reviewer({ folder, system: reviewerRules('daemon'), prompt: [runFolderFirst(folder), prompt, skills].filter(Boolean).join('\n'), title, provider: config.reviewer, check })
         if ('error' in out) throw new Error(out.error)

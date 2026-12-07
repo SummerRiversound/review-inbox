@@ -49,10 +49,9 @@ const inside = (folder: string, path: string) => {
   return target === root || target.startsWith(root + sep)
 }
 
-// What the reviewer may do without a person: answer, read the run folder, and load a skill. Everything else is refused.
+// What the reviewer may do without a person: answer and read the run folder. Everything else is refused.
 export function allows(request: { name: string; input?: Record<string, unknown> }, folder: string): boolean {
-  // A skill the settings name is text to read; with no command tool there is nothing it can run.
-  if (request.name.endsWith(SUBMIT_TOOL) || request.name === 'Skill') return true
+  if (request.name.endsWith(SUBMIT_TOOL)) return true
   const input = request.input ?? {}
   if (['Read', 'Grep', 'Glob', 'LS'].includes(request.name)) {
     const path = input.file_path ?? input.path
@@ -63,11 +62,11 @@ export function allows(request: { name: string; input?: Record<string, unknown> 
 
 // How a Claude reviewer is started, so its limits hold before any tool runs: Claude Code's restricted mode drops
 // the person's settings files (their allow rules, hooks and plugins), refuses bypass and keeps file tools in the
-// working folder; only Read, Grep, Glob and Skill exist, no MCP server but Paseo's own carries the submit tool, and the
+// working folder; only Read, Grep and Glob exist, no MCP server but Paseo's own carries the submit tool, and the
 // mode is Always Ask whatever the person's default is.
 export const LOCKED = {
   modeId: 'default',
-  options: { disallowedTools: HIDDEN, extraArgs: { restricted: null, 'strict-mcp-config': null, tools: 'Read,Grep,Glob,Skill' } },
+  options: { disallowedTools: HIDDEN, extraArgs: { restricted: null, 'strict-mcp-config': null, tools: 'Read,Grep,Glob' } },
 } as const
 // Another provider cannot be held to the run folder before its tools run, so auto review refuses it.
 export const ONLY_CLAUDE = 'auto review runs only on a Claude model in Paseo, where its tools can be held to the run folder; pick one in the auto review settings'

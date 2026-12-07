@@ -10,7 +10,7 @@ test('the reviewer may answer, load a skill and read its run folder, and nothing
   assert.equal(allows({ name: 'Read', input: { file_path: `/private${folder}/pr.diff` } }, folder), true)
   assert.equal(allows({ name: 'Read', input: { file_path: '/Users/me/.ssh/id_rsa' } }, folder), false)
   assert.equal(allows({ name: 'Grep', input: { path: `${folder}/../other` } }, folder), false)
-  assert.equal(allows({ name: 'Skill', input: { skill: 'review' } }, folder), true)
+  assert.equal(allows({ name: 'Skill', input: { skill: 'review' } }, folder), false)
   // No command runs, read-only gh included: the reviewer has no Bash, and a request for it is refused.
   assert.equal(allows({ name: 'Bash', input: { command: 'gh pr diff 1 --repo o/r' } }, folder), false)
   assert.equal(allows({ name: 'WebFetch', input: { url: 'https://example.com/?d=x' } }, folder), false)
@@ -72,7 +72,7 @@ test('a Claude reviewer starts locked whatever the person set up: restricted mod
   const { paseo, created } = fakePaseo(() => undefined)
   await paseoReviewer(paseo)({ ...RUN, check: () => undefined })
   assert.equal(created[0]!.config.modeId, 'default')
-  assert.deepEqual(created[0]!.config.options?.extraArgs, { restricted: null, 'strict-mcp-config': null, tools: 'Read,Grep,Glob,Skill' })
+  assert.deepEqual(created[0]!.config.options?.extraArgs, { restricted: null, 'strict-mcp-config': null, tools: 'Read,Grep,Glob' })
   assert.deepEqual(created[0]!.config.options?.extraArgs, LOCKED.options.extraArgs)
 })
 
