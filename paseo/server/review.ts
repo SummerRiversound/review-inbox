@@ -90,6 +90,8 @@ export type ReviewDeps = {
   language: Language
   // Says a run finished, as the drawer's toast does; left out where the host cannot notify.
   announce?: (item: InboxItem, text: string) => Promise<unknown>
+  // How I usually sound, as learned from my own review comments; undefined while none is learned.
+  style?: (config: InboxConfig) => Promise<string | undefined>
 }
 
 // The mod's auto-review settings from this plugin's.
@@ -285,6 +287,7 @@ export function createAutoReview(deps: ReviewDeps) {
       const names = parseSeverityNames(config.severityNames, m.auto.severities)
       const check = (answer: AutoResult) => reviewProblem(answer, names)
       const instructions = config.instructions.trim()
+      const style = await deps.style?.(config).catch(() => undefined)
       // My folders of the owner's other repositories, told only to a reviewer that may read outside its run folder.
       const mapped = parseRepoPaths(config.repoPaths)
       const repos =
@@ -303,6 +306,7 @@ export function createAutoReview(deps: ReviewDeps) {
         language: m.model.language,
         severities: names,
         ...(instructions ? { instructions } : {}),
+        ...(style ? { style } : {}),
       }
       // The reviewer has no skills of its own: each one named is copied into the run folder for it to read.
       const named = config.skills.split(',').map(s => s.trim()).filter(Boolean)
@@ -487,5 +491,26 @@ export function createAutoReview(deps: ReviewDeps) {
       isRunning = false
     }
   }
-  return { tick, act }
+  // Turned on, by the panel's switch or the settings, is what older requests are measured against; turned off forgets it, so on again
+  // starts afresh, as the drawer's switch does.
+  const switched = async (isOn: boolean) => {
+    const config = await deps.config()
+    await edit(config, ({ enabledAt, ...file }) => (isOn === (enabledAt !== undefined) ? undefined : isOn ? { ...file, enabledAt: deps.now() } : file))
+  }
+
+  // The first time ever the panel's switch turns it on; true once, when the settings open by themselves.
+  const setup = async () => {
+    const config = await deps.config()
+    return (await edit(config, file => (file.setupAt === undefined ? { ...file, setupAt: deps.now() } : undefined))) !== undefined
+  }
+
+  // Check all on Auto review done: the posted reviews it showed leave the group; one posted since the press stays.
+  const check = async (ats: number[]) => {
+    const config = await deps.config()
+    await edit(config, ({ posted, ...file }) => {
+      const left = (Array.isArray(posted) ? posted : []).filter(p => !ats.includes(p?.at))
+      return left.length > 0 ? { ...file, posted: left } : file
+    })
+  }
+  return { tick, act, switched, setup, check }
 }

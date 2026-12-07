@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { issueHide, prHide } from '../shared/tabs'
 import type { InboxItem, IssueItem, MyPr } from '../shared/types'
-import { reviewGroups, sidebarCount, workGroups } from '../shared/view'
+import { postedOf, reviewGroups, sidebarCount, workGroups } from '../shared/view'
+import { bandFocus, parseSeverityNames, topFindings } from '../shared/autoreview'
+import { MESSAGES } from '../shared/i18n'
+import { autoLine, focusLine } from '../shared/autoline'
 import { axesFor } from './my-pr'
 
 const item = (n: number, over: Partial<InboxItem> = {}): InboxItem => ({
@@ -46,4 +49,48 @@ test('my work splits my PRs, my issues and mentions of my work, without what I h
   assert.deepEqual(g.issues.map(i => i.number), [5])
   assert.deepEqual(g.references.map(i => i.number), [7])
   assert.equal(g.hidden.length, 2)
+})
+
+test("an auto review card lists its top three findings, most severe first, by the severity names I set", () => {
+  const f = (severity: 'blocker' | 'major' | 'minor' | 'nit', n: number) => ({ severity, path: `a${n}.ts`, line: n, body: `Finding ${n}\nwhy it matters` })
+  const findings = [f('nit', 1), f('minor', 2), f('blocker', 3), f('major', 4), f('blocker', 5)]
+  const mine = parseSeverityNames('Blocker, Decision needed, Follow-up, nit', MESSAGES.en.auto.severities)
+  assert.deepEqual(topFindings(findings, mine), ['Blocker · a3.ts:3 · Finding 3', 'Blocker · a5.ts:5 · Finding 5', 'Decision needed · a4.ts:4 · Finding 4'])
+  // Three names, not four: the language's own.
+  assert.deepEqual(topFindings([f('minor', 2)], parseSeverityNames('a, b, c', MESSAGES.en.auto.severities)), ['minor · a2.ts:2 · Finding 2'])
+})
+
+test('Auto review done lists the posted reviews newest first, leaving out an entry of another shape', () => {
+  const posted = (at: number) => ({ repo: 'o/r', number: at, title: `PR ${at}`, url: `u${at}`, verdict: 'comment' as const, at })
+  const file = { jobs: {}, posted: [posted(1), { repo: 'o/r', number: '2' }, null, { ...posted(3), verdict: 'merged' }, posted(4)] } as never
+  assert.deepEqual(postedOf(file), [posted(4), posted(1)])
+  assert.deepEqual(postedOf({ jobs: {}, posted: 'x' } as never), [])
+  assert.deepEqual(postedOf(undefined), [])
+})
+
+test('the auto review line follows the running review, else the next one to start, and counts the others waiting', () => {
+  assert.deepEqual(bandFocus({ 'o/r#1': { kind: 'queued', ahead: 1 }, 'o/r#2': { kind: 'running', since: 5 }, 'o/r#3': { kind: 'settling', startsAt: 9 } }), { key: 'o/r#2', state: { kind: 'running', since: 5 }, waiting: 2 })
+  assert.deepEqual(bandFocus({ 'o/r#1': { kind: 'queued', ahead: 1 }, 'o/r#4': { kind: 'queued', ahead: 0 } }), { key: 'o/r#4', state: { kind: 'queued', ahead: 0 }, waiting: 1 })
+  assert.equal(bandFocus({ 'o/r#1': { kind: 'capped' } }), undefined)
+})
+
+test('the auto review line names the PR, how long its review has run and how many wait, or the next one and when it starts', () => {
+  const m = MESSAGES.en
+  const names = m.auto.severities
+  const now = 10 * 60_000
+  const items = [item(1), item(2), item(3)]
+  assert.deepEqual(focusLine({ 'o/r#1': { kind: 'queued', ahead: 0 }, 'o/r#2': { kind: 'running', since: now - 7 * 60_000 } }, items, m, now, names), {
+    text: 'o/r #2 · Auto review running · 7 min so far · 1 more waiting',
+    isRunning: true,
+  })
+  assert.deepEqual(focusLine({ 'o/r#3': { kind: 'settling', startsAt: now + 90_000 } }, items, m, now, names), { text: 'o/r #3 · Auto review starts in about 2 min, once the commits settle', isRunning: false })
+  assert.equal(focusLine({ 'o/r#9': { kind: 'running', since: now } }, items, m, now, names), undefined)
+})
+
+test('a finished auto review shows its findings counted by my severity names, with its top three', () => {
+  const names = parseSeverityNames('Blocker, Decision needed, Follow-up, nit', MESSAGES.en.auto.severities)
+  const result = { verdict: 'request-changes' as const, summary: 's', findings: [{ severity: 'major' as const, path: 'a.ts', line: 3, body: 'Drops the last row' }] }
+  const line = autoLine({ kind: 'done', result, reviewId: 7 }, MESSAGES.en, 0, names)!
+  assert.match(line.text, /1 Decision needed/)
+  assert.deepEqual(line.findings, ['Decision needed · a.ts:3 · Drops the last row'])
 })

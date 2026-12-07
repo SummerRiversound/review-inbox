@@ -1199,6 +1199,22 @@ test('Set up with Claude and /review-inbox auto-review-config put one line into 
   await ui.unmount()
 })
 
+test('in a session Paseo opened the settings tools are left to the Paseo plugin, which keeps the settings there', async ($, on) => {
+  const registered: string[] = []
+  on('tool.register', async ($, e) => (registered.push(e.name), { value: { tool: `mcp__review-inbox__${e.name}` } }))
+  const ui = await opened($, on, [], [], 'review', { env: { REVIEW_INBOX_PASEO: '1' } })
+  expect(registered).toEqual([])
+  await ui.unmount()
+})
+
+test('elsewhere the mod registers its two settings tools', async ($, on) => {
+  const registered: string[] = []
+  on('tool.register', async ($, e) => (registered.push(e.name), { value: { tool: `mcp__review-inbox__${e.name}` } }))
+  const ui = await opened($, on, [], [], 'review')
+  expect(registered).toEqual(['auto_review_settings', 'set_auto_review_setting'])
+  await ui.unmount()
+})
+
 test('the settings tool lists each auto review setting with its value now, leaving the switch out', { options: { autoReviewModel: 'opus', autoReviewInstructions: 'Check the SQL first.' } }, async ($, on) => {
   const ui = await opened($, on, [], [], 'review')
 

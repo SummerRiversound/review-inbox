@@ -615,6 +615,8 @@ export const tokensOf = (usage: { input_tokens: number; output_tokens: number; c
 
 // Most severe first, for the card's top lines and counts.
 export const bySeverity = (findings: Finding[]) => [...findings].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity))
+// The card's top three findings as the drawer lists them: severity, place and the first line, most severe first.
+export const topFindings = (findings: Finding[], names: SeverityNames) => bySeverity(findings).slice(0, 3).map(f => `${names[f.severity]} · ${f.path}:${f.line} · ${f.body.split('\n')[0]}`)
 export const severityCounts = (findings: Finding[]) =>
   SEVERITIES.map(severity => ({ severity, count: findings.filter(f => f.severity === severity).length })).filter(c => c.count > 0)
 

@@ -1,28 +1,33 @@
 import type { PluginHandlerContext, PluginServerContext } from '@getpaseo/plugin/server'
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { paseoReviewer, reviewTools } from './server/agent'
+import { paseoReviewer } from './server/agent'
 import { gh, ghEnv, git } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { createAnnouncer, type Notice } from './server/notify'
-import { actionsPath, LANGUAGE, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown } from './server/store'
+import { actionsPath, LANGUAGE, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, loadStyle, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown, saveStyle } from './server/store'
 import { createDirect } from './server/direct'
 import { createNotes } from './server/notes'
 import { createThreads } from './server/threads'
 import { autoSettings, createAutoReview } from './server/review'
 import { findSkill } from './server/skills'
 import { summarizer } from './server/summarize'
+import { createSettingsBridge } from './server/setter'
+import { createStyle } from './server/style'
 import { createSync } from './server/sync'
+import { settingTools, toolsFor } from './server/tools'
 import { PASEO_ENV } from './shared/host'
 import { UNDO_MS } from './shared/activity'
 import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { parseActions } from './shared/actions'
 import { searchGroups } from './shared/searches'
-import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, seenRpc, threadRpc } from './shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, threadRpc } from './shared/rpc'
 import { repoFolders } from './shared/sessions'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
-import { toView } from './shared/view'
+import { learnedStyle } from './shared/style'
+import { postedOf, toView } from './shared/view'
 
 // How often the plugin asks whether a fetch is due: the refresh interval setting and a failed fetch's retry decide.
 const TICK_MS = 60_000
@@ -36,7 +41,9 @@ export default function contribute(server: PluginServerContext) {
   const m = MESSAGES[LANGUAGE]
   // The saved searches from actions.json after the built-in ones, as the drawer runs them.
   const groups = async () => searchGroups(m, parseActions(await loadActions()).groups).groups
-  const { sync, isFetching } = createSync({ gh, env: user => ghEnv(gh, user), summarizer: env => summarizer(claudeAsk, gh, env, LANGUAGE), config, load: loadInbox, save: saveInbox, groups, timeout: m.status.timeout, now: Date.now })
+  // Once a week, after a fetch that read the lists whole, my own review comments teach the auto reviewer how I sound, as the drawer learns it.
+  const learnStyle = createStyle({ gh, ask: claudeAsk, load: loadStyle, save: saveStyle, now: Date.now, language: LANGUAGE })
+  const { sync, isFetching } = createSync({ gh, env: user => ghEnv(gh, user), summarizer: env => summarizer(claudeAsk, gh, env, LANGUAGE), config, load: loadInbox, save: saveInbox, groups, timeout: m.status.timeout, now: Date.now, after: learnStyle })
   // Paseo 0.18 sends device notifications; on an older host the app shows a toast instead.
   const notifications = (server as { notifications?: { send(notice: Notice): Promise<unknown> } }).notifications
   const announcer = notifications && createAnnouncer({ shown: { load: loadShown, save: saveShown }, notes: loadNotes, send: n => notifications.send(n), m, now: Date.now })
@@ -53,7 +60,7 @@ export default function contribute(server: PluginServerContext) {
   // shortcut: auto review waits for the first RPC or hook after the plugin starts; Paseo in use always sends one.
   let api: PluginHandlerContext['paseo'] | undefined
   const keep = (paseo: PluginHandlerContext['paseo']) => void (api ??= paseo)
-  const review = createAutoReview({ gh, git, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE, ...(announcer ? { announce: announcer.reviewed } : {}) })
+  const review = createAutoReview({ gh, git, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE, style: async c => learnedStyle(await loadStyle(c)), ...(announcer ? { announce: announcer.reviewed } : {}) })
   const startReview = () => void review.tick().catch(error => console.error('[review-inbox] auto review failed:', error))
   const tick = () => {
     fetch(false)
@@ -75,11 +82,21 @@ export default function contribute(server: PluginServerContext) {
   const threads = createThreads({ gh, env: user => ghEnv(gh, user), config, loadInbox, hide: notes.hide, after: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer) } })
   let isStopped = false
 
+  // The drawer's settings tools for my agents: they read the settings here, and a change goes to an open app to save, as only an app can.
+  const bridge = createSettingsBridge({ id: randomUUID, after: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer) } })
+  // Not async: a subscription whose handler's promise settles is closed.
+  server.handle(settingsWantSub, (_, { push, signal }) => bridge.listen(push, signal))
+  server.handle(settingsAnswerRpc, async ({ id, error }) => (bridge.answer(id, error), {}))
+  const setup = settingTools(async () => {
+    const state = await settings.read()
+    return state.status === 'ready' ? state : { status: 'invalid', error: state.error }
+  }, bridge.save)
+
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
-  // An auto reviewer opened in its run folder also gets the tool it answers with.
+  // An auto reviewer opened in its run folder gets the tool it answers with; my own agents get the settings tools.
   server.addHook('agent.open.before', async ({ request }, { paseo }) => {
     keep(paseo)
-    const tools = reviewTools(request.cwd)
+    const tools = toolsFor(request, setup)
     const marked = request.provider === 'claude' ? { ...request, env: { ...request.env, [PASEO_ENV]: '1' } } : request
     return tools.length > 0 ? { ...marked, tools: [...request.tools, ...tools] } : marked
   })
@@ -95,7 +112,7 @@ export default function contribute(server: PluginServerContext) {
     // The repoPaths setting read where the folders are: on the daemon machine, with its home for ~.
     const repos = [...new Set([...(file?.items ?? []), ...(file?.mine ?? []), ...(file?.issues ?? [])].map(card => card.repo))]
     const folders = repoFolders(repos, c.repoPaths, homedir(), existsSync)
-    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, seenAt: await loadSeen(c), folders, ...threads.state() })
+    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), posted: postedOf(jobs), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, seenAt: await loadSeen(c), folders, ...threads.state() })
     const hasWrite = c.directActions || Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
     const login = hasWrite ? await loginOf(c).catch(() => undefined) : undefined
     return login === undefined ? view : { ...view, login }
@@ -127,18 +144,25 @@ export default function contribute(server: PluginServerContext) {
   server.handle(noteRpc, input => notes.note(input))
   server.handle(threadRpc, async ({ id, action, undo }) => (undo ? threads.undo(id) : threads.press(id, action), {}))
   server.handle(buttonsRpc, async () => ({ path: actionsPath(), actions: parseActions(await loadActions()) }))
+  server.handle(autoCheckRpc, async ({ ats }) => (await review.check(ats), {}))
+  server.handle(autoSetupRpc, async () => ({ first: await review.setup() }))
   server.handle(seenRpc, async () => (await saveSeen(await config(), Date.now()), {}))
   server.handle(refreshRpc, async (_, { paseo }) => (keep(paseo), fetch(true), {}))
 
   // A changed account or scope reads its own file, fetched now; a notice with the same values changes nothing.
   const lists = (c: InboxConfig) => JSON.stringify([c.githubUser, c.scope])
   let seen: string | undefined
+  // Auto review turned on or off, from the panel's switch or the settings: when it was turned on is kept, or forgotten.
+  let wasOn: boolean | undefined
   const stopSettings = settings.subscribe(state => {
     const now = state.status === 'ready' ? lists(state.values) : undefined
     if (seen !== undefined && now !== undefined && now !== seen) fetch(true)
     seen = now ?? seen
+    const isOn = state.status === 'ready' ? state.values.autoReview : undefined
+    if (wasOn !== undefined && isOn !== undefined && isOn !== wasOn) void review.switched(isOn).catch(error => console.error('[review-inbox] auto review switch failed:', error))
+    wasOn = isOn ?? wasOn
   })
-  void config().then(c => (seen ??= lists(c)))
+  void config().then(c => ((seen ??= lists(c)), (wasOn ??= c.autoReview)))
   const timer = setInterval(tick, TICK_MS)
   tick()
 

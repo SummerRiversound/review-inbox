@@ -104,6 +104,14 @@ export const en = {
     unread: 'unread',
     noSearches: 'No saved searches. Add one with Add a saved search under Card buttons in the review inbox settings.',
   },
+  auto: {
+    ask: 'Turn on auto review? Each pull request that asks for your review directly gets a background agent of the reviewer you set, which uses noticeably more tokens, and a 👀 of yours shows on the pull request while it runs.',
+    askSettings: 'The first time, the auto review settings open next; change them there any time.',
+    setupHint: 'Puts a request into the prompt of the agent on screen, so Claude goes through these settings with you one at a time and changes what you choose. The Command Center has it too, as Set up auto review with Claude',
+    setupAction: 'Ask',
+    command: 'Review inbox: set up auto review with Claude',
+    done: 'Auto review done',
+  },
 }
 
 export const ko: PluginWords = {
@@ -211,6 +219,14 @@ export const ko: PluginWords = {
     unread: '안 읽음',
     noSearches: '저장한 검색이 없어요. 리뷰 인박스 설정의 카드 버튼에서 저장한 검색 추가로 만들어 보세요.',
   },
+  auto: {
+    ask: '자동 리뷰를 켤까요? 나에게 직접 리뷰 요청이 온 PR마다 설정한 리뷰어로 백그라운드 에이전트가 돌아 토큰을 눈에 띄게 더 쓰고, 도는 동안 그 PR에 내 👀가 달려요.',
+    askSettings: '처음 켤 때는 자동 리뷰 설정이 이어서 열려요. 언제든 거기서 바꿀 수 있어요.',
+    setupHint: '화면에 있는 에이전트의 입력창에 요청을 넣어서, Claude가 이 설정을 하나씩 같이 보고 고른 값으로 바꿔요. 명령 센터에서도 Claude와 자동 리뷰 정하기로 할 수 있어요',
+    setupAction: '요청',
+    command: '리뷰 인박스: Claude와 자동 리뷰 정하기',
+    done: '자동 리뷰 완료',
+  },
 }
 
 export type PluginWords = typeof en
@@ -311,6 +327,14 @@ export const ja: PluginWords = {
     unread: '未読',
     noSearches: '保存した検索はありません。レビュー受信トレイの設定の「カードのボタン」にある「保存した検索を追加」で作れます。',
   },
+  auto: {
+    ask: '自動レビューをオンにしますか？ 直接レビューを依頼された PR ごとに、設定したレビュアーのバックグラウンドエージェントが動き、トークンを目立って多く使います。動いている間は、その PR にあなたの 👀 が付きます。',
+    askSettings: '初めてオンにしたときは、続けて自動レビューの設定が開きます。いつでもそこで変えられます。',
+    setupHint: '画面のエージェントの入力欄に依頼を入れ、Claude がこの設定を一つずつ一緒に確認し、選んだ値に変えます。コマンドセンターの「Claude と自動レビューを設定」からもできます',
+    setupAction: '依頼',
+    command: 'レビュー受信トレイ: Claude と自動レビューを設定',
+    done: '自動レビュー完了',
+  },
 }
 
 export const zhCN: PluginWords = {
@@ -407,6 +431,14 @@ export const zhCN: PluginWords = {
   browse: {
     unread: '未读',
     noSearches: '没有已保存的搜索。可在审查收件箱设置的卡片按钮中用“添加已保存的搜索”添加。',
+  },
+  auto: {
+    ask: '开启自动审查？每个直接请你审查的 PR 都会在后台运行一个你设定的审查者智能体，会明显多用 token，运行期间该 PR 上会出现你的 👀。',
+    askSettings: '第一次开启时，接着会打开自动审查设置；之后随时可以在那里修改。',
+    setupHint: '把请求放进屏幕上智能体的输入框，让 Claude 和你逐项过一遍这些设置，并改成你选的值。命令中心里的“和 Claude 一起设置自动审查”也可以',
+    setupAction: '请求',
+    command: '审查收件箱：和 Claude 一起设置自动审查',
+    done: '自动审查完成',
   },
 }
 
@@ -505,6 +537,14 @@ export const zhTW: PluginWords = {
     unread: '未讀',
     noSearches: '沒有已儲存的搜尋。可在審查收件匣設定的卡片按鈕中用「新增已儲存的搜尋」新增。',
   },
+  auto: {
+    ask: '要開啟自動審查嗎？每個直接請你審查的 PR 都會在背景執行一個你設定的審查者代理，會明顯多用 token，執行期間該 PR 上會出現你的 👀。',
+    askSettings: '第一次開啟時，接著會打開自動審查設定；之後隨時可以在那裡修改。',
+    setupHint: '把請求放進畫面上代理的輸入框，讓 Claude 和你逐項看過這些設定，並改成你選的值。命令中心裡的「和 Claude 一起設定自動審查」也可以',
+    setupAction: '請求',
+    command: '審查收件匣：和 Claude 一起設定自動審查',
+    done: '自動審查完成',
+  },
 }
 
 export const es: PluginWords = {
@@ -601,6 +641,14 @@ export const es: PluginWords = {
   browse: {
     unread: 'sin leer',
     noSearches: 'No hay búsquedas guardadas. Añade una con Añadir una búsqueda guardada, en Botones de tarjeta de los ajustes de la bandeja.',
+  },
+  auto: {
+    ask: '¿Activar la revisión automática? Cada pull request que te pide revisión directamente lanza en segundo plano un agente del revisor que elegiste, que gasta bastantes más tokens, y mientras trabaja se ve un 👀 tuyo en el pull request.',
+    askSettings: 'La primera vez se abren después los ajustes de la revisión automática; cámbialos allí cuando quieras.',
+    setupHint: 'Pone una petición en el prompt del agente en pantalla, para que Claude repase contigo estos ajustes uno a uno y cambie lo que elijas. También está en el Centro de comandos, como Configurar la revisión automática con Claude',
+    setupAction: 'Pedir',
+    command: 'Bandeja de revisiones: configurar la revisión automática con Claude',
+    done: 'Revisión automática hecha',
   },
 }
 
@@ -699,6 +747,14 @@ export const ptBR: PluginWords = {
     unread: 'não lida',
     noSearches: 'Nenhuma busca salva. Adicione uma com Adicionar uma busca salva, em Botões do cartão nas configurações da caixa.',
   },
+  auto: {
+    ask: 'Ligar a revisão automática? Cada pull request que pede sua revisão diretamente roda em segundo plano um agente do revisor que você escolheu, que gasta bem mais tokens, e enquanto ele roda aparece um 👀 seu no pull request.',
+    askSettings: 'Na primeira vez, as configurações da revisão automática abrem em seguida; mude-as lá quando quiser.',
+    setupHint: 'Coloca um pedido no prompt do agente na tela, para o Claude repassar estas configurações com você uma a uma e mudar o que você escolher. Também está na Central de comandos, como Configurar a revisão automática com o Claude',
+    setupAction: 'Pedir',
+    command: 'Caixa de revisões: configurar a revisão automática com o Claude',
+    done: 'Revisão automática concluída',
+  },
 }
 
 export const de: PluginWords = {
@@ -796,6 +852,14 @@ export const de: PluginWords = {
     unread: 'ungelesen',
     noSearches: 'Keine gespeicherten Suchen. Mit Gespeicherte Suche hinzufügen unter Kartenschaltflächen in den Einstellungen des Review-Posteingangs eine anlegen.',
   },
+  auto: {
+    ask: 'Automatisches Review einschalten? Jeder Pull Request, der dich direkt um ein Review bittet, startet im Hintergrund einen Agenten des gewählten Reviewers, der deutlich mehr Tokens verbraucht, und solange er läuft, steht ein 👀 von dir am Pull Request.',
+    askSettings: 'Beim ersten Mal öffnen sich danach die Einstellungen des automatischen Reviews; dort kannst du sie jederzeit ändern.',
+    setupHint: 'Legt eine Anfrage in den Prompt des Agenten auf dem Bildschirm, damit Claude diese Einstellungen einzeln mit dir durchgeht und ändert, was du wählst. Auch im Befehlscenter, als Automatisches Review mit Claude einrichten',
+    setupAction: 'Anfragen',
+    command: 'Review-Posteingang: Automatisches Review mit Claude einrichten',
+    done: 'Automatisches Review fertig',
+  },
 }
 
 export const fr: PluginWords = {
@@ -892,5 +956,13 @@ export const fr: PluginWords = {
   browse: {
     unread: 'non lu',
     noSearches: 'Aucune recherche enregistrée. Ajoutez-en une avec Ajouter une recherche enregistrée, dans Boutons de carte des réglages de la boîte.',
+  },
+  auto: {
+    ask: 'Activer la revue automatique ? Chaque pull request qui vous demande directement une revue lance en arrière-plan un agent du relecteur choisi, qui consomme nettement plus de tokens, et tant qu’il tourne, un 👀 de votre part apparaît sur la pull request.',
+    askSettings: 'La première fois, les réglages de la revue automatique s’ouvrent ensuite ; modifiez-les là quand vous voulez.',
+    setupHint: 'Place une demande dans le prompt de l’agent à l’écran, pour que Claude passe ces réglages en revue avec vous un par un et change ce que vous choisissez. Aussi dans le Centre de commandes, comme Configurer la revue automatique avec Claude',
+    setupAction: 'Demander',
+    command: 'Boîte de réception des revues : configurer la revue automatique avec Claude',
+    done: 'Revue automatique terminée',
   },
 }
