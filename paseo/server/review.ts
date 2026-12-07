@@ -1,9 +1,12 @@
 /// <reference types="node" />
+import { existsSync } from 'node:fs'
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
   autoStates,
   type AutoSettings,
+  carried,
   CONTEXT_FILES,
   contentKey,
   contextArgs,
@@ -11,9 +14,15 @@ import {
   createInput,
   deleteReviewArgs,
   diffArgs,
+  ELSEWHERE_MS,
   filesArgs,
+  type GhComment,
   type GhReview,
+  isLockPath,
   jsonLines,
+  LOCK_MS,
+  lockArgs,
+  lockPath,
   MAX_ATTEMPTS,
   MAX_FILES,
   type OpenPr,
@@ -23,14 +32,18 @@ import {
   parseSeverityNames,
   placeFindings,
   type PrFile,
+  readLock,
   replacesPending,
   reviewBody,
+  reviewBodyArgs,
+  reviewCommentsArgs,
   reviewerPrompt,
   reviewerRules,
   reviewProblem,
   reviewsArgs,
   ruleDocPaths,
   runName,
+  siblingRepos,
   sinceArgs,
   stackOf,
   startedToday,
@@ -41,6 +54,7 @@ import { type AutoAction, autoPost, checksHead, headArgs, writeArgs } from '../s
 import type { Gh } from '../shared/fetch'
 import { type Language, MESSAGES } from '../shared/i18n'
 import { itemKey } from '../shared/inbox'
+import { mappedPath, parseRepoPaths } from '../shared/sessions'
 import type { InboxConfig } from '../shared/settings'
 import type { AutoJob, AutoResult, AutoReviewFile, InboxFile, InboxItem, PostedReview } from '../shared/types'
 
@@ -55,10 +69,14 @@ export type Reviewer = (run: {
   tools: InboxConfig['tools']
   maxTurns: number
   check: (answer: AutoResult) => string | undefined
+  // Aborted when the PR got new commits, closed or stopped asking for me: the reviewer stops and gives no answer.
+  signal: AbortSignal
 }) => Promise<{ answer: string } | { error: string; outOfTurns?: true }>
 
 export type ReviewDeps = {
   gh: Gh
+  // Runs git in a folder; false when it fails.
+  git: (cwd: string, args: string[]) => Promise<boolean>
   env: (githubUser: string) => Promise<Record<string, string>>
   config: () => Promise<InboxConfig>
   loadInbox: (config: InboxConfig) => Promise<InboxFile | undefined>
@@ -82,10 +100,15 @@ export type CardAction = { key: string; action: AutoAction | 'run'; sha: string 
 
 // What a finished, failed or skipped run leaves on its job; the run's own fields are cleared.
 // `refused` is why the post the settings ask for did not go out.
-type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'result' | 'staleFrom'> & { posted?: PostedReview; refused?: string }
-const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, staleFrom: undefined }
+type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'result' | 'staleFrom' | 'contentKey' | 'carriedFrom' | 'prev' | 'elsewhere'> & {
+  posted?: PostedReview
+  refused?: string
+}
+const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, staleFrom: undefined, lock: undefined, checkout: undefined, elsewhere: undefined }
 // A run asked for by hand, as the drawer's runAuto asks: it skips the wait, the size limit and the daily limit for this head only, and starts afresh.
-const BY_HAND: Partial<AutoJob> = { ...IDLE, manual: true, attempts: 0, reviewId: undefined, prev: undefined, elsewhere: undefined }
+const BY_HAND: Partial<AutoJob> = { ...IDLE, manual: true, attempts: 0, reviewId: undefined, prev: undefined }
+// What a run holds outside its folder while it runs: my 👀 on the PR and the worktree in my checkout.
+type Held = Pick<AutoJob, 'lock' | 'checkout'>
 
 // A reviewer stopped by its turn limit: the same limit would stop it again, so it is not tried once more.
 class OutOfTurns extends Error {}
@@ -119,9 +142,10 @@ const STACK_READS = 5
 
 // The mod's auto review, run by the Paseo daemon: one review at a time, under the daily limit, by an agent
 // that has every tool of the person's setup. The plugin, not the agent, makes the pending review.
-// shortcut: no 👀 lock, carried review or local checkout yet; the mod still has them.
 export function createAutoReview(deps: ReviewDeps) {
   let isRunning = false
+  // The run going now, stopped when its PR gets new commits, closes or stops asking for me.
+  let current: { key: string; head: string; stop: AbortController } | undefined
   const m = MESSAGES[deps.language]
 
   // Every read-change-write of the state file, the scheduler's and a card's, runs one after another, so neither loses the other's write.
@@ -146,7 +170,55 @@ export function createAutoReview(deps: ReviewDeps) {
       return job?.headSha === head ? { ...file, jobs: { ...file.jobs, [key]: { ...job, ...fields } } } : undefined
     })
 
-  const run = async (config: InboxConfig, item: InboxItem, prev: AutoJob['prev'], isManual: boolean): Promise<Outcome> => {
+  // The 👀 comes off first, so my other machines may review the PR; then the worktree, so my checkout forgets it; then the folder.
+  const removeRun = async (folder: string, held: Held, env: Record<string, string>) => {
+    if (held.lock && isLockPath(held.lock)) await deps.gh(['api', '-X', 'DELETE', held.lock], env).catch(() => undefined)
+    if (held.checkout) await deps.git(held.checkout, ['worktree', 'remove', '--force', join(folder, 'repo')])
+    await rm(folder, { recursive: true, force: true })
+  }
+
+  // My 👀 on the PR, added now or taken over from a machine that stopped an hour ago; no path when the repository takes no reactions, and the run goes ahead.
+  const takeLock = async (item: InboxItem, env: Record<string, string>): Promise<{ path?: string } | { elsewhere: number }> => {
+    const add = async () => readLock(await deps.gh(lockArgs(item), env).catch(() => ''))
+    let lock = await add()
+    if (lock && !lock.isNew && deps.now() - lock.createdAt > LOCK_MS) {
+      // shortcut: two machines taking over the same stale 👀 at once both review; it needs a machine to stop mid-review first
+      await deps.gh(['api', '-X', 'DELETE', lockPath(item, lock.id)], env).catch(() => undefined)
+      lock = await add()
+    }
+    if (lock && !lock.isNew) return { elsewhere: lock.createdAt }
+    return lock ? { path: lockPath(item, lock.id) } : {}
+  }
+
+  // The repository's folder from repoPaths, fetched and checked out at the head inside the run folder; undefined leaves the files GitHub gives.
+  const addCheckout = async (config: InboxConfig, item: InboxItem, folder: string): Promise<string | undefined> => {
+    const path = mappedPath(item.repo, parseRepoPaths(config.repoPaths), homedir())
+    if (path === undefined || !existsSync(path)) return undefined
+    if (!(await deps.git(path, ['fetch', '--quiet', 'origin', `pull/${item.number}/head`]))) return undefined
+    // Detached: nothing in my checkout changes but its list of worktrees. A reviewer held to the run folder gets links as plain files,
+    // so a link the pull request adds cannot point it at a file outside.
+    const links = config.tools === 'all' ? [] : ['-c', 'core.symlinks=false']
+    return (await deps.git(path, [...links, 'worktree', 'add', '--detach', join(folder, 'repo'), item.headSha])) ? path : undefined
+  }
+
+  // My pending review moved from an older commit with the same content: read as it is now (my edits on GitHub kept), deleted, made again on the head.
+  const carry = async (item: InboxItem, prev: NonNullable<AutoJob['prev']>, files: PrFile[], env: Record<string, string>): Promise<Outcome> => {
+    const body = (await deps.gh(reviewBodyArgs(item, prev.reviewId), env)).replace(/\n$/, '')
+    const comments = jsonLines<GhComment>(await deps.gh(reviewCommentsArgs(item, prev.reviewId), env))
+    const create = (head: string) => {
+      const review = carried(body, comments, prev.headSha, head)
+      return deps.gh(createArgs(item), env, createInput(head, review.body, review.comments))
+    }
+    // GitHub takes no second pending review, so the old one goes first; a refused create puts it back where it was.
+    await deps.gh(deleteReviewArgs(item, prev.reviewId), env)
+    const id = await create(item.headSha).catch(async (error: unknown) => {
+      await create(prev.headSha).catch(() => undefined)
+      throw error
+    })
+    return { status: 'done', reviewId: Number(id.trim()), contentKey: contentKey(files), carriedFrom: prev.headSha, prev: undefined, ...(prev.result ? { result: prev.result } : {}) }
+  }
+
+  const run = async (config: InboxConfig, item: InboxItem, prev: AutoJob['prev'], isManual: boolean, signal: AbortSignal): Promise<Outcome> => {
     const key = itemKey(item)
     const head = item.headSha
     const env = await deps.env(config.githubUser)
@@ -156,16 +228,27 @@ export function createAutoReview(deps: ReviewDeps) {
     if ((await deps.gh(headArgs(item), env)).trim() !== head) return { status: undefined }
     // GitHub is asked first: another machine, or the mod, may have reviewed this head already. No model call either way.
     const before = await mine()
+    const files = jsonLines<PrFile>(await deps.gh(filesArgs(item), env))
+    // My pending review on an older commit: carried when the content is unchanged; else, under an auto post setting, the one the
+    // auto review left there is deleted and this head reviewed and posted; else the card offers Review again.
     if (before?.kind === 'pending' && before.commit !== head) {
+      if (prev?.reviewId === before.id && prev.contentKey === contentKey(files)) return await carry(item, prev, files, env)
       if (!replacesPending(config.post, prev, before)) return { status: 'stale', reviewId: before.id, staleFrom: before.commit }
       // GitHub takes one pending review a PR, so the one the older commit stopped goes before this head is reviewed.
       await deps.gh(deleteReviewArgs(item, before.id), env)
     } else if (before) return { status: 'done', ...(before.kind === 'pending' ? { reviewId: before.id } : {}) }
 
-    const files = jsonLines<PrFile>(await deps.gh(filesArgs(item), env))
+    // Another machine of mine, or the mod, reviews it: looked at again in a few minutes, uncounted.
+    const lock = await takeLock(item, env)
+    if ('elsewhere' in lock) return { status: undefined, elsewhere: { since: lock.elsewhere, until: deps.now() + ELSEWHERE_MS } }
     const folder = join(deps.runsDir, runName(key, head))
-    await mkdir(folder, { recursive: true })
+    // Kept on the job before anything can fail, so a daemon that stops mid-run takes it off at its next start.
+    let held: Held = lock.path ? { lock: lock.path } : {}
     try {
+      await setJob(config, key, head, { ...held, contentKey: contentKey(files) })
+      await mkdir(folder, { recursive: true })
+      const checkout = await addCheckout(config, item, folder)
+      if (checkout) await setJob(config, key, head, (held = { ...held, checkout }))
       await writeFile(join(folder, 'pr.diff'), await deps.gh(diffArgs(item), env))
       if (item.reviewedSha && item.reviewedSha !== head) await writeFile(join(folder, 'since.diff'), await deps.gh(sinceArgs(item, item.reviewedSha, head), env))
       // What GitHub will not give is left out; the review goes ahead on the rest.
@@ -173,9 +256,9 @@ export function createAutoReview(deps: ReviewDeps) {
       const context = (
         await Promise.all(CONTEXT_FILES.map(({ name }) => deps.gh(asks[name], env).then(async text => (await writeFile(join(folder, name), text), [name]), () => [])))
       ).flat()
-      // The changed files and the rule documents at the head, read one by one: a shallow fetch, not a checkout.
+      // Without a checkout, the changed files and the rule documents at the head, read one by one: a shallow fetch.
       const description = await readFile(join(folder, 'description.md'), 'utf8').catch(() => '')
-      const wanted = [...new Set([...files.slice(0, MAX_FILES).map(f => f.filename), ...ruleDocPaths(await readFile(join(folder, 'pr.diff'), 'utf8'), description)])]
+      const wanted = checkout ? [] : [...new Set([...files.slice(0, MAX_FILES).map(f => f.filename), ...ruleDocPaths(await readFile(join(folder, 'pr.diff'), 'utf8'), description)])]
       const fetched = await inTurns(
         wanted
           .filter(path => !path.split('/').includes('..'))
@@ -202,11 +285,21 @@ export function createAutoReview(deps: ReviewDeps) {
       const names = parseSeverityNames(config.severityNames, m.auto.severities)
       const check = (answer: AutoResult) => reviewProblem(answer, names)
       const instructions = config.instructions.trim()
+      // My folders of the owner's other repositories, told only to a reviewer that may read outside its run folder.
+      const mapped = parseRepoPaths(config.repoPaths)
+      const repos =
+        config.tools === 'all'
+          ? siblingRepos(item.repo, {}, mapped).flatMap(repo => {
+              const path = mappedPath(repo, mapped, homedir())
+              return path !== undefined && existsSync(path) ? [{ repo, path }] : []
+            })
+          : []
       const facts = {
         folder,
-        hasCheckout: false,
+        hasCheckout: checkout !== undefined,
         hasFiles: fetched.some(Boolean),
         context: [...context, ...(stack ? ['stack.json'] : [])],
+        repos,
         language: m.model.language,
         severities: names,
         ...(instructions ? { instructions } : {}),
@@ -233,6 +326,7 @@ export function createAutoReview(deps: ReviewDeps) {
           tools: config.tools,
           maxTurns: config.maxTurns,
           check,
+          signal,
         })
         if ('error' in out) throw out.outOfTurns ? new OutOfTurns(out.error) : new Error(out.error)
         const answer = parseReview(out.answer)
@@ -249,6 +343,8 @@ export function createAutoReview(deps: ReviewDeps) {
       // A pending review of mine that appeared while the reviewer read is adopted: GitHub allows one a PR.
       const now = await mine()
       if (now) return { status: 'done', result, ...(now.kind === 'pending' ? { reviewId: now.id } : {}) }
+      // A run stopped while it read stores nothing.
+      signal.throwIfAborted()
       const { comments, rest } = placeFindings(files, result.findings, names)
       const body = reviewBody(result.summary, result.findings, rest, head, contentKey(files), names)
       const id = Number((await deps.gh(createArgs(item), env, createInput(head, body, comments))).trim())
@@ -266,7 +362,7 @@ export function createAutoReview(deps: ReviewDeps) {
       const verdict = post === 'post-comment' ? 'comment' : result.verdict
       return { status: 'closed', reviewId: undefined, result: undefined, posted: { repo: item.repo, number: item.number, title: item.title, url: item.url, verdict, at: deps.now() } }
     } finally {
-      await rm(folder, { recursive: true, force: true })
+      await removeRun(folder, held, env)
     }
   }
 
@@ -277,11 +373,16 @@ export function createAutoReview(deps: ReviewDeps) {
     // Only a list that was read whole: a failed fetch's lists may miss a PR and drop its job.
     if (inbox?.fetchedAt === undefined || inbox.error !== undefined) return
     const now = deps.now()
+    const left: [string, AutoJob][] = []
     const picked = await serial(async () => {
       const file = trackHeads((await deps.loadAuto(config)) ?? { jobs: {} }, inbox.items, now)
       file.enabledAt ??= now
-      // A run the daemon left when it stopped goes back to the front of the queue, not counted as an attempt.
-      for (const [key, job] of Object.entries(file.jobs)) if (job.status === 'running') file.jobs[key] = { ...job, ...IDLE, manual: true }
+      // A run the daemon left when it stopped goes back to the front of the queue, not counted as an attempt; what it held is taken off below.
+      for (const [key, job] of Object.entries(file.jobs))
+        if (job.status === 'running') {
+          left.push([key, job])
+          file.jobs[key] = { ...job, ...IDLE, manual: true }
+        }
       const key = nextJob(autoStates(file, inbox.items, autoSettings(config), now))
       const item = inbox.items.find(i => itemKey(i) === key)
       if (key === undefined || item === undefined) return void (await deps.saveAuto(config, file))
@@ -289,25 +390,36 @@ export function createAutoReview(deps: ReviewDeps) {
       await deps.saveAuto(config, { ...file, jobs: { ...file.jobs, [key]: { ...job, status: 'running', startedAt: now } } })
       return { key, item, job }
     })
+    if (left.length > 0) {
+      const env = await deps.env(config.githubUser)
+      for (const [key, job] of left) await removeRun(join(deps.runsDir, runName(key, job.headSha)), job, env)
+    }
     if (picked === undefined) return
     const { key, item, job } = picked
 
-    const outcome = await run(config, item, job.prev, job.manual === true).catch((error: unknown): Outcome => {
-      const attempts = (job.attempts ?? 0) + 1
-      const message = error instanceof Error ? error.message : String(error)
-      console.error(`[review-inbox] auto review of ${key} failed (attempt ${attempts}):`, message)
-      // The turn limit would stop it again, so the card says which setting allows more and waits for Try again.
-      if (error instanceof OutOfTurns) return { status: 'failed', attempts, error: m.auto.turnLimitSettings(config.maxTurns) }
-      // Once more while attempts remain, else the job says why; either way the job keeps the reason.
-      return attempts < MAX_ATTEMPTS ? { status: undefined, attempts, error: message } : { status: 'failed', attempts, error: message }
-    })
+    const stop = new AbortController()
+    current = { key, head: item.headSha, stop }
+    const outcome = await run(config, item, job.prev, job.manual === true, stop.signal)
+      .catch((error: unknown): Outcome | undefined => {
+        if (stop.signal.aborted) return undefined
+        const attempts = (job.attempts ?? 0) + 1
+        const message = error instanceof Error ? error.message : String(error)
+        console.error(`[review-inbox] auto review of ${key} failed (attempt ${attempts}):`, message)
+        // The turn limit would stop it again, so the card says which setting allows more and waits for Try again.
+        if (error instanceof OutOfTurns) return { status: 'failed', attempts, error: m.auto.turnLimitSettings(config.maxTurns) }
+        // Once more while attempts remain, else the job says why; either way the job keeps the reason.
+        return attempts < MAX_ATTEMPTS ? { status: undefined, attempts, error: message } : { status: 'failed', attempts, error: message }
+      })
+      .finally(() => (current = undefined))
+    // Stopped: its job went with the new head, the closed PR or the withdrawn request, and nothing of the run is stored.
+    if (outcome === undefined || stop.signal.aborted) return
     const { posted, refused, ...fields } = outcome
     await setJob(config, key, item.headSha, { ...IDLE, ...fields })
     if (posted) await edit(config, file => ({ ...file, posted: [...(file.posted ?? []), posted] }))
     // A review the reviewer wrote is announced; a head already reviewed or a failed run is not, as in the drawer.
     const text = posted
       ? m.auto.posted(m.auto.verdicts[posted.verdict])
-      : fields.result && (refused === undefined ? m.auto.finished(m.auto.verdicts[fields.result.verdict]) : m.auto.postFailed(refused))
+      : fields.result && !fields.carriedFrom && (refused === undefined ? m.auto.finished(m.auto.verdicts[fields.result.verdict]) : m.auto.postFailed(refused))
     if (text) await deps.announce?.(item, text).catch(error => console.error('[review-inbox] notice failed:', error))
   }
 
@@ -348,9 +460,26 @@ export function createAutoReview(deps: ReviewDeps) {
     }
   }
 
-  // Ticks that come while a review runs are skipped: one review at a time.
+  // A run whose PR got a new head, closed or stopped asking for me loses its job, as the drawer's fetch drops it, and its reviewer is stopped.
+  // Read from the inbox file, so it is noticed within a refresh of the change.
+  const watch = async () => {
+    const running = current
+    if (running === undefined) return
+    const config = await deps.config()
+    const inbox = await deps.loadInbox(config)
+    if (inbox?.fetchedAt === undefined || inbox.error !== undefined) return
+    const isLost = await serial(async () => {
+      const next = trackHeads((await deps.loadAuto(config)) ?? { jobs: {} }, inbox.items, deps.now())
+      if (next.jobs[running.key]?.headSha === running.head) return false
+      await deps.saveAuto(config, next)
+      return true
+    })
+    if (isLost) running.stop.abort()
+  }
+
+  // Ticks that come while a review runs only check whether it should stop: one review at a time.
   const tick = async (): Promise<void> => {
-    if (isRunning) return
+    if (isRunning) return watch()
     isRunning = true
     try {
       await step()

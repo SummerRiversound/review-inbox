@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createAutoReview, type Reviewer } from '../server/review'
-import { SUBMIT_TOOL } from '../shared/autoreview'
+import { autoStates, contentKey, marker, SUBMIT_TOOL } from '../shared/autoreview'
 import type { Gh } from '../shared/fetch'
 import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
 import type { AutoReviewFile, InboxItem } from '../shared/types'
@@ -55,13 +55,14 @@ writeFileSync(join(playbook, 'references', 'labels.md'), 'labels')
 // A reviewer during whose read the PR gets the new head `newer`.
 const pushedDuring = (reviewer: Reviewer, heads: Record<number, string>): Reviewer => async run => ((heads[1] = 'newer'), reviewer(run))
 
-function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewer: Reviewer, start?: AutoReviewFile) {
+function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewer: Reviewer, start?: AutoReviewFile, git: (cwd: string, args: string[]) => Promise<boolean> = async () => false) {
   let now = Date.parse('2026-11-10T09:00:00Z')
   let auto = start
   const told: string[] = []
   const runsDir = mkdtempSync(join(tmpdir(), 'review-inbox-runs-'))
   const { tick, act } = createAutoReview({
     gh,
+    git,
     env: async () => ({}),
     config: async () => ({ ...DEFAULT_CONFIG, autoReview: true, settleMinutes: 0, ...config }),
     loadInbox: async () => ({ items, fetchedAt: now }),
@@ -298,7 +299,10 @@ test('left pending, nothing is posted', async () => {
 test('under an auto post setting, the pending review a moved head stopped is replaced by a review of the new head, and that one is posted', async () => {
   const items = [item(1)]
   const heads: Record<number, string> = {}
-  const { gh, created, posted, deleted } = github({}, heads)
+  const { gh: base, created, posted, deleted } = github({}, heads)
+  // The new head changes the content, so the review is not carried to it.
+  const gh: Gh = async (args, env, stdin) =>
+    heads[1] === 'newer' && args.join(' ').includes('/files') ? `${JSON.stringify({ filename: 'a.ts', patch: '@@ -0,0 +1,1 @@\n+z' })}\n` : base(args, env, stdin)
   const { reviewer, runs } = reviewerSaying({ answer: CHANGES })
   const s = setup(items, { post: 'verdict' }, gh, pushedDuring(reviewer, heads))
   await s.tick()
@@ -519,4 +523,239 @@ test('the reviewer is started with the turns and tools set, and one that runs ou
   assert.equal(job.status, 'failed')
   assert.equal(job.error, 'the reviewer used all 60 turns before it answered; Turns in the auto review settings allows more')
   assert.equal(created.length, 0)
+})
+
+const NOW = Date.parse('2026-11-10T09:00:00Z')
+// GitHub's answer to my 👀, one `locks` entry an add: 201 when this add put it there, 200 with the one already there. `calls` keeps each add and removal.
+function locking(base: Gh, locks: { status: number; id: number; at: number }[], calls: string[]): Gh {
+  return async (args, env, stdin) => {
+    const call = args.join(' ')
+    if (call.startsWith('api -i -X POST repos/o/r/issues/1/reactions -f content=eyes')) {
+      calls.push('add')
+      const lock = locks.shift()!
+      return `HTTP/2.0 ${lock.status} OK\nContent-Type: application/json\n\n${JSON.stringify({ id: lock.id, created_at: new Date(lock.at).toISOString() })}\n`
+    }
+    if (call.startsWith('api -X DELETE repos/o/r/issues/')) return calls.push(call), '{}'
+    return base(args, env, stdin)
+  }
+}
+
+test('a review that starts puts my 👀 on the PR, kept on its job while it runs, and takes it off when the review is stored or fails', async () => {
+  for (const answer of [{ answer: ANSWER }, { error: 'the reviewer stopped (error)' }]) {
+    const calls: string[] = []
+    const held: (string | undefined)[] = []
+    let s: ReturnType<typeof setup>
+    const reviewer: Reviewer = async () => (held.push(s.auto().jobs['o/r#1']!.lock), answer)
+    s = setup([item(1)], {}, locking(github().gh, [{ status: 201, id: 3, at: NOW }], calls), reviewer)
+    await s.tick()
+    assert.deepEqual(held, ['repos/o/r/issues/1/reactions/3'])
+    assert.deepEqual(calls, ['add', 'api -X DELETE repos/o/r/issues/1/reactions/3'])
+    assert.equal(s.auto().jobs['o/r#1']!.lock, undefined)
+  }
+})
+
+test("another machine's 👀 from within the hour leaves the PR to it: no review here, the card says it runs there, and it is looked at again after five minutes", async () => {
+  const calls: string[] = []
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], {}, locking(github().gh, [{ status: 200, id: 3, at: NOW - 10 * 60_000 }, { status: 201, id: 4, at: NOW }], calls), reviewer)
+  await s.tick()
+  assert.equal(runs.length, 0)
+  assert.deepEqual(calls, ['add'])
+  assert.deepEqual(s.auto().jobs['o/r#1']!.elsewhere, { since: NOW - 10 * 60_000, until: NOW + 5 * 60_000 })
+  const settings = { isOn: true, daily: 5, large: true, backlog: true, settleMs: 0 }
+  assert.deepEqual(autoStates(s.auto(), [item(1)], settings, NOW)['o/r#1'], { kind: 'running', since: NOW - 10 * 60_000 })
+  await s.tick()
+  assert.equal(runs.length, 0)
+
+  s.later(5 * 60_000)
+  await s.tick()
+  assert.equal(runs.length, 1)
+  assert.equal(s.auto().jobs['o/r#1']!.elsewhere, undefined)
+})
+
+test('a 👀 older than the hour, left by a machine that stopped mid-review, is taken over and the review runs here', async () => {
+  const calls: string[] = []
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], {}, locking(github().gh, [{ status: 200, id: 3, at: NOW - 2 * 60 * 60_000 }, { status: 201, id: 4, at: NOW }], calls), reviewer)
+  await s.tick()
+  assert.equal(runs.length, 1)
+  assert.deepEqual(calls, ['add', 'api -X DELETE repos/o/r/issues/1/reactions/3', 'add', 'api -X DELETE repos/o/r/issues/1/reactions/4'])
+})
+
+test('a run the daemon left when it stopped has its 👀 and worktree taken off before the review starts again', async () => {
+  const calls: string[] = []
+  const git = async (cwd: string, args: string[]) => (calls.push(`${cwd} ${args.join(' ')}`), false)
+  const { reviewer, runs } = reviewerSaying()
+  const left: AutoReviewFile = { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status: 'running', startedAt: 1, lock: 'repos/o/r/issues/1/reactions/3', checkout: '/src/r' } } }
+  const s = setup([item(1)], {}, locking(github().gh, [{ status: 201, id: 4, at: NOW }], calls), reviewer, left, git)
+  await s.tick()
+  assert.equal(runs.length, 1)
+  assert.deepEqual(calls.slice(0, 3), ['api -X DELETE repos/o/r/issues/1/reactions/3', `/src/r worktree remove --force ${join(s.runsDir, 'o-r-1-head1', 'repo')}`, 'add'])
+})
+
+const PATCH_FILES = [{ filename: 'a.ts', patch: '@@ -0,0 +1,2 @@\n+x\n+y' }]
+const CARRIED = { verdict: 'request-changes' as const, summary: 'One bug.', findings: [{ severity: 'major' as const, path: 'a.ts', line: 2, body: 'mine' }] }
+// GitHub with my pending review 6 on the commit `old`, as I edited it there: its body, a comment on a line and one on a whole file.
+function pendingOnOld(refuse = false) {
+  const base = github({ 1: [{ id: 6, state: 'PENDING', commit_id: 'old', login: 'me' }] })
+  const gh: Gh = async (args, env, stdin) => {
+    const call = args.join(' ')
+    if (call === 'api repos/o/r/pulls/1/reviews/6 --jq .body') return `Edited on GitHub.\n\n${marker('old', 'k')}\n`
+    if (call.startsWith('api --paginate repos/o/r/pulls/1/reviews/6/comments')) return `${JSON.stringify({ path: 'a.ts', position: 2, body: '**major** mine' })}\n${JSON.stringify({ path: 'b.ts', position: null, body: 'whole file' })}\n`
+    if (refuse && call.startsWith('api -X POST repos/o/r/pulls/1/reviews --input') && JSON.parse(stdin!).commit_id === 'head1') throw new Error('Unprocessable Entity')
+    return base.gh(args, env, stdin)
+  }
+  return { ...base, gh }
+}
+const prevOn = (key: string) => ({ jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, prev: { headSha: 'old', reviewId: 6, contentKey: key, result: CARRIED } } } })
+
+test('a rebase with the same content carries my pending review to the new head, edits kept, with no model call and no notice', async () => {
+  const g = pendingOnOld()
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], {}, g.gh, reviewer, prevOn(contentKey(PATCH_FILES)))
+  await s.tick()
+
+  assert.equal(runs.length, 0)
+  assert.deepEqual(g.deleted, ['api -X DELETE repos/o/r/pulls/1/reviews/6'])
+  assert.equal(g.created[0]!.input.commit_id, 'head1')
+  assert.deepEqual(g.created[0]!.input.comments, [{ path: 'a.ts', position: 2, body: '**major** mine' }])
+  assert.equal(g.created[0]!.input.body, `Edited on GitHub.\n\n${marker('head1', 'k')}\n\n- \`b.ts\` whole file`)
+  const job = s.auto().jobs['o/r#1']!
+  assert.deepEqual([job.status, job.reviewId, job.carriedFrom, job.prev, s.auto().started], ['done', 77, 'old', undefined, undefined])
+  const settings = { isOn: true, daily: 5, large: true, backlog: true, settleMs: 0 }
+  assert.deepEqual(autoStates(s.auto(), [item(1)], settings, NOW)['o/r#1'], { kind: 'done', result: CARRIED, reviewId: 77, carriedFrom: 'old' })
+  assert.deepEqual(s.told, [])
+})
+
+test('new content since my pending review leaves it where it is and the card offers Review again', async () => {
+  const g = pendingOnOld()
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], {}, g.gh, reviewer, prevOn('other'))
+  await s.tick()
+  assert.equal(runs.length + g.created.length + g.deleted.length, 0)
+  assert.deepEqual([s.auto().jobs['o/r#1']!.status, s.auto().jobs['o/r#1']!.staleFrom], ['stale', 'old'])
+})
+
+test('a carry GitHub refuses puts my pending review back on its commit, and the job keeps why', async () => {
+  const g = pendingOnOld(true)
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], {}, g.gh, reviewer, prevOn(contentKey(PATCH_FILES)))
+  await s.tick()
+  assert.equal(runs.length, 0)
+  assert.deepEqual(g.created.map(c => [c.input.commit_id, c.input.body]), [['old', `Edited on GitHub.\n\n${marker('old', 'k')}\n\n- \`b.ts\` whole file`]])
+  assert.deepEqual([s.auto().jobs['o/r#1']!.attempts, s.auto().jobs['o/r#1']!.error], [1, 'Unprocessable Entity'])
+})
+
+test('with the repository folder known, the reviewer reads a detached worktree at the head inside its run folder, removed when the run ends either way', async () => {
+  const repo = mkdtempSync(join(tmpdir(), 'review-inbox-repo-'))
+  for (const [tools, answer] of [['read', { answer: ANSWER }], ['all', { error: 'the review took longer than 30 minutes' }]] as const) {
+    const calls: string[] = []
+    const git = async (cwd: string, args: string[]) => {
+      calls.push([cwd === repo ? 'repo' : cwd, ...args].join(' '))
+      if (args.includes('add')) mkdirSync(args.at(-2)!, { recursive: true })
+      return true
+    }
+    const base = github()
+    const fetched: string[] = []
+    const gh: Gh = async (args, env, stdin) => (args.join(' ').includes('/contents/') && fetched.push(args.join(' ')), base.gh(args, env, stdin))
+    const seen: { prompt: string; folder: string; isThere: boolean; checkout?: string }[] = []
+    let s: ReturnType<typeof setup>
+    const reviewer: Reviewer = async run => (seen.push({ prompt: run.prompt, folder: run.folder, isThere: existsSync(join(run.folder, 'repo')), checkout: s.auto().jobs['o/r#1']!.checkout }), answer)
+    s = setup([item(1)], { tools, repoPaths: `o/r=${repo}, o/api=${repo}` }, gh, reviewer, undefined, git)
+    await s.tick()
+
+    const [run] = seen
+    const worktree = join(run!.folder, 'repo')
+    const add = tools === 'read' ? `repo -c core.symlinks=false worktree add --detach ${worktree} head1` : `repo worktree add --detach ${worktree} head1`
+    assert.deepEqual(calls, ['repo fetch --quiet origin pull/1/head', add, `repo worktree remove --force ${worktree}`])
+    assert.deepEqual([run!.isThere, run!.checkout], [true, repo])
+    assert.ok(run!.prompt.includes(`The code at the head commit is in ${run!.folder}/repo/.`))
+    assert.deepEqual(fetched, [])
+    // A locked reviewer reads only its run folder, so it is told of no other folder.
+    if (tools === 'read') assert.doesNotMatch(run!.prompt, /sibling repositories/)
+    else assert.ok(run!.prompt.includes(`My working copies of its sibling repositories, on whatever branch I left them and possibly behind: o/api at ${repo}.`))
+    assert.equal(existsSync(run!.folder), false)
+    assert.equal(s.auto().jobs['o/r#1']!.checkout, undefined)
+  }
+})
+
+test('without a usable folder the reviewer gets the files fetched from GitHub: none named, one missing, or a checkout git refuses', async () => {
+  const repo = mkdtempSync(join(tmpdir(), 'review-inbox-repo-'))
+  for (const [repoPaths, expected] of [['', []], ['o/r=/nowhere/r', []], [`o/r=${repo}`, ['fetch --quiet origin pull/1/head']]] as const) {
+    const calls: string[] = []
+    const git = async (_cwd: string, args: string[]) => (calls.push(args.join(' ')), false)
+    const { reviewer, runs } = reviewerSaying()
+    await setup([item(1)], { repoPaths }, github().gh, reviewer, undefined, git).tick()
+    assert.deepEqual(calls, expected)
+    assert.match(runs[0]!.prompt, /Only the diff is here/)
+  }
+})
+
+// A reviewer that reads until it is stopped; `begun` settles once it started.
+function readingUntilStopped() {
+  let started = () => {}
+  const begun = new Promise<void>(resolve => (started = resolve))
+  const reviewer: Reviewer = run =>
+    new Promise(resolve => {
+      started()
+      run.signal.addEventListener('abort', () => resolve({ error: 'the review was stopped' }))
+    })
+  return { reviewer, begun }
+}
+
+test('a running review stops when its PR gets a new commit, or closes or stops asking for me: nothing is stored, and its 👀 and run folder go', async () => {
+  for (const change of ['new head', 'gone'] as const) {
+    const items = [item(1)]
+    const calls: string[] = []
+    const base = github()
+    const { reviewer, begun } = readingUntilStopped()
+    const s = setup(items, { post: 'verdict' }, locking(base.gh, [{ status: 201, id: 3, at: NOW }], calls), reviewer)
+    const running = s.tick()
+    await begun
+    if (change === 'new head') items[0] = item(1, { headSha: 'newer' })
+    else items.pop()
+    await s.tick()
+    await running
+
+    assert.equal(base.created.length + base.posted.length, 0)
+    assert.deepEqual(calls, ['add', 'api -X DELETE repos/o/r/issues/1/reactions/3'])
+    assert.deepEqual(s.auto().jobs['o/r#1'], change === 'new head' ? { headSha: 'newer', firstSeenAt: NOW } : undefined)
+    assert.deepEqual(readdirSync(s.runsDir), [])
+    assert.deepEqual(s.told, [])
+  }
+})
+
+test('a tick while the PR is unchanged leaves the running review alone', async () => {
+  const items = [item(1)]
+  let stopped = false
+  let finish = () => {}
+  const reviewer: Reviewer = run =>
+    new Promise(resolve => {
+      run.signal.addEventListener('abort', () => (stopped = true))
+      finish = () => resolve({ answer: ANSWER })
+    })
+  const s = setup(items, {}, github().gh, reviewer)
+  const running = s.tick()
+  await new Promise(r => setTimeout(r, 20))
+  await s.tick()
+  finish()
+  await running
+  assert.equal(stopped, false)
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+})
+
+test('an answer that comes after its run was stopped is never stored', async () => {
+  const items = [item(1)]
+  const base = github()
+  let s: ReturnType<typeof setup>
+  const reviewer: Reviewer = async () => {
+    items[0] = item(1, { headSha: 'newer' })
+    await s.tick()
+    return { answer: ANSWER }
+  }
+  s = setup(items, {}, base.gh, reviewer)
+  await s.tick()
+  assert.equal(base.created.length, 0)
+  assert.deepEqual(s.auto().jobs['o/r#1'], { headSha: 'newer', firstSeenAt: NOW })
+  assert.deepEqual(s.told, [])
 })

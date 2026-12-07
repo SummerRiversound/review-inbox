@@ -11,6 +11,8 @@ import type { Reviewer } from './review'
 
 // A review given up on after this long; its agent is archived, which stops it.
 const RUN_MS = 30 * 60_000
+// Said by a run stopped because its PR got new commits, closed or stopped asking for me; it is never stored.
+const STOPPED = 'the review was stopped'
 const DENIED = 'Nobody can answer a permission request during an auto review. Do without it and finish the review.'
 // A helper the reviewer starts is not waited for, and the harness's own findings tool is not this review's answer.
 const HIDDEN = ['Agent', 'Task', 'ReportFindings']
@@ -100,6 +102,8 @@ export const paseoReviewer =
     const api = paseo()
     if (api === undefined) return { error: 'Paseo is not connected yet' }
     if (run.provider !== 'claude' && !run.provider.startsWith('claude/')) return { error: ONLY_CLAUDE }
+    if (run.signal.aborted) return { error: STOPPED }
+    const stopped = new Promise<'stopped'>(resolve => run.signal.addEventListener('abort', () => resolve('stopped'), { once: true }))
     const name = basename(run.folder)
     const slot: Waiting = { check: run.check }
     waiting.set(name, slot)
@@ -116,7 +120,11 @@ export const paseoReviewer =
         for (;;) {
           const left = deadline - Date.now()
           if (left <= 0) return { error: 'the review took longer than 30 minutes' }
-          const done = await agent.waitForFinish(left)
+          // A stop does not wait for the turn: the agent is archived below, which ends it.
+          const finish = agent.waitForFinish(left)
+          finish.catch(() => undefined)
+          const done = run.signal.aborted ? 'stopped' : await Promise.race([finish, stopped])
+          if (done === 'stopped') return { error: STOPPED }
           if (slot.answer) return { answer: JSON.stringify(slot.answer) }
           if (done.status === 'idle') return done.lastMessage ? { answer: done.lastMessage } : { error: 'the reviewer gave no answer' }
           if (done.status !== 'permission') {

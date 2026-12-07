@@ -2,7 +2,7 @@ import type { PluginHandlerContext, PluginServerContext } from '@getpaseo/plugin
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { paseoReviewer, reviewTools } from './server/agent'
-import { gh, ghEnv } from './server/gh'
+import { gh, ghEnv, git } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { createAnnouncer, type Notice } from './server/notify'
 import { actionsPath, LANGUAGE, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown } from './server/store'
@@ -53,7 +53,7 @@ export default function contribute(server: PluginServerContext) {
   // shortcut: auto review waits for the first RPC or hook after the plugin starts; Paseo in use always sends one.
   let api: PluginHandlerContext['paseo'] | undefined
   const keep = (paseo: PluginHandlerContext['paseo']) => void (api ??= paseo)
-  const review = createAutoReview({ gh, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE, ...(announcer ? { announce: announcer.reviewed } : {}) })
+  const review = createAutoReview({ gh, git, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE, ...(announcer ? { announce: announcer.reviewed } : {}) })
   const startReview = () => void review.tick().catch(error => console.error('[review-inbox] auto review failed:', error))
   const tick = () => {
     fetch(false)
