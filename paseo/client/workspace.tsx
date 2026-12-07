@@ -2,6 +2,7 @@ import { openExternalUrl, type PluginButtonContentProps, type PluginButtonRegist
 import { WorkspaceRowBadge, type WorkspaceRowBadgeTone } from '@getpaseo/plugin/client/ui'
 import { useEffect } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
+import { plainLine } from '../shared/display'
 import type { Messages } from '../shared/i18n'
 import { hasRequest, waitingDays } from '../shared/inbox'
 import { prOfWorkspace, type ReviewSignal, reviewSignal } from '../shared/link'
@@ -57,7 +58,7 @@ function ReviewPopover(props: PluginButtonContentProps & { client: PluginClientC
             <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>
               {[r.by, m.card.ago(waitingDays(r.at, now)), r.verdict ? verdicts[r.verdict] : ''].filter(Boolean).join(' · ')}
             </Text>
-            {r.body ? <Text style={{ color: c.foreground, fontSize: 12, marginTop: 2 }}>{r.body}</Text> : null}
+            {r.body && plainLine(r.body) ? <Text style={{ color: c.foreground, fontSize: 12, marginTop: 2 }}>{plainLine(r.body)}</Text> : null}
           </View>
         ))}
       </ScrollView>

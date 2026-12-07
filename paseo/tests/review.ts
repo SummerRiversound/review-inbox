@@ -8,6 +8,7 @@ import { autoStates, contentKey, marker, SUBMIT_TOOL } from '../shared/autorevie
 import type { Gh } from '../shared/fetch'
 import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
 import type { AutoReviewFile, InboxItem } from '../shared/types'
+import { postedOf } from '../shared/view'
 
 const DAY = 86_400_000
 const item = (n: number, over: Partial<InboxItem> = {}): InboxItem => ({
@@ -790,6 +791,25 @@ test('the settings open by themselves only the first time the switch turns auto 
   assert.equal(await s.setup(), true)
   assert.equal(await s.setup(), false)
   assert.equal(s.auto().setupAt, Date.parse('2026-11-10T09:00:00Z'))
+})
+
+test('a long posted history from before Auto review done counts as checked on the first start, and the reviews posted after it are listed', async () => {
+  // 262 posts over a week, up to 6 on one PR and some PRs both approved and asked for changes, written before the group was there.
+  const history = JSON.parse(readFileSync(new URL('./fixtures/long-posted-history.json', import.meta.url), 'utf8')) as AutoReviewFile
+  assert.equal(history.posted?.length, 262)
+  const { gh } = github()
+  const s = setup([item(1)], { post: 'verdict' }, gh, reviewerSaying({ answer: CHANGES }).reviewer, history)
+  await s.startDone()
+  assert.equal('posted' in s.auto(), false)
+  assert.equal(s.auto().postedFrom, Date.parse('2026-11-10T09:00:00Z'))
+  assert.equal(s.auto().enabledAt, history.enabledAt)
+  assert.deepEqual(postedOf(s.auto()), [])
+  // A later start leaves the group as it is.
+  await s.tick()
+  s.later(60_000)
+  await s.startDone()
+  assert.equal(s.auto().postedFrom, Date.parse('2026-11-10T09:00:00Z'))
+  assert.deepEqual(postedOf(s.auto()).map(p => [p.number, p.verdict]), [[1, 'request-changes']])
 })
 
 test('Check all takes the posted reviews it showed out of Auto review done, and one posted since stays', async () => {

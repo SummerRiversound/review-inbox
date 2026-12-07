@@ -1,7 +1,7 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxView } from '../shared/rpc'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, seenRpc, threadRpc } from '../shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, threadRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -81,4 +81,11 @@ export const useAutoCheck = () => {
 export const useAutoSetup = () => {
   const setup = useRpc(autoSetupRpc)
   return () => setup({})
+}
+
+// The repositories the daemon's workspace folders hold by their git remotes, read once per set of folders.
+export const usePlaces = (dirs: string[]) => {
+  const read = useRpc(placesRpc)
+  const key = [...new Set(dirs)].sort()
+  return useQuery({ queryKey: ['review-inbox', 'places', key], queryFn: () => read({ dirs: key }).then(out => out.places), staleTime: Infinity, enabled: key.length > 0 })
 }

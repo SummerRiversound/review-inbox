@@ -1,5 +1,6 @@
 import { defineRpc, defineSubscription } from '@getpaseo/plugin'
 import { z } from 'zod'
+import type { Places } from './link'
 import type { InboxConfig } from './settings'
 import type { Actions, Activity, AutoState, Capped, GroupResult, InboxItem, IssueItem, MyPr, Note, PostedReview, Settling } from './types'
 
@@ -99,6 +100,14 @@ export const threadRpc = defineRpc({
 
 // Check all on Auto review done: the posted reviews it showed, by when each was posted, leave the group; one posted since stays.
 export const autoCheckRpc = defineRpc({ name: 'inbox.auto-check', input: z.object({ ats: z.array(z.number()) }), output: z.object({}) })
+
+// The GitHub repositories the Paseo workspace folders named hold, by their git remotes, and the main checkout each is a worktree of; a
+// folder that holds none, or is not a git checkout, is left out.
+export const placesRpc = defineRpc({
+  name: 'inbox.places',
+  input: z.object({ dirs: z.array(z.string().min(1).max(4096)).max(500) }),
+  output: z.object({ places: z.custom<Places>() }),
+})
 
 // Auto review was just turned on from the panel: `first` is true the first time ever, when the settings open by themselves.
 export const autoSetupRpc = defineRpc({ name: 'inbox.auto-setup', input: z.object({}), output: z.object({ first: z.boolean() }) })

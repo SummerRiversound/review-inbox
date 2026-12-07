@@ -24,6 +24,8 @@ export default function contribute(client: PluginClientContext) {
       id: 'open-inbox',
       title,
       icon: 'Inbox',
+      // The English name finds it in any language, as the other three items' keywords do.
+      keywords: ['review inbox'],
       context: 'workspace',
       onSelect({ openPanel }) {
         openPanel('inbox', { location: 'explorer' })

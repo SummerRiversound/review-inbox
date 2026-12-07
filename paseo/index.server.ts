@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { paseoReviewer } from './server/agent'
-import { gh, ghEnv, git } from './server/gh'
+import { gh, ghEnv, git, gitOut } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { createAnnouncer, type Notice } from './server/notify'
 import { actionsPath, languageOf, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, loadStyle, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown, saveStyle } from './server/store'
 import { createDirect } from './server/direct'
 import { createNotes } from './server/notes'
+import { createPlaces } from './server/places'
 import { createThreads } from './server/threads'
 import { autoSettings, createAutoReview } from './server/review'
 import { findSkill } from './server/skills'
@@ -23,7 +24,7 @@ import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { parseActions } from './shared/actions'
 import { searchGroups } from './shared/searches'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, threadRpc } from './shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, threadRpc } from './shared/rpc'
 import { repoFolders } from './shared/sessions'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { learnedStyle } from './shared/style'
@@ -145,6 +146,9 @@ export default function contribute(server: PluginServerContext) {
   server.handle(noteRpc, input => notes.note(input))
   server.handle(threadRpc, async ({ id, action, undo }) => (undo ? threads.undo(id) : threads.press(id, action), {}))
   server.handle(buttonsRpc, async () => ({ path: actionsPath(), actions: parseActions(await loadActions()) }))
+  // A workspace is matched to its repository by its git remotes, read on the daemon machine where its folder is.
+  const places = createPlaces({ git: gitOut, home: homedir() })
+  server.handle(placesRpc, async ({ dirs }) => ({ places: await places(dirs) }))
   server.handle(autoCheckRpc, async ({ ats }) => (await review.check(ats), {}))
   server.handle(autoSetupRpc, async () => ({ first: await review.setup() }))
   server.handle(seenRpc, async () => (await saveSeen(await config(), Date.now()), {}))
@@ -164,6 +168,7 @@ export default function contribute(server: PluginServerContext) {
     wasOn = isOn ?? wasOn
   })
   void config().then(c => ((seen ??= lists(c)), (wasOn ??= c.autoReview)))
+  void review.startDone().catch(error => console.error('[review-inbox] auto review file failed:', error))
   const timer = setInterval(tick, TICK_MS)
   tick()
 
