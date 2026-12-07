@@ -118,8 +118,8 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
 }
 type Styles = ReturnType<typeof styles>
 
-// The auto-review line of a review card, as the mod words it; nothing for a card auto review leaves alone.
-function autoLine(state: AutoState | undefined, m: Messages, now: number): { text: string; tone: Tone } | undefined {
+// The auto-review line of a review card, as the mod words it; nothing for a card auto review leaves alone. `note` is the dim line under it.
+function autoLine(state: AutoState | undefined, m: Messages, now: number): { text: string; tone: Tone; note?: string } | undefined {
   if (state === undefined) return undefined
   switch (state.kind) {
     case 'running':
@@ -129,7 +129,9 @@ function autoLine(state: AutoState | undefined, m: Messages, now: number): { tex
       // The mod's line: the verdict it suggests, the findings by severity, and the tokens it took.
       const counts = severityCounts(state.result.findings).map(c => `${c.count} ${m.auto.severities[c.severity]}`)
       const head = [m.auto.suggests(m.auto.verdicts[state.result.verdict]), counts.length > 0 ? counts.join(', ') : m.auto.noFindings, state.tokens ? m.auto.tokens(Math.round(state.tokens / 1000)) : '']
-      return { text: head.filter(Boolean).join(' · '), tone: state.result.verdict === 'request-changes' ? 'error' : state.result.verdict === 'approve' ? 'success' : 'suggestion' }
+      const tone = state.result.verdict === 'request-changes' ? 'error' : state.result.verdict === 'approve' ? 'success' : 'suggestion'
+      // A review moved to a new head with the same content, by no model call, says where from.
+      return { text: head.filter(Boolean).join(' · '), tone, ...(state.carriedFrom ? { note: m.auto.carried(state.carriedFrom.slice(0, 7)) } : {}) }
     case 'stale':
       return { text: m.auto.stale(state.from.slice(0, 7)), tone: 'warning' }
     case 'failed':
@@ -565,6 +567,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
             <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(item.url)} />
           </View>
           {auto ? <View style={s.auto}><View style={s.dot(toneColor(c, auto.tone))} /><Text style={s.autoText(auto.tone === 'subtle' ? c.foregroundMuted : toneColor(c, auto.tone))}>{auto.text}</Text></View> : null}
+          {auto?.note ? <Text style={s.details}>{auto.note}</Text> : null}
           <View style={s.buttons}><View style={s.buttonGroup}>
             {/* With my pending review on the PR, the request works on that review rather than starting one. */}
             <Button s={s} main label={offer.refine ? m.auto.refine : m.card.review} onPress={() => fill(d => reviewPrompt(d, item, m, pendingOf(item), skill))} />

@@ -21,6 +21,7 @@ test('the reviewer may answer, load a skill and read its run folder, and nothing
 function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = []) {
   const created: { config: { provider: string; modeId?: string; options?: { disallowedTools?: string[]; extraArgs?: Record<string, string | null> } }; cwd: string }[] = []
   const answered: [string, string][] = []
+  const archived: string[] = []
   let pending = permissions
   const api = {
     agents: {
@@ -39,15 +40,15 @@ function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { i
             answered.push([requestId, response.behavior])
             pending = pending.filter(p => p.id !== requestId)
           },
-          archive: async () => ({ archivedAt: '' }),
+          archive: async () => (archived.push(options.cwd), { archivedAt: '' }),
         }
       },
     },
   }
-  return { paseo: () => api as never, created, answered }
+  return { paseo: () => api as never, created, answered, archived }
 }
 
-const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', tools: 'read' as const, maxTurns: 40 }
+const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', tools: 'read' as const, maxTurns: 40, signal: new AbortController().signal }
 const call = (input: unknown, cwd: string) => submitTool.execute(input as never, { agent: { cwd } as never, paseo: undefined as never, signal: new AbortController().signal })
 
 test('the answer is what the reviewer submits through the tool, after the run check refuses a verdict its findings do not bear out', async () => {
@@ -124,4 +125,16 @@ test('permission requests on the allow list are approved and the rest refused, a
   ])
   await paseoReviewer(paseo)({ ...RUN, check: () => undefined })
   assert.deepEqual(answered, [['a', 'allow'], ['b', 'deny']])
+})
+
+test('a review stopped while its agent reads archives the agent at once and gives no answer; one stopped before it starts opens no agent', async () => {
+  const stop = new AbortController()
+  const { paseo, archived } = fakePaseo(() => (stop.abort(), new Promise<void>(() => undefined)))
+  assert.deepEqual(await paseoReviewer(paseo)({ ...RUN, signal: stop.signal, check: () => undefined }), { error: 'the review was stopped' })
+  assert.deepEqual(archived, [RUN.folder])
+  assert.deepEqual(reviewTools(RUN.folder), [])
+
+  const later = fakePaseo(() => undefined)
+  assert.deepEqual(await paseoReviewer(later.paseo)({ ...RUN, signal: stop.signal, check: () => undefined }), { error: 'the review was stopped' })
+  assert.equal(later.created.length, 0)
 })

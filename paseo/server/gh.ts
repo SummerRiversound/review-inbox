@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { spawnProcess, terminateProcess } from '@getpaseo/plugin/server'
+import { execCommand, spawnProcess, terminateProcess } from '@getpaseo/plugin/server'
 import { GH_MISSING, type Gh } from '../shared/fetch'
 
 // The mod's limits: two minutes a call, and a search page cut by jq stays far under this.
@@ -38,3 +38,6 @@ export const spawnFailure = (error: Error & { code?: string }): string => (error
 // The account named in the settings, read through gh's own login; none named means gh's active one.
 export const ghEnv = async (run: Gh, githubUser: string): Promise<Record<string, string>> =>
   githubUser ? { GH_TOKEN: (await run(['auth', 'token', '-u', githubUser], {})).trim() } : {}
+
+// `git` on the daemon's PATH in `cwd`, under the same two minutes a call; false when it fails or cannot start.
+export const git = (cwd: string, args: string[]) => execCommand('git', ['-C', cwd, ...args], { timeout: TIMEOUT_MS }).then(() => true, () => false)
