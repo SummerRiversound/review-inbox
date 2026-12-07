@@ -15,17 +15,18 @@ export type DirectDeps = {
   loadInbox: (config: InboxConfig) => Promise<InboxFile | undefined>
   // Who the write goes out as, which Assign me names.
   login: (config: InboxConfig) => Promise<string>
-  language: Language
+  // The language setting as read on this machine, for the messages a press gets back.
+  language: (config: InboxConfig) => Language
 }
 
 // The drawer's sendDirect on the daemon, checked against the lists the server holds: the setting must be on, the card's head the list's,
 // and the action one the card still offers. A head GitHub moved since stops an approval or a branch update; a refusal says why.
 export function createDirect(deps: DirectDeps) {
-  const m = MESSAGES[deps.language]
   const writing = new Set<string>()
   return async ({ key, action, sha, undo = false }: DirectPress): Promise<{ ok: boolean; message: string }> => {
     const config = await deps.config()
     if (!config.directActions) return { ok: false, message: '' }
+    const m = MESSAGES[deps.language(config)]
     const file = await deps.loadInbox(config)
     const card = [...(file?.items ?? []), ...(file?.mine ?? []), ...(file?.issues ?? [])].find(c => cardKey(c) === key)
     if (card === undefined || ('headSha' in card ? card.headSha : undefined) !== sha) return { ok: false, message: m.direct.newCommits }

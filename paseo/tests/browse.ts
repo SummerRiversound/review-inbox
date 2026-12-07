@@ -44,7 +44,7 @@ function setup(gh: Gh, groups: () => SearchGroup[]) {
     load: async () => file,
     save: async (_: InboxConfig, f) => void (file = f),
     groups: async () => groups(),
-    timeout: 'timed out',
+    timeout: () => 'timed out',
     now: () => now,
   })
   return { ...sync, file: () => file!, tick: (ms: number) => (now += ms) }

@@ -74,7 +74,7 @@ function setup(file: InboxFile, gh: Gh, config: Partial<InboxConfig> = { directA
     config: async () => ({ ...DEFAULT_CONFIG, ...config }),
     loadInbox: async () => file,
     login: async () => 'me',
-    language: 'en',
+    language: () => 'en',
   })
 }
 

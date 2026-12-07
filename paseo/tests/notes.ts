@@ -5,7 +5,7 @@ import { NOTE_KEEP_MS } from '../shared/notes'
 import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
 import { issueHideKey, prHideKey } from '../shared/tabs'
 import type { InboxFile, InboxItem, IssueItem, MyPr, Note } from '../shared/types'
-import { backFromSnooze, reviewGroups, search, sidebarCount, workGroups } from '../shared/view'
+import { backFromSnooze, reviewGroups, search, counted, workGroups } from '../shared/view'
 import { axesFor } from './my-pr'
 
 const item = (n: number, over: Partial<InboxItem> = {}): InboxItem => ({
@@ -110,7 +110,7 @@ test('a snoozed card is away from its group and the sidebar count until its day,
   const at = { items, hidden: {}, unchanged: 'show' as const, notes: snoozedOn('o/r#1', 'h1') }
   assert.deepEqual(reviewGroups(at, NOW).direct.map(i => i.number), [2])
   assert.deepEqual(reviewGroups(at, NOW).hidden, ['o/r#1'])
-  assert.equal(sidebarCount(at, NOW), 1)
+  assert.equal(counted(at, NOW).length, 1)
   assert.deepEqual(reviewGroups(at, NOW + DAY).direct.map(i => i.number), [1, 2])
 })
 

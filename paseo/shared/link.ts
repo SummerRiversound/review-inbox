@@ -1,3 +1,4 @@
+import type { Place } from './sessions'
 import { turnOf } from './tabs'
 import type { MyPr } from './types'
 
@@ -47,3 +48,29 @@ export function isRepoAt(repo: string, root: string, folders: Record<string, str
   if (folder !== undefined) return folder !== null && trimmed(folder) === trimmed(root)
   return trimmed(root).split(/[\\/]/).pop()?.toLowerCase() === repo.split('/')[1]?.toLowerCase()
 }
+
+// Where a card's next step is worked on, as the drawer's remembered checkouts: none when the folder repoPaths names is missing; this
+// panel's workspace (`here`, its project folder) when it holds the repository; the folder repoPaths names; else the project folder of a
+// Paseo workspace (`roots`) that holds it; else no local clone.
+export function placeFor(repo: string, folders: Record<string, string | null>, here: string | undefined, roots: readonly string[]): Place {
+  const folder = folders[repo]
+  if (folder === null) return { kind: 'unknown' }
+  if (here !== undefined && isRepoAt(repo, here, folders)) return { kind: 'here' }
+  if (folder !== undefined) return { kind: 'folder', path: folder }
+  const root = roots.find(r => isRepoAt(repo, r, folders))
+  return root === undefined ? { kind: 'unknown' } : { kind: 'folder', path: root }
+}
+
+// A Paseo agent as the inbox reads it: its id, its workspace's project folder and own folder, and the branch that workspace has out.
+export type AgentAt = { id: string; root: string; directory: string; branch: string | null }
+
+// The agent a request to work in `path` goes to, so it never lands in another repository's folder: one whose workspace is that folder or
+// a worktree of its project, the one on the card's branch first; none when no agent is open there.
+export function agentIn(path: string, agents: readonly AgentAt[], branch?: string): string | undefined {
+  const at = trimmed(path)
+  const inside = agents.filter(a => trimmed(a.root) === at || trimmed(a.directory) === at)
+  return (inside.find(a => branch !== undefined && a.branch === branch) ?? inside[0])?.id
+}
+
+// A folder under the daemon's home with ~ for it, as the drawer names the folder beside a button.
+export const shortPath = (path: string, home: string) => (home && path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path)

@@ -442,6 +442,9 @@ export function droppedCounts(before: BandCounts | undefined, after: BandCounts)
 
 export const SORTS: Sort[] = ['default', 'updated', 'size', 'repo']
 
+// The order a tab's cards take: size is known for review requests only, so the other tabs keep their own order under it.
+export const sortOf = (chosen: Sort, tab: string): Sort => (chosen === 'size' && tab !== 'review' ? 'default' : chosen)
+
 type Sortable = { repo?: string; author?: string; updatedAt?: unknown; at?: unknown; additions?: number; deletions?: number }
 
 // The cards of one category in the chosen order: newest activity first, smallest change first, or by repository then author.

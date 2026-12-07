@@ -87,7 +87,8 @@ export type ReviewDeps = {
   // The folder of a skill the settings name, or undefined when it is not installed.
   skill: (name: string) => Promise<string | undefined>
   now: () => number
-  language: Language
+  // The language setting as read on this machine: what the reviewer writes in and its messages.
+  language: (config: InboxConfig) => Language
   // Says a run finished, as the drawer's toast does; left out where the host cannot notify.
   announce?: (item: InboxItem, text: string) => Promise<unknown>
   // How I usually sound, as learned from my own review comments; undefined while none is learned.
@@ -148,7 +149,6 @@ export function createAutoReview(deps: ReviewDeps) {
   let isRunning = false
   // The run going now, stopped when its PR gets new commits, closes or stops asking for me.
   let current: { key: string; head: string; stop: AbortController } | undefined
-  const m = MESSAGES[deps.language]
 
   // Every read-change-write of the state file, the scheduler's and a card's, runs one after another, so neither loses the other's write.
   // Nothing in one waits on GitHub or the reviewer.
@@ -221,6 +221,7 @@ export function createAutoReview(deps: ReviewDeps) {
   }
 
   const run = async (config: InboxConfig, item: InboxItem, prev: AutoJob['prev'], isManual: boolean, signal: AbortSignal): Promise<Outcome> => {
+    const m = MESSAGES[deps.language(config)]
     const key = itemKey(item)
     const head = item.headSha
     const env = await deps.env(config.githubUser)
@@ -372,6 +373,7 @@ export function createAutoReview(deps: ReviewDeps) {
 
   const step = async () => {
     const config = await deps.config()
+    const m = MESSAGES[deps.language(config)]
     if (!config.autoReview) return
     const inbox = await deps.loadInbox(config)
     // Only a list that was read whole: a failed fetch's lists may miss a PR and drop its job.
@@ -432,6 +434,7 @@ export function createAutoReview(deps: ReviewDeps) {
   const writing = new Set<string>()
   const act = async ({ key, action, sha }: CardAction): Promise<{ ok: boolean; message: string }> => {
     const config = await deps.config()
+    const m = MESSAGES[deps.language(config)]
     const item = (await deps.loadInbox(config))?.items.find(i => itemKey(i) === key)
     if (item?.headSha !== sha) return { ok: false, message: m.direct.newCommits }
     if (action === 'run') {

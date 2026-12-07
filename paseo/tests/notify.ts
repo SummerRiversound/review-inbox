@@ -38,7 +38,7 @@ function daemon(config: InboxConfig = DEFAULT_CONFIG, start?: Shown) {
       },
       notes: async () => notes,
       send: async n => void sent.push(n),
-      m,
+      m: () => m,
       now: () => now,
     })
   let a = make()

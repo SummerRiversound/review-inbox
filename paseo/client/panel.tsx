@@ -1,38 +1,38 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
+import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useAgents, useComposers, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
 import { Icon, Loading, useToast } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
-import { buttonPrompts, cardButtons, crowdedScopes, errorText, issueVars, prVars, reviewVars, type Vars } from '../shared/actions'
+import { buttonPrompts, cardButtons, crowdedScopes, errorText, fillTemplate, issueVars, prVars, reviewVars, type Vars } from '../shared/actions'
 import { parseSeverityNames, type SeverityNames } from '../shared/autoreview'
 import { autoLine, focusLine } from '../shared/autoline'
 import { SETTING_TOOLS } from '../shared/setup'
 import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, directOffer, isAutoAction, mergePrompt, needsConfirm } from '../shared/direct'
 import { UNDO_MS } from '../shared/activity'
 import { GH_MISSING } from '../shared/fetch'
-import { ageColor, detailsText, isUnchangedRerequest, itemKey, parseReviewSkill, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
-import { isRepoAt, type Workspace, workspacesOn } from '../shared/link'
-import { placeIn } from '../shared/sessions'
+import { ageColor, detailsText, hasRequest, isUnchangedRerequest, itemKey, mutedLast, parseReviewSkill, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
+import { type AgentAt, agentIn, isRepoAt, placeFor, shortPath, type Workspace, workspacesOn } from '../shared/link'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared/display'
-import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
+import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
-import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup, Thread } from '../shared/types'
-import { awayTests, cardKey, focusTab, isUnread, notifications, search, thisRepoFirst } from '../shared/view'
-import { onNewLine, useFill } from './fill'
+import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
+import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
+import { fillComposer, onNewLine, useFill } from './fill'
 import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
 
 const TABS = ['review', 'work', 'browse'] as const
-// `here`: This repo is chosen over All, while the tabs mix repositories.
-const tabState = z.object({ tab: z.enum(TABS), open: z.array(z.string()), folded: z.array(z.string()).default([]), here: z.boolean().default(false) })
+// `here`: This repo is chosen over All, while the tabs mix repositories. `sort`: the drawer's ⇅ order, kept as long as the drawer keeps it,
+// for the tab or the screen.
+const tabState = z.object({ tab: z.enum(TABS), open: z.array(z.string()), folded: z.array(z.string()).default([]), here: z.boolean().default(false), sort: z.enum(['default', 'updated', 'size', 'repo']).default('default') })
 type TabState = z.infer<typeof tabState>
-const START: TabState = { tab: 'review', open: [], folded: [], here: false }
+const START: TabState = { tab: 'review', open: [], folded: [], here: false, sort: 'default' }
 
 type Tone = 'error' | 'warning' | 'success' | 'suggestion' | 'subtle' | 'inactive'
 const toneColor = (c: PluginTheme['colors'], tone: Tone) =>
@@ -115,6 +115,8 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     heading: { color: c.foreground, fontSize: 13, fontWeight: '600' as const, paddingHorizontal: pad, paddingTop: 6, paddingBottom: 8 },
     // A saved search's loading, failed or empty line, or its link to the rest on GitHub, inside its group.
     groupNote: (color: string) => ({ color, fontSize: 12, paddingHorizontal: 10, paddingVertical: 8, minHeight: compact ? 44 : 0 }),
+    // The folder a next step is worked in, beside its button.
+    place: { alignSelf: 'center' as const, flexShrink: 1, color: c.foregroundMuted, fontSize: 12 },
     noteInput: { minHeight: compact ? 44 : 32, marginTop: 10, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface0 },
   }
 }
@@ -126,6 +128,24 @@ function Button({ s, label, main = false, icon, onPress, color, expanded }: { s:
       {icon ? <Icon name={icon} size={14} color={color} /> : <Text style={s.buttonText(main)}>{label}</Text>}
     </Press>
   )
+}
+
+// Where a request goes: the focused agent, a named one, or none, with what to say instead.
+type FillTo = { focused: true } | { agentId: string } | { missing: string }
+
+// A button that puts its request into an agent's composer, which the person sends, as the drawer's card buttons add theirs. While that
+// composer already holds the request it reads Added and does nothing, as the drawer marks a card whose request the draft already has.
+function FillButton({ s, label, main = false, to = { focused: true }, add, has }: { s: Styles; label: string; main?: boolean; to?: FillTo; add: (draft: string) => string; has: (draft: string) => boolean }) {
+  const { m, t } = useMessages()
+  const toast = useToast()
+  const [composer] = useComposers('missing' in to ? { agentId: '' } : to)
+  const isAdded = composer !== undefined && has(composer.prompt)
+  const press = () => {
+    if (isAdded) return
+    if ('missing' in to) return toast.show(to.missing)
+    toast.show(fillComposer(composer, add) ? m.command.filled : t('noAgent'))
+  }
+  return <Button s={s} main={main && !isAdded} label={isAdded ? m.card.added : label} onPress={press} />
 }
 
 // A card's writes to GitHub, as the drawer's card row offers them: an auto review's posts, Discard, Review again and its run, and with Direct
@@ -251,14 +271,16 @@ function Where({ s, where, flag, dot, unread }: { s: Styles; where: string; flag
 }
 
 // One card: its top line, name and first line always; the rest only while it is open.
-function Row({ s, c, first, open, onToggle, where, flag, dot, unread, tag, tagColor, strong, name, line, lead, chips, note, children, label, flash }: {
-  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; unread?: boolean; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; children: ReactNode; label: string
+// `away`: a search result I hid or snoozed, marked so above where it is from.
+function Row({ s, c, first, open, onToggle, where, flag, dot, unread, tag, tagColor, strong, name, line, lead, chips, note, away, children, label, flash }: {
+  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; unread?: boolean; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; away?: string; children: ReactNode; label: string
 }) {
   const [hovered, setHovered] = useState(false)
   return (
     <View style={s.row(open, first, hovered)}>
       <Flash trigger={flash} color={c.accent} />
       <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={label} onPress={onToggle} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} scale={0.99}>
+        {away ? <Text style={s.where}>{away}</Text> : null}
         <View style={s.top}>
           <Where s={s} where={where} flag={flag} dot={dot} unread={unread} />
           <View style={s.right}>
@@ -396,7 +418,8 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
 
 // The inbox as one surface: the Explorer panel keeps what is open in its tab, the full screen for as long as it is shown.
 // `hostId` is the daemon whose workspaces may be working on a card; `workspace` the Explorer panel's own, whose repository is This repo.
-function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '', hostId, workspace }: { theme: PluginTheme; layout: { compact: boolean }; state: TabState; setState: (next: TabState) => void; desk?: DeskProps; openSettings?: () => void; flash?: string; hostId: string; workspace?: { root: string; directory: string } }) {
+// `search` is the drawer's search field, on the panel, the desk and the narrow screen alike.
+function Inbox({ theme, layout, state, setState, desk, search: field, openSettings, flash = '', hostId, workspace }: { theme: PluginTheme; layout: { compact: boolean }; state: TabState; setState: (next: TabState) => void; desk?: DeskProps; search: { query: string; setQuery: (query: string) => void }; openSettings?: () => void; flash?: string; hostId: string; workspace?: { root: string; directory: string } }) {
   const { m, t } = useMessages()
   const q = useInbox()
   const refresh = useRefresh()
@@ -404,7 +427,6 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   const note = useNote()
   const thread = useThread()
   const toast = useToast()
-  const fill = useFill()
   const buttons = useButtons()
   const settings = useSettings(inboxSettings)
   const markSeen = useSeen()
@@ -412,13 +434,17 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   // When the inbox was last closed, as it read on opening: a card stays marked until the inbox closes again.
   const seenAt = useRef<number | undefined>(undefined)
   useEffect(() => markSeen, [])
-  // The daemon's workspaces with a branch checked out, each a group keyed by what the inbox reads of it.
+  // The daemon's workspaces, each a group keyed by what the inbox reads of it: those with a branch out work on cards, and their project
+  // folders are where a card's next step can be worked on, as the drawer remembers each repository's checkout.
   const workspaceGroups = useWorkspaces({
     hosts: [hostId],
-    where: w => !w.background && w.archivingAt === null && w.branch !== null,
-    groupBy: w => JSON.stringify([w.title ?? w.name, w.branch, w.projectRootPath]),
+    where: w => !w.background && w.archivingAt === null,
+    groupBy: w => JSON.stringify([w.id, w.title ?? w.name, w.branch, w.projectRootPath, w.directory]),
   })
+  // The agents open on the daemon, by their workspace, which a next step's request goes to.
+  const agentGroups = useAgents({ hosts: [hostId], where: a => !a.background && a.status !== 'closed', groupBy: a => JSON.stringify([a.id, a.workspaceId]) })
   const [displayOpen, setDisplayOpen] = useState(false)
+  const [sortOpen, setSortOpen] = useState(false)
   // The card whose note is being written, one at a time as in the drawer.
   const [editing, setEditing] = useState('')
   // The card whose Actions row is open, one at a time as in the drawer, and whether All actions is.
@@ -449,7 +475,14 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
 
   const now = Date.now()
   seenAt.current ??= view.seenAt
-  const workspaces = workspaceGroups.map(g => JSON.parse(g.key) as [string, string, string]).map(([name, branch, root]): Workspace => ({ name, branch, root }))
+  const spaces = workspaceGroups.map(g => JSON.parse(g.key) as [string, string, string | null, string, string]).map(([id, name, branch, root, directory]) => ({ id, name, branch, root, directory }))
+  const workspaces: Workspace[] = spaces.map(({ name, branch, root }) => ({ name, branch, root }))
+  const roots = [...new Set(spaces.map(w => w.root))]
+  const agents = agentGroups.flatMap((g): AgentAt[] => {
+    const [id, workspaceId] = JSON.parse(g.key) as [string, string]
+    const w = spaces.find(x => x.id === workspaceId)
+    return w ? [{ id, root: w.root, directory: w.directory, branch: w.branch }] : []
+  })
   const hiddenParts = settings.status === 'ready' ? parseHidden(settings.values.hidden) : []
   const shows = (part: DisplayPart) => !hiddenParts.includes(part)
   // Direct GitHub actions are off until the settings say otherwise; an auto review's writes show either way.
@@ -464,8 +497,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   const foldGroup = (id: string) => setState({ ...state, folded: state.folded.includes(id) ? state.folded.filter(k => k !== id) : [...state.folded, id] })
   // This repo: the panel's workspace's repository, which none of the screen's cards is.
   const isHere = (repo: string) => workspace !== undefined && isRepoAt(repo, workspace.root, view.folders)
-  // Where a card's work happens: the folder repoPaths names, else the agent's own.
-  const placeOf = (repo: string) => placeIn(repo, view.folders)
+  // Where a card's next step is worked on: this workspace, the folder repoPaths names, or a Paseo project's folder for the repository.
+  const placeOf = (repo: string) => placeFor(repo, view.folders, workspace?.root, roots)
   // A button's {{.RepoPath}}: that folder, or this workspace's when the card is from its repository.
   const pathOf = (repo: string) => {
     const place = placeOf(repo)
@@ -475,6 +508,9 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   const working = workspacesOn([...view.items.map(i => ({ key: cardKey(i), repo: i.repo, branch: i.headRef })), ...view.mine.map(pr => ({ key: cardKey(pr), repo: pr.repo, branch: pr.branch }))], workspaces)
   const busy = (card: InboxItem | MyPr) => working[cardKey(card)] !== undefined
   const scoped = thisRepoFirst(view, isHere, state.here, now, { review: busy, pr: busy })
+  // The drawer's ⇅: the chosen order within each group, a muted request still last; Auto review done keeps its own, newest first.
+  const order = sortOf(state.sort, state.tab)
+  const sorted = <T extends object>(cards: T[]) => mutedLast(sortCards(cards, order), view.unchanged)
   // The reviewSkill setting, which every Review with Claude names.
   const skill = settings.status === 'ready' ? parseReviewSkill(settings.values.reviewSkill) : ''
   // My buttons from actions.json; until they are read, and when they cannot be, the built-in ones.
@@ -491,7 +527,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   const actionsRow = (key: string, scope: ButtonScope, vars: Vars) =>
     more === key ? (
       <View style={s.buttons}><View style={s.buttonGroup}>
-        {cardButtons(m, own, scope).map(b => <Button key={b.id} s={s} label={b.name} onPress={() => fill(d => buttonPrompts(d, [{ prompt: b.prompt, vars }]))} />)}
+        {cardButtons(m, own, scope).map(b => <FillButton key={b.id} s={s} label={b.name} add={d => buttonPrompts(d, [{ prompt: b.prompt, vars }])} has={d => d.includes(fillTemplate(b.prompt, vars))} />)}
       </View></View>
     ) : null
   // All actions: Review with Claude and each review button for every ready request at once, in the order shown; drafts and cards put away are
@@ -501,8 +537,11 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
       <Group s={s} c={c} title={title} folded={!allOpen} onFold={() => setAllOpen(!allOpen)}>
         {[
           <View key="all" style={{ paddingHorizontal: 10, paddingBottom: 10 }}><View style={s.buttonGroup}>
-            <Button s={s} main label={m.card.review} onPress={() => fill(d => reviewPrompts(d, cards, m, Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] })), skill))} />
-            {cardButtons(m, own, 'review').map(b => <Button key={b.id} s={s} label={b.name} onPress={() => fill(d => buttonPrompts(d, cards.map(i => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } }))))} />)}
+            <FillButton s={s} main label={m.card.review} add={d => reviewPrompts(d, cards, m, Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] })), skill)} has={d => cards.every(i => hasRequest(d, i.url))} />
+            {cardButtons(m, own, 'review').map(b => {
+              const presses = cards.map(i => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } }))
+              return <FillButton key={b.id} s={s} label={b.name} add={d => buttonPrompts(d, presses)} has={d => presses.every(p => d.includes(fillTemplate(p.prompt, p.vars)))} />
+            })}
           </View></View>,
         ]}
       </Group>
@@ -535,7 +574,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   // `· this repo` after where a card is from, only while the tabs mix repositories.
   const hereTag = (repo: string) => (scoped.isMixed && isHere(repo) ? ` · ${m.card.thisRepo}` : '')
   // Review with Claude and the review buttons over every ready request, in progress ones first, as the drawer lists them.
-  const readyRequests = [...review.session.filter(i => !i.isDraft), ...review.direct, ...review.team]
+  const readyRequests = [review.session.filter(i => !i.isDraft), review.direct, review.team].flatMap(sorted)
   // Note and, once there is a note, Clear, beside Hide; the editor opens under the card's buttons.
   const noteButtons = (key: string) => [
     <Button key="note" s={s} label={m.note.edit} onPress={() => setEditing(editing === key ? '' : key)} />,
@@ -543,11 +582,28 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   ]
   const noteEditor = (key: string) => (editing === key ? <NoteEditor s={s} c={c} noteKey={key} text={view.notes[key]?.text ?? ''} onDone={() => setEditing('')} /> : null)
   const reviewCount = readyRequests.length
-  const workCount = work.prs.length + work.issues.length + work.references.length
   // My PRs by whose turn it is, without those in progress in a session, which have their own group above.
-  const turns = byTurn(work.prs.filter(pr => !busy(pr)))
+  const turns = byTurn(work.prs.filter(pr => !busy(pr))).map(({ turn, prs }) => ({ turn, prs: sorted(prs) }))
+  // My issues as the drawer groups them: assigned, mentions, then references to my work elsewhere.
+  const issueGroups = (['assigned', 'mention'] as const).map(kind => ({ kind, issues: sorted(work.issues.filter(i => i.kind === kind)) }))
   const running = Object.values(view.auto).filter(a => a.kind === 'running').length
   const updated = view.fetchedAt === null ? (view.status === 'error' ? '' : m.status.firstFetch) : view.status === 'loading' ? m.status.loading : m.status.updated(Math.floor((now - view.fetchedAt) / 60_000))
+
+  // A next step's button, and beside it the folder it is worked in as the drawer names it. The request goes to an agent in that folder, the
+  // one on the PR's branch first, never to one in another repository's folder; with no agent there, the button says to open one. This
+  // workspace's own goes to the agent on screen, and so does no local clone, whose request asks where the clone is.
+  const taskButton = (card: MyPr | IssueItem, task: Task, branch?: string) => {
+    const place = placeOf(card.repo)
+    const path = place.kind === 'folder' ? shortPath(place.path, view.home) : ''
+    const agent = place.kind === 'folder' ? agentIn(place.path, agents, branch) : undefined
+    const to: FillTo = place.kind !== 'folder' ? { focused: true } : agent ? { agentId: agent } : { missing: t('noAgentIn', { path }) }
+    return (
+      <>
+        <FillButton s={s} main label={m.card.task[task.kind]} to={to} add={d => taskPrompts(d, [{ task, place }], m)} has={d => hasRequest(d, task.url)} />
+        <Text style={s.place} numberOfLines={1}>{place.kind === 'here' ? m.card.here : place.kind === 'folder' ? m.card.at(path) : m.card.noClone}</Text>
+      </>
+    )
+  }
 
   const reviewCard = (item: InboxItem): Card => {
     const key = cardKey(item)
@@ -580,7 +636,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
           {auto?.findings?.map((f, n) => <Text key={n} style={s.details} numberOfLines={1}>{f}</Text>)}
           <View style={s.buttons}><View style={s.buttonGroup}>
             {/* With my pending review on the PR, the request works on that review rather than starting one. */}
-            <Button s={s} main label={offer.refine ? m.auto.refine : m.card.review} onPress={() => fill(d => reviewPrompt(d, item, m, pendingOf(item), skill))} />
+            <FillButton s={s} main label={offer.refine ? m.auto.refine : m.card.review} add={d => reviewPrompt(d, item, m, pendingOf(item), skill)} has={d => hasRequest(d, item.url)} />
             {pendingOf(item) !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
             {noteButtons(noteKey)}
             <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
@@ -625,9 +681,9 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
         ))}
         <View style={s.buttons}>
           <View style={s.buttonGroup}>
-            {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: pr.repo, url: pr.url, ...(pr.base ? { base: pr.base } : {}) }, place: placeOf(pr.repo) }], m))} /> : null}
+            {task ? taskButton(pr, { kind: task, repo: pr.repo, url: pr.url, ...(pr.base ? { base: pr.base } : {}) }, pr.branch) : null}
             {/* Nothing merges directly: Merge asks the agent to check the merge methods and run gh pr merge, which the person sends. */}
-            {canMerge(pr) ? <Button s={s} main label={m.direct.merge} onPress={() => fill(d => mergePrompt(d, pr, m))} /> : null}
+            {canMerge(pr) ? <FillButton s={s} main label={m.direct.merge} add={d => mergePrompt(d, pr, m)} has={d => hasRequest(d, pr.url)} /> : null}
             {noteButtons(prHideKey(pr))}
             <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = prHide(pr, now); hide.mutate({ key: k, value: v }) }} />
             {actionsButton(cardKey(pr), 'pr')}
@@ -653,7 +709,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
           {topLines(cardKey(issue), issue)}
           <View style={s.buttons}>
             <View style={s.buttonGroup}>
-              {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: issue.repo, url: issue.url }, place: placeOf(issue.repo) }], m))} /> : null}
+              {task ? taskButton(issue, { kind: task, repo: issue.repo, url: issue.url }) : null}
               {noteButtons(issueHideKey(issue))}
               <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }} />
               {actionsButton(cardKey(issue), 'issue')}
@@ -671,7 +727,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   // Browse, as the drawer has it: the saved searches, built-in and mine, each with its last results, then the notifications no other tab
   // covers, by reason. A row opens to its link; a notification also to Done and Unsubscribe, which wait out their Undo on the server.
   const { groups: searches, extra: extraSearches } = searchGroups(m, own.groups)
-  const notified = notifications(view)
+  const listed = notifications(view)
+  const notified = { ...listed, sections: listed.sections.map(([reason, list]) => [reason, sorted(list)] as const) }
   const reasonText = (reason: string) => (m.activity.reasons as Record<string, string>)[reason] ?? reason.replace(/_/g, ' ')
   const searchHead = (group: SearchGroup) => {
     const result = resultOf(group, view.groups)
@@ -679,7 +736,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   }
   const hitsOf = (group: SearchGroup) => {
     const result = resultOf(group, view.groups)
-    return result?.error === undefined ? (result?.hits ?? []) : []
+    return result?.error === undefined ? sorted(result?.hits ?? []) : []
   }
   // Each search keeps its group even with no row, so it never seems lost: loading, why it failed, nothing found, or the rest on GitHub.
   const searchNotes = (group: SearchGroup): ReactNode[] => {
@@ -742,7 +799,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   const flashOf = (key: string) => (flash.startsWith(`${key}@`) ? flash : '')
   const row = (card: Card, first: boolean) => (
     <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key)} onToggle={() => toggle(card.key)} label={labelOf(card)}
-      where={card.where} flag={card.flag} dot={urgent(card)} unread={card.unread} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips} note={card.note}>
+      where={card.where} flag={card.flag} dot={urgent(card)} unread={card.unread} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips} note={card.note} away={card.away ? m.search.hidden : undefined}>
       {card.detail}
     </Row>
   )
@@ -754,13 +811,19 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
     </Pressable>
   )
 
+  // The drawer's search field: beside the status on the desk, on its own line in the narrow panel.
+  const searchField = <TextInput style={s.search} value={field.query} onChangeText={field.setQuery} placeholder={m.search.placeholder} placeholderTextColor={c.foregroundMuted} accessibilityLabel={m.search.label} />
   const head = (
     <View style={s.head}>
       <View style={s.headRow}>
-        {desk ? <TextInput style={s.search} value={desk.query} onChangeText={desk.setQuery} placeholder={m.search.placeholder} placeholderTextColor={c.foregroundMuted} accessibilityLabel={m.search.label} /> : null}
+        {desk ? searchField : null}
         <Text style={desk ? { color: c.foregroundMuted, fontSize: 12 } : s.status} accessibilityLiveRegion="polite">{running > 0 ? `${updated} · ${t('autoRunning')}` : updated}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('refresh')} disabled={view.status === 'loading'} onPress={() => refresh.mutate()} hitSlop={12}>
           <Icon name="RefreshCw" size={14} color={view.status === 'loading' ? c.foregroundMuted : c.foreground} />
+        </Pressable>
+        {/* The drawer's ⇅: the order in use, accented when it is not the default; a press opens the others. */}
+        <Pressable accessibilityRole="button" accessibilityLabel={`⇅ ${m.sort[order]}`} aria-expanded={sortOpen} onPress={() => setSortOpen(!sortOpen)} hitSlop={12}>
+          <Icon name="ArrowUpDown" size={14} color={sortOpen || order !== 'default' ? c.accent : c.foreground} />
         </Pressable>
         {settings.status === 'ready' ? (
           <Pressable accessibilityRole="button" accessibilityLabel={m.display.button} aria-expanded={displayOpen} onPress={() => setDisplayOpen(!displayOpen)} hitSlop={12}>
@@ -782,6 +845,14 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
           ))}
         </View></View>
       ) : null}
+      {sortOpen ? (
+        <View style={s.buttons}><View style={s.buttonGroup}>
+          {SORTS.filter(sort => sort !== 'size' || state.tab === 'review').map((sort: Sort) => (
+            <Button key={sort} s={s} main={sort === order} label={m.sort[sort]} onPress={() => (setState({ ...state, sort }), setSortOpen(false))} />
+          ))}
+        </View></View>
+      ) : null}
+      {desk ? null : <View style={[s.headRow, { marginTop: 8 }]}>{searchField}</View>}
       {view.status === 'error' && view.error !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : m.status.error(view.error)}</Text> : null}
     </View>
   )
@@ -831,6 +902,30 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
     </View>
   )
 
+  // A search looks through both tabs as the drawer's does, hidden and snoozed cards too, marked so, each list in the chosen order.
+  const query = field.query.trim()
+  const away = awayTests(view, now)
+  const hits = query ? (found => ({ review: sorted(found.review), mine: sorted(found.mine), issues: sorted(found.issues) }))(search(view, query)) : undefined
+  // All actions over the results: the matching ready requests, without drafts or cards put away.
+  const foundReady = hits ? hits.review.filter(i => !i.isDraft && !away.review(i)) : []
+  const results = hits && {
+    review: hits.review.map(i => ({ ...reviewCard(i), away: away.review(i) })),
+    mine: hits.mine.map(pr => ({ ...prCard(pr), away: away.pr(pr) })),
+    issues: hits.issues.map(i => ({ ...issueCard(i), away: away.issue(i) })),
+  }
+  // My issues' heading counts the assigned and mentioned ones, as the drawer's does.
+  const issuesHeading = m.tabs.issues(known ? atLeast(work.issues.length, view.capped.issues === true) : '')
+  // What an empty list says, as the drawer says it: no requests on To review; on My work, no PRs and no issues, each on its own.
+  const reviewEmpty = review.session.length + review.direct.length + review.team.length + review.drafts.length === 0
+  const emptyText = (text: string) => <Text key={text} style={s.empty}>{text}</Text>
+  const emptyLines =
+    state.tab === 'review' ? (reviewEmpty ? emptyText(m.empty.review) : null)
+    : state.tab === 'work' ? <>{work.prs.length === 0 ? emptyText(m.empty.mine) : null}{work.issues.length + work.references.length === 0 ? emptyText(m.empty.issues) : null}</>
+    : null
+  // The drawer's ✓ Nothing needs you above the tabs, while no search is typed.
+  // It waits for my saved searches, as one counted in the band may need me.
+  const zero = !results && !buttons.isPending && needsNothing(view, band(view, searches, now)) ? <Text style={[s.empty, { color: c.statusSuccess, paddingTop: 0 }]} accessibilityLiveRegion="polite">{m.empty.zero}</Text> : null
+
   if (desk) {
     // `title` names the section on the left; `head` is the panel's own group header, count included. A saved search counts GitHub's total, not
     // its rows, and keeps its loading, failed, empty or more line in `notes`.
@@ -845,22 +940,23 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
     const tabs: Record<(typeof TABS)[number], { heading?: string; sections: Section[] }[]> = {
       review: [{ sections: [
         { id: 'auto', title: t('auto.done'), head: m.sections.autoDone(view.posted.length), cards: view.posted.map(postedCard), ...(view.posted.length > 0 ? { notes: [checkAll] } : {}) },
-        reviewSection('session', review.session),
-        reviewSection('direct', review.direct),
-        reviewSection('team', review.team),
-        reviewSection('drafts', review.drafts),
+        reviewSection('session', sorted(review.session)),
+        reviewSection('direct', sorted(review.direct)),
+        reviewSection('team', sorted(review.team)),
+        reviewSection('drafts', sorted(review.drafts)),
       ] }],
+      // My PRs, then my issues, each under its heading as the drawer's My work has them.
       work: [
-        { sections: [
-          (cards => ({ id: 'pr:session', title: t('desk.session'), head: m.sections.session(cards.length), cards, tone: worst(cards) }))(work.session.map(prCard)),
+        { heading: m.tabs.mine(known ? atLeast(work.prs.length, view.capped.mine === true) : ''), sections: [
+          (cards => ({ id: 'pr:session', title: t('desk.session'), head: m.sections.session(cards.length), cards, tone: worst(cards) }))(sorted(work.session).map(prCard)),
           ...turns.map(({ turn, prs }) => {
             const cards = prs.map(prCard)
             return { id: `pr:${turn}`, title: m.myPr.turn[turn], head: `${m.myPr.turn[turn]} ${cards.length}`, cards, tone: worst(cards) }
           }),
         ] },
-        { sections: [
-          { id: 'issues', title: t('desk.issues'), head: m.tabs.issues(`${work.issues.length}`), cards: work.issues.map(issueCard) },
-          { id: 'references', title: t('desk.references'), head: m.sections.references(REFERENCE_DAYS, work.references.length), cards: work.references.map(issueCard) },
+        { heading: issuesHeading, sections: [
+          ...issueGroups.map(({ kind, issues }) => ({ id: `issues:${kind}`, title: m.issueKind[kind], head: `${m.issueKind[kind]} ${issues.length}`, cards: issues.map(issueCard) })),
+          { id: 'references', title: t('desk.references'), head: m.sections.references(REFERENCE_DAYS, work.references.length), cards: sorted(work.references).map(issueCard) },
         ] },
       ],
       browse: [
@@ -872,18 +968,9 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
       ],
     }
     const groups = tabs[state.tab]
-    const query = desk.query.trim()
-    // A search looks through both tabs as the drawer's does, hidden and snoozed cards too, marked so; without one the list holds every
-    // section of the tab, in order.
-    const away = awayTests(view, now)
-    const hits = query ? search(view, query) : undefined
-    // All actions over the results: the matching ready requests, without drafts or cards put away; on the review tab, its ready requests.
-    const ready = hits ? hits.review.filter(i => !i.isDraft && !away.review(i)) : state.tab === 'review' ? readyRequests : []
-    const found = hits && [
-      ...hits.review.map(i => ({ ...reviewCard(i), away: away.review(i) })),
-      ...hits.mine.map(pr => ({ ...prCard(pr), away: away.pr(pr) })),
-      ...hits.issues.map(i => ({ ...issueCard(i), away: away.issue(i) })),
-    ]
+    // Without a search the list holds every section of the tab, in order; All actions there covers the review tab's ready requests.
+    const ready = hits ? foundReady : state.tab === 'review' ? readyRequests : []
+    const found = results && [...results.review, ...results.mine, ...results.issues]
     const hiddenKeys = state.tab === 'review' ? review.hidden : state.tab === 'work' ? work.hidden : []
     const isEmpty = (x: Section) => x.cards.length === 0 && !x.notes?.length
     const shown = groups.flatMap(g => g.sections).filter(x => !isEmpty(x))
@@ -915,6 +1002,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
     return (
       <View style={s.screen}>
         {head}
+        {zero}
         {autoBar}
         {scopeRow}
         {tabBar}
@@ -951,7 +1039,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
                 ))}
             {!found && state.tab === 'browse' ? <>{tooManySearches}{activityNotes}</> : null}
             {known && found?.length === 0 ? <Text style={s.empty}>{m.search.empty}</Text> : null}
-            {known && !found && shown.length === 0 && state.tab !== 'browse' ? <Text style={s.empty}>{t('desk.empty')}</Text> : null}
+            {known && !found ? emptyLines : null}
             {!found && hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
             {buttonWarnings}
           </Appear></ScrollView></View> : null}
@@ -980,22 +1068,36 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   }
 
   const hiddenKeys = state.tab === 'review' ? review.hidden : state.tab === 'work' ? work.hidden : []
+  const group = (id: string, title: string, cards: Card[]) => (
+    <Group key={id} s={s} c={c} folded={state.folded.includes(id)} onFold={() => foldGroup(id)} title={title}>{cards.map((card, n) => row(card, n === 0))}</Group>
+  )
+  // The drawer's search results: All actions over the matching ready requests, then the matches of each tab in a group of their own.
+  const found = results && (
+    <>
+      {foundReady.length > 0 ? allActions(foundReady, m.buttons.allOf(foundReady.length)) : null}
+      {group('search:review', m.tabs.review(`${results.review.length}`), results.review)}
+      {group('search:mine', m.tabs.mine(`${results.mine.length}`), results.mine)}
+      {group('search:issues', m.tabs.issues(`${results.issues.length}`), results.issues)}
+      {known && results.review.length + results.mine.length + results.issues.length === 0 ? <Text style={s.empty}>{m.search.empty}</Text> : null}
+    </>
+  )
   return (
     <View style={s.screen}>
       {head}
-      {autoBar}
-      {scopeRow}
-      {tabBar}
-      <ScrollView><Appear id={state.tab}>
-        {state.tab === 'review' ? (
+      {zero}
+      {found ? null : autoBar}
+      {found ? null : scopeRow}
+      {found ? null : tabBar}
+      <ScrollView><Appear id={found ? 'search' : state.tab}>
+        {found ?? (state.tab === 'review' ? (
           <>
             <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...view.posted.map((p, n) => row(postedCard(p), n === 0)), checkAll] : []}</Group>
             {allActions(readyRequests, m.buttons.all)}
-            <Group s={s} c={c} folded={state.folded.includes('session')} onFold={() => foldGroup('session')} title={m.sections.session(review.session.length)}>{review.session.map((i, n) => row(reviewCard(i), n === 0))}</Group>
-            <Group s={s} c={c} folded={state.folded.includes('direct')} onFold={() => foldGroup('direct')} title={m.sections.direct(review.direct.length)}>{review.direct.map((i, n) => row(reviewCard(i), n === 0))}</Group>
-            <Group s={s} c={c} folded={state.folded.includes('team')} onFold={() => foldGroup('team')} title={m.sections.team(review.team.length)}>{review.team.map((i, n) => row(reviewCard(i), n === 0))}</Group>
-            <Group s={s} c={c} folded={state.folded.includes('drafts')} onFold={() => foldGroup('drafts')} title={m.sections.drafts(review.drafts.length)}>{review.drafts.map((i, n) => row(reviewCard(i), n === 0))}</Group>
-            {view.fetchedAt !== null && review.session.length + review.direct.length + review.team.length + review.drafts.length === 0 ? <Text style={s.empty}>{m.empty.review}</Text> : null}
+            {group('session', m.sections.session(review.session.length), sorted(review.session).map(reviewCard))}
+            {group('direct', m.sections.direct(review.direct.length), sorted(review.direct).map(reviewCard))}
+            {group('team', m.sections.team(review.team.length), sorted(review.team).map(reviewCard))}
+            {group('drafts', m.sections.drafts(review.drafts.length), sorted(review.drafts).map(reviewCard))}
+            {known ? emptyLines : null}
           </>
         ) : state.tab === 'browse' ? (
           <>
@@ -1009,43 +1111,57 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
             {tooManySearches}
             <Text style={s.heading} accessibilityRole="header">{m.tabs.activity(`${notified.unread}`)}</Text>
             {activityNotes}
-            {notified.sections.map(([reason, list]) => (
-              <Group key={reason} s={s} c={c} folded={state.folded.includes(`activity:${reason}`)} onFold={() => foldGroup(`activity:${reason}`)} title={`${reasonText(reason)} ${list.length}`}>
-                {list.map((th, n) => row(threadCard(th), n === 0))}
-              </Group>
-            ))}
+            {notified.sections.map(([reason, list]) => group(`activity:${reason}`, `${reasonText(reason)} ${list.length}`, list.map(threadCard)))}
           </>
         ) : (
           <>
-            <Group s={s} c={c} folded={state.folded.includes('pr:session')} onFold={() => foldGroup('pr:session')} title={m.sections.session(work.session.length)}>{work.session.map((pr, n) => row(prCard(pr), n === 0))}</Group>
-            {turns.map(({ turn, prs }: { turn: Turn; prs: MyPr[] }) => (
-              <Group key={turn} s={s} c={c} folded={state.folded.includes(`pr:${turn}`)} onFold={() => foldGroup(`pr:${turn}`)} title={`${m.myPr.turn[turn]} ${prs.length}`}>{prs.map((pr, n) => row(prCard(pr), n === 0))}</Group>
-            ))}
-            <Group s={s} c={c} folded={state.folded.includes('issues')} onFold={() => foldGroup('issues')} title={m.tabs.issues(`${work.issues.length}`)}>{work.issues.map((i, n) => row(issueCard(i), n === 0))}</Group>
-            <Group s={s} c={c} folded={state.folded.includes('references')} onFold={() => foldGroup('references')} title={m.sections.references(REFERENCE_DAYS, work.references.length)}>{work.references.map((i, n) => row(issueCard(i), n === 0))}</Group>
-            {view.fetchedAt !== null && workCount === 0 ? <Text style={s.empty}>{m.empty.mine}</Text> : null}
+            {/* My PRs, then my issues, each under its heading as the drawer's My work has them. */}
+            <Text style={s.heading} accessibilityRole="header">{m.tabs.mine(known ? atLeast(work.prs.length, view.capped.mine === true) : '')}</Text>
+            {known && work.prs.length === 0 ? <Text style={s.empty}>{m.empty.mine}</Text> : null}
+            {group('pr:session', m.sections.session(work.session.length), sorted(work.session).map(prCard))}
+            {turns.map(({ turn, prs }: { turn: Turn; prs: MyPr[] }) => group(`pr:${turn}`, `${m.myPr.turn[turn]} ${prs.length}`, prs.map(prCard)))}
+            <Text style={s.heading} accessibilityRole="header">{issuesHeading}</Text>
+            {known && work.issues.length + work.references.length === 0 ? <Text style={s.empty}>{m.empty.issues}</Text> : null}
+            {issueGroups.map(({ kind, issues }) => group(`issues:${kind}`, `${m.issueKind[kind]} ${issues.length}`, issues.map(issueCard)))}
+            {group('references', m.sections.references(REFERENCE_DAYS, work.references.length), sorted(work.references).map(issueCard))}
           </>
-        )}
-        {hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
+        ))}
+        {!found && hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
         {buttonWarnings}
       </Appear></ScrollView>
     </View>
   )
 }
 
-// The desk on the full screen: which section is picked, which card is shown, and what the search holds.
-type DeskProps = { section: string; open: string; query: string; width: number; folded: string[]; pick: (section: string) => void; show: (key: string) => void; setQuery: (query: string) => void; measure: (width: number) => void; fold: (section: string) => void }
+// The desk on the full screen: which section is picked, which card is shown, and how wide it is.
+type DeskProps = { section: string; open: string; width: number; folded: string[]; pick: (section: string) => void; show: (key: string) => void; measure: (width: number) => void; fold: (section: string) => void }
 // Sections, list and a readable detail side by side need about this much room.
 const DESK_WIDE = 960
+
+// The drawer's search field, which the Default search setting fills each time the inbox opens, as the drawer's does each time it opens;
+// emptied, it shows the tabs until the next open. A notice's card (`focus`) opens the inbox on that card instead.
+function useSearch(focus = '') {
+  const settings = useSettings(inboxSettings)
+  const [query, setQuery] = useState('')
+  const isFilled = useRef(false)
+  useEffect(() => {
+    if (settings.status !== 'ready' || isFilled.current) return
+    isFilled.current = true
+    const text = settings.values.defaultSearch.trim()
+    if (text && !focus) setQuery(text)
+  }, [settings, focus])
+  return { query, setQuery }
+}
 
 export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId }: PluginWorkspacePanelProps & { openSettings?: () => void }) {
   const [state, setState] = useTabState(tab, tabState, START)
   const settings = useSettings(inboxSettings)
+  const search = useSearch()
   const place = useWorkspace(workspaceId, w => `${w.projectRootPath}\n${w.directory}`)
   const [root = '', directory = ''] = place?.split('\n') ?? []
   return (
     <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
-      <Inbox theme={theme} layout={layout} state={state} setState={setState} openSettings={openSettings} hostId={host.id} {...(place === null ? {} : { workspace: { root, directory } })} />
+      <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} hostId={host.id} {...(place === null ? {} : { workspace: { root, directory } })} />
     </MotionOff.Provider>
   )
 }
@@ -1057,36 +1173,28 @@ export function InboxScreen({ theme, layout, params, openSettings, host }: Plugi
   const settings = useSettings(inboxSettings)
   // A pressed notice opens this screen on its card: the tab it is on, its sections unfolded, the card open and flashed.
   const focus = params.focus ?? ''
+  const search = useSearch(focus)
   useEffect(() => {
     if (!focus) return
     const { tab, holds } = focusTab(focus)
     setState(s => ({ ...s, tab, open: s.open.includes(focus) ? s.open : [...s.open, focus], folded: s.folded.filter(id => !holds(id)) }))
-    setDesk(d => ({ ...d, open: focus, query: '', folded: d.folded.filter(id => !holds(id)) }))
+    setDesk(d => ({ ...d, open: focus, folded: d.folded.filter(id => !holds(id)) }))
+    search.setQuery('')
     setFlash(`${focus}@${Date.now()}`)
     const timer = setTimeout(() => setFlash(''), 2500)
     return () => clearTimeout(timer)
   }, [focus])
-  const [desk, setDesk] = useState({ section: '', open: '', query: '', width: 0, folded: [] as string[] })
-  // The Default search setting fills the search box each time the screen opens, as the drawer's does each time it opens; emptied, the box
-  // shows the tabs until the next open. A notice's card opens the screen on that card instead.
-  const isFilled = useRef(false)
-  useEffect(() => {
-    if (settings.status !== 'ready' || isFilled.current) return
-    isFilled.current = true
-    const text = settings.values.defaultSearch.trim()
-    if (text && !focus) setDesk(d => ({ ...d, query: text }))
-  }, [settings, focus])
+  const [desk, setDesk] = useState({ section: '', open: '', width: 0, folded: [] as string[] })
   const props: DeskProps = {
     ...desk,
-    pick: section => setDesk(d => ({ ...d, section, query: '' })),
+    pick: section => (setDesk(d => ({ ...d, section })), search.setQuery('')),
     show: open => setDesk(d => ({ ...d, open })),
-    setQuery: query => setDesk(d => ({ ...d, query })),
     measure: width => setDesk(d => (d.width === width ? d : { ...d, width })),
     fold: section => setDesk(d => ({ ...d, folded: d.folded.includes(section) ? d.folded.filter(x => x !== section) : [...d.folded, section] })),
   }
   return (
     <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
-      <Inbox theme={theme} layout={layout} state={state} setState={setState} openSettings={openSettings} flash={flash} hostId={host.id} {...(layout.compact ? {} : { desk: props })} />
+      <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} flash={flash} hostId={host.id} {...(layout.compact ? {} : { desk: props })} />
     </MotionOff.Provider>
   )
 }

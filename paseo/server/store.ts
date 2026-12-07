@@ -27,11 +27,12 @@ const claudeLanguage = (): unknown => {
   }
 }
 const env = process.env
-// The language the summaries and reviews are written in, in the mod's order: Claude's setting, then the locale.
+// The language the summaries and reviews are written in, in the mod's order: the language setting, else Claude's setting, then the locale.
 // The daemon's own Intl locale comes last, as an app launched from the Dock reports en-US whatever the machine uses.
-export const LANGUAGE = pickLanguage(undefined, claudeLanguage(), env.LC_ALL || env.LC_MESSAGES || env.LANG || Intl.DateTimeFormat().resolvedOptions().locale)
+export const languageOf = (config: Pick<InboxConfig, 'language'>) =>
+  pickLanguage(config.language, claudeLanguage(), env.LC_ALL || env.LC_MESSAGES || env.LANG || Intl.DateTimeFormat().resolvedOptions().locale)
 // One file per account, scope and language, as the mod keeps them, so changing one never shows another's lists.
-const inboxPath = (config: InboxConfig) => join(dir(), `inbox-${inboxKey(config.githubUser, config.scope, config.reviewScope, LANGUAGE)}.json`)
+const inboxPath = (config: InboxConfig) => join(dir(), `inbox-${inboxKey(config.githubUser, config.scope, config.reviewScope, languageOf(config))}.json`)
 const autoPath = (config: InboxConfig) => join(dir(), `autoreview-${cacheKey(config.githubUser, config.scope)}.json`)
 const hiddenPath = (config: InboxConfig) => join(dir(), `hidden-${cacheKey(config.githubUser, config.scope)}.json`)
 const shownPath = (config: InboxConfig) => join(dir(), `shown-${cacheKey(config.githubUser, config.scope)}.json`)
@@ -40,7 +41,7 @@ const seenPath = (config: InboxConfig) => join(dir(), `seen-${cacheKey(config.gi
 // Not keyed by language, as the mod keeps it: a note I wrote stays when the language changes.
 const notesPath = (config: InboxConfig) => join(dir(), `notes-${cacheKey(config.githubUser, config.scope)}.json`)
 // The learned description of how I review, per account, scope and language, as the drawer keeps it.
-const stylePath = (config: InboxConfig) => join(dir(), `style-${cacheKey(config.githubUser, config.scope, LANGUAGE)}.json`)
+const stylePath = (config: InboxConfig) => join(dir(), `style-${cacheKey(config.githubUser, config.scope, languageOf(config))}.json`)
 
 const read = async <T>(path: string): Promise<T | undefined> => {
   try {

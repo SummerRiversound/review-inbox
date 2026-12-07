@@ -1,5 +1,18 @@
 import { defineSettings } from '@getpaseo/plugin'
 import { z } from 'zod'
+import { LANGUAGES } from './i18n'
+
+// The drawer's fixed choices. A stored value that is not one of them reads as the default, as the drawer's /config only offers these.
+export const REFRESH_CHOICES = [5, 10, 15, 30, 60] as const
+export const TURN_CHOICES = [40, 60, 80, 120] as const
+// null has no limit, the drawer's `unlimited`.
+export const DAILY_CHOICES = [3, 5, 10, 20, null] as const
+export const SETTLE_CHOICES = [0, 10, 30, 60, 120] as const
+// The drawer's autoReviewModel choices, as the Paseo provider/model each runs on.
+export const REVIEWERS = { sonnet: 'claude/claude-sonnet-5-5', opus: 'claude/claude-opus-5-5' } as const
+export const LANGUAGE_CHOICES = ['auto', ...LANGUAGES] as const
+const oneOf = <T extends string | number | null>(choices: readonly T[], fallback: T) =>
+  z.custom<T>(value => (choices as readonly unknown[]).includes(value)).catch(fallback)
 
 // The mod's options under the same meaning: the search qualifiers every list adds, the gh account to
 // read GitHub as (empty: gh's active account), and auto review's switch, reviewer, daily limit, wait, skills,
@@ -15,12 +28,14 @@ export const inboxSettings = defineSettings({
     // The mod's defaultSearch: the text the desk's search box starts with each time the inbox's screen opens.
     defaultSearch: z.string().default(''),
     githubUser: z.string().default(''),
+    // The mod's language: what summaries, the review style and auto reviews are written in; auto follows Claude Code's language, then the locale.
+    language: oneOf(LANGUAGE_CHOICES, 'auto'),
     autoReview: z.boolean().default(false),
-    // Paseo's provider/model, e.g. claude/claude-opus-5-5; auto review runs on Claude only.
-    reviewer: z.string().default('claude/claude-sonnet-5-5'),
+    // The drawer's sonnet or opus, as Paseo's provider/model.
+    reviewer: oneOf<string>(Object.values(REVIEWERS), REVIEWERS.sonnet),
     // Reviews started a day; null has no limit.
-    daily: z.number().int().min(0).nullable().default(5),
-    settleMinutes: z.number().int().min(0).default(30),
+    daily: oneOf<number | null>(DAILY_CHOICES, 5),
+    settleMinutes: oneOf<number>(SETTLE_CHOICES, 30),
     skills: z.string().default(''),
     // The mod's autoReviewPost: my pending review, posted as a comment, or posted with the verdict it suggests.
     post: z.enum(['pending', 'comment', 'verdict']).default('pending'),
@@ -31,7 +46,7 @@ export const inboxSettings = defineSettings({
     large: z.boolean().default(true),
     backlog: z.boolean().default(true),
     // The mod's autoReviewMaxTurns: the turns the reviewer may take before it must answer.
-    maxTurns: z.number().int().min(1).default(40),
+    maxTurns: oneOf<number>(TURN_CHOICES, 40),
     // The mod's autoReviewTools: read holds the reviewer to the run folder's files; all starts it with the person's own setup.
     tools: z.enum(['read', 'all']).default('read'),
     // Four names, blocker to nit, comma-separated; empty keeps the language's own.
@@ -46,7 +61,7 @@ export const inboxSettings = defineSettings({
     approver: z.string().default(''),
     doorLabel: z.string().default(''),
     // The mod's refreshMinutes: minutes between fetches from GitHub, one of 5, 10, 15, 30 or 60.
-    refreshMinutes: z.number().int().min(5).default(10),
+    refreshMinutes: oneOf<number>(REFRESH_CHOICES, 10),
     // The mod's repoPaths: where work on each repository happens, `owner/repo=path` or `owner/*=path/*`, comma-separated; read through parseRepoPaths.
     repoPaths: z.string().default(''),
     // The mod's motion: off stops the panel's animations; auto stops them while the system's Reduce Motion is on.

@@ -21,7 +21,8 @@ export type AnnouncerDeps = {
   // My notes and snoozes; undefined when they cannot be read.
   notes: (config: InboxConfig) => Promise<Record<string, Note> | undefined>
   send: (notice: Notice) => Promise<unknown>
-  m: Messages
+  // The words of the notices, in the settings' language.
+  m: (config: InboxConfig) => Messages
   now: () => number
 }
 
@@ -42,7 +43,7 @@ export function createAnnouncer(deps: AnnouncerDeps) {
     // Lists older than a refresh are about to be fetched again; taken as the baseline, their news would come one by one after the fetch.
     if (isFirst && deps.now() - file.fetchedAt > config.refreshMinutes * 60_000) return
     const before = last.get(id) ?? (await deps.shown.load(config))
-    const out = news(before, file, config.unchangedRerequests, deps.m, isFirst, file.fetchedAt)
+    const out = news(before, file, config.unchangedRerequests, deps.m(config), isFirst, file.fetchedAt)
     last.set(id, out.shown)
     for (const n of out.news) await deps.send(notice(n))
     if (JSON.stringify(out.shown) !== JSON.stringify(before)) await deps.shown.save(config, out.shown)
@@ -51,7 +52,7 @@ export function createAnnouncer(deps: AnnouncerDeps) {
     if (notes === undefined) return
     const { away, back } = backFromSnooze(snoozed.get(id), { items: file.items, mine: file.mine ?? [], issues: file.issues ?? [], notes }, deps.now())
     snoozed.set(id, away)
-    for (const card of back) await deps.send(notice({ title: `${deps.m.toast.back} · ${card.name}`, body: card.text, key: `back:${card.focus}@${file.fetchedAt}`, focus: card.focus }))
+    for (const card of back) await deps.send(notice({ title: `${deps.m(config).toast.back} · ${card.name}`, body: card.text, key: `back:${card.focus}@${file.fetchedAt}`, focus: card.focus }))
   }
 
   let queue: Promise<unknown> = Promise.resolve()

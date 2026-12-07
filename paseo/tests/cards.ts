@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isRepoAt, prOfWorkspace, workspacesOn } from '../shared/link'
-import { placeIn, repoFolders } from '../shared/sessions'
+import { agentIn, isRepoAt, placeFor, prOfWorkspace, shortPath, workspacesOn } from '../shared/link'
+import { repoFolders } from '../shared/sessions'
+import { sortOf } from '../shared/tabs'
 import { MESSAGES } from '../shared/i18n'
 import { detailsText } from '../shared/inbox'
 import type { InboxItem, IssueItem, MyPr } from '../shared/types'
-import { cardKey, focusTab, isUnread, reviewGroups, sidebarCount, thisRepoFirst, workGroups } from '../shared/view'
+import { band, cardKey, focusTab, isUnread, needsNothing, reviewGroups, sidebarBadge, thisRepoFirst, workGroups } from '../shared/view'
+import type { SearchGroup } from '../shared/types'
 import { axesFor } from './my-pr'
 
 const item = (n: number, over: Partial<InboxItem> = {}): InboxItem => ({
@@ -37,7 +39,6 @@ test('in progress gathers above the other groups, drafts too, and the counts sta
   const busy = new Set(['acme/web#2', 'acme/web#3'])
   const g = reviewGroups({ items, ...NONE }, Date.now(), i => busy.has(cardKey(i)))
   assert.deepEqual([g.session, g.direct, g.team, g.drafts].map(list => list.map(i => i.number)), [[2, 3], [1, 4], [], []])
-  assert.equal(sidebarCount({ items, ...NONE }), 3)
   const mine = [pr(1), pr(2)]
   const w = workGroups({ mine, issues: [], ...NONE }, Date.now(), p => p.number === 2)
   assert.deepEqual(w.session.map(p => p.number), [2])
@@ -81,11 +82,70 @@ test('repoPaths gives each repository its folder on the daemon machine, and says
   assert.deepEqual(repoFolders(['acme/web'], '', '/home/me', () => true), {})
 })
 
-test('work happens in the folder repoPaths names, nowhere known when that folder is missing, else where the agent is', () => {
+test("a next step is worked on in this workspace, the folder repoPaths names, or a Paseo project's folder for the repository, else no local clone", () => {
   const folders = { 'acme/web': '/srv/web', 'acme/docs': null }
-  assert.deepEqual(placeIn('acme/web', folders), { kind: 'folder', path: '/srv/web' })
-  assert.deepEqual(placeIn('acme/docs', folders), { kind: 'unknown' })
-  assert.deepEqual(placeIn('acme/api', folders), { kind: 'here' })
+  const roots = ['/code/api', '/code/site']
+  assert.deepEqual(placeFor('acme/web', folders, '/srv/web', roots), { kind: 'here' })
+  assert.deepEqual(placeFor('acme/web', folders, '/code/api', roots), { kind: 'folder', path: '/srv/web' })
+  // repoPaths names a folder that is not there: no clone, even with a project named like it.
+  assert.deepEqual(placeFor('acme/docs', folders, undefined, ['/code/docs']), { kind: 'unknown' })
+  assert.deepEqual(placeFor('acme/api', folders, '/code/api/', roots), { kind: 'here' })
+  // The screen has no workspace of its own: the project folder that holds the repository.
+  assert.deepEqual(placeFor('acme/api', folders, undefined, roots), { kind: 'folder', path: '/code/api' })
+  assert.deepEqual(placeFor('acme/cli', folders, '/code/api', roots), { kind: 'unknown' })
+  assert.equal(shortPath('/home/me/code/api', '/home/me'), '~/code/api')
+  assert.equal(shortPath('/srv/web', '/home/me'), '/srv/web')
+})
+
+test("a next step's request goes to an agent in that folder, the one on the card's branch first, never one in another repository's folder", () => {
+  const agents = [
+    { id: 'site', root: '/code/site', directory: '/code/site', branch: 'main' },
+    { id: 'api-main', root: '/code/api', directory: '/code/api', branch: 'main' },
+    { id: 'api-fix', root: '/code/api', directory: '/wt/api-fix', branch: 'fix/login' },
+  ]
+  assert.equal(agentIn('/code/api', agents, 'fix/login'), 'api-fix')
+  assert.equal(agentIn('/code/api/', agents), 'api-main')
+  assert.equal(agentIn('/srv/web', agents), undefined)
+})
+
+test('the sidebar counts what the band counts, with auto-reviewed N, and nothing while the band would be hidden', () => {
+  const m = MESSAGES.en
+  const team: SearchGroup = { id: 'team', name: 'Team', scope: 'prs', query: 'org:acme', countInBand: true }
+  const other: SearchGroup = { id: 'other', name: 'Other', scope: 'prs', query: 'org:other' }
+  const view = {
+    items: [item(1), item(2, { isDraft: true }), item(3)],
+    mine: [pr(5, { axes: axesFor('changes') }), pr(6), pr(7, { axes: axesFor('changes') })],
+    issues: [issue(8), issue(9, { kind: 'reference' })],
+    groups: { team: { query: 'org:acme is:pr sort:updated-desc', count: 4, hits: [] }, other: { query: 'org:other is:pr sort:updated-desc', count: 9, hits: [] } },
+    ...NONE,
+    // My PR hidden until its next step changes is not counted.
+    hidden: { 'pr:m7': `answer-blocking@${Date.now()}` },
+  }
+  const counts = band(view, [team, other])
+  assert.equal(counts.reviews, 2)
+  assert.equal(counts.searches, 4)
+  assert.equal(counts.issues, 1)
+  assert.equal(counts.prTodo, 1)
+  const badge = sidebarBadge(counts, 2, {}, m)
+  assert.equal(badge?.count, '9')
+  assert.equal(badge?.label, `${m.band.reviews('2')} · ${m.band.prTodo('1')} · ${m.band.searches('4')}${m.band.autoDone(2)}`)
+  assert.equal(sidebarBadge(counts, 0, { review: true }, m)?.count.endsWith('+'), true)
+  // Auto-reviewed N alone does not show the band.
+  assert.equal(sidebarBadge({ reviews: 0, prTodo: 0, issues: 1, searches: 0 }, 3, {}, m), undefined)
+})
+
+test('nothing needs me once the lists are read and the band counts nothing, issues included', () => {
+  const zero = { reviews: 0, prTodo: 0, issues: 0, searches: 0 }
+  assert.equal(needsNothing({ status: 'ready', fetchedAt: 1 }, zero), true)
+  assert.equal(needsNothing({ status: 'ready', fetchedAt: 1 }, { ...zero, issues: 1 }), false)
+  assert.equal(needsNothing({ status: 'loading', fetchedAt: 1 }, zero), false)
+  assert.equal(needsNothing({ status: 'empty', fetchedAt: null }, zero), false)
+})
+
+test('smallest first sorts review requests only; the other tabs keep their own order under it', () => {
+  assert.equal(sortOf('size', 'review'), 'size')
+  assert.equal(sortOf('size', 'work'), 'default')
+  assert.equal(sortOf('updated', 'browse'), 'updated')
 })
 
 test('a card is unread when it changed after the inbox was last closed, and nothing is before the first close', () => {
@@ -104,4 +164,6 @@ test('a card shows two labels and how many more, its comments, and the base a PR
 test('a notice for a card in progress unfolds the group that holds it', () => {
   assert.ok(focusTab('acme/web#1').holds('session'))
   assert.ok(focusTab('pr:acme/web#1').holds('pr:session'))
+  assert.ok(focusTab('mention:acme/web#1').holds('issues:mention'))
+  assert.ok(focusTab('reference:acme/web#1').holds('references'))
 })

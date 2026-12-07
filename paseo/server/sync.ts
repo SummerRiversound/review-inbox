@@ -7,15 +7,15 @@ import type { InboxFile, SearchGroup } from '../shared/types'
 export type SyncDeps = {
   gh: Gh
   env: (githubUser: string) => Promise<Record<string, string>>
-  // How a fetch summarizes the PRs it reads, under the account's environment.
-  summarizer: (env: Record<string, string>) => Summarizer
+  // How a fetch summarizes the PRs it reads, under the account's environment and in the settings' language.
+  summarizer: (env: Record<string, string>, config: InboxConfig) => Summarizer
   config: () => Promise<InboxConfig>
   load: (config: InboxConfig) => Promise<InboxFile | undefined>
   save: (config: InboxConfig, file: InboxFile) => Promise<void>
   // The saved searches to run, built-in and mine, read at each fetch so an edit to actions.json counts.
   groups: () => Promise<SearchGroup[]>
-  // The words a saved search or the notifications keep for a GitHub timeout.
-  timeout: string
+  // The words a saved search or the notifications keep for a GitHub timeout, in the settings' language.
+  timeout: (config: InboxConfig) => string
   now: () => number
   // Run after a fetch that read the lists whole, under the account's environment, as the drawer learns my review style then.
   after?: (config: InboxConfig, env: Record<string, string>) => Promise<void>
@@ -51,9 +51,9 @@ export function createSync(deps: SyncDeps) {
       env = await deps.env(config.githubUser)
       const [tabs, found, activity, fetched] = await Promise.all([
         fetchTabs(deps.gh, config.scope, env, file.issues ?? [], save, { approver: config.approver, doorLabel: config.doorLabel }),
-        fetchGroups(deps.gh, groups, env, deps.timeout).then(async found => (await save({ groups: found }), found)),
-        fetchActivity(deps.gh, env, file.activity, deps.now(), deps.timeout).then(async found => (await save({ activity: found }), found)),
-        fetchInbox(deps.gh, [config.scope, config.reviewScope], env, file.items, deps.summarizer(env), () => save({})).then(async found => (await save({ items: found.items }), found)),
+        fetchGroups(deps.gh, groups, env, deps.timeout(config)).then(async found => (await save({ groups: found }), found)),
+        fetchActivity(deps.gh, env, file.activity, deps.now(), deps.timeout(config)).then(async found => (await save({ activity: found }), found)),
+        fetchInbox(deps.gh, [config.scope, config.reviewScope], env, file.items, deps.summarizer(env, config), () => save({})).then(async found => (await save({ items: found.items }), found)),
       ])
       result = { ...file, items: fetched.items, ...tabs, groups: found, activity, capped: { ...tabs.capped, review: fetched.capped }, fetchedAt: deps.now() }
       delete result.retryAt

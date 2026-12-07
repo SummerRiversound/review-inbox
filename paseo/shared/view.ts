@@ -3,11 +3,12 @@ import type { Messages } from './i18n'
 import { isAwayUnchanged, isHidden, isMuted, itemKey, mutedLast, newArrivals, shownReady, type UnchangedRerequests } from './inbox'
 import { isSnoozed, matches } from './notes'
 import type { InboxView } from './rpc'
-import { awayText, issueAlerts, issueKey, isIssueHidden, isPrHidden, issueHideKey, prAlerts, prAlertText, prHideKey, prSeenKeys } from './tabs'
-import type { AutoReviewFile, AutoState, InboxFile, InboxItem, IssueItem, MyPr, Note, PostedReview } from './types'
+import { bandSearchCount } from './searches'
+import { atLeast, awayText, BAND_KEYS, type BandCounts, bandCounts, bandLabels, issueAlerts, issueKey, isIssueHidden, isPrHidden, issueHideKey, prAlerts, prAlertText, prHideKey, prSeenKeys } from './tabs'
+import type { AutoReviewFile, AutoState, Capped, InboxFile, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup } from './types'
 
 // The fetched file as the panel reads it, with what the server alone knows beside it.
-export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors']; seenAt?: number; folders?: InboxView['folders']; posted?: PostedReview[] }): InboxView {
+export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors']; seenAt?: number; folders?: InboxView['folders']; home?: string; posted?: PostedReview[] }): InboxView {
   const status = fetching ? 'loading' : file?.error !== undefined ? 'error' : file?.fetchedAt === undefined ? 'empty' : 'ready'
   return {
     status,
@@ -23,6 +24,7 @@ export function toView(file: InboxFile | undefined, fetching: boolean, extra: { 
     settleErrors: {},
     seenAt: 0,
     folders: {},
+    home: '',
     posted: [],
     ...extra,
   }
@@ -119,7 +121,26 @@ export function thisRepoFirst(view: ReviewView & Pick<InboxView, 'mine' | 'issue
 // that close, 0 before the first, when nothing is marked.
 export const isUnread = (updatedAt: string | undefined, seenAt: number) => seenAt > 0 && updatedAt !== undefined && Date.parse(updatedAt) > seenAt
 
-export const sidebarCount = (view: ReviewView, now = Date.now()): number => counted(view, now).length
+// What the drawer's band counts, hides and snoozes left out: the review requests counted, my PRs that are my turn, my issues (which only
+// Nothing needs you reads) and what the saved searches counted in the band found.
+export function band(view: ReviewView & Pick<InboxView, 'mine' | 'issues' | 'groups'>, searches: SearchGroup[], now = Date.now()): BandCounts {
+  const away = awayTests(view, now)
+  return bandCounts(counted(view, now).length, view.mine.filter(pr => !away.pr(pr)), view.issues.filter(i => !away.issue(i)), bandSearchCount(searches, view.groups))
+}
+
+// The drawer's ✓ Nothing needs you: the lists read and nothing the band counts, issues included.
+export const needsNothing = (view: Pick<InboxView, 'status' | 'fetchedAt'>, counts: BandCounts) =>
+  view.status === 'ready' && view.fetchedAt !== null && Object.values(counts).every(n => n === 0)
+
+// The sidebar row's count, as the drawer's band reads: its counts and auto-reviewed N in one number, with `+` when a list it counts was cut
+// at a page, and the band's words for a screen reader. None while the band would be hidden, which auto-reviewed N alone does not show.
+export function sidebarBadge(counts: BandCounts, posted: number, capped: Capped, m: Messages): { count: string; label: string } | undefined {
+  const labels = bandLabels(counts, m, capped)
+  if (labels.length === 0) return undefined
+  const total = BAND_KEYS.reduce((n, k) => n + counts[k], 0) + posted
+  const isCut = (counts.reviews > 0 && capped.review === true) || (counts.prTodo > 0 && capped.mine === true)
+  return { count: atLeast(total, isCut), label: `${labels.join(' · ')}${posted > 0 ? m.band.autoDone(posted) : ''}` }
+}
 
 // The Notifications on Browse, as the drawer shows them: none that is a card on another tab (hidden ones too) or of a reason left out, none
 // marked done until it has news, in sections by reason. `unread` is the tab's number: the unread ones not on their way to Done.
@@ -198,7 +219,7 @@ export function news(before: Shown | undefined, lists: Pick<InboxFile, 'items' |
 // The tab a pressed notice's card is on, and which of the panel's and desk's section ids hold it, to unfold them.
 export const focusTab = (key: string): { tab: 'review' | 'work'; holds: (section: string) => boolean } =>
   /^(pr|assigned|mention|reference):/.test(key)
-    ? { tab: 'work', holds: id => id.startsWith('pr:') || id === 'issues' || id === 'references' }
+    ? { tab: 'work', holds: id => id.startsWith('pr:') || id.startsWith('issues:') || id === 'references' }
     : { tab: 'review', holds: id => id === 'session' || id === 'direct' || id === 'team' || id === 'drafts' }
 
 export const cardKey = (card: InboxItem | MyPr | IssueItem) => ('kind' in card ? `${card.kind}:${itemKey(card)}` : 'newReviews' in card ? `pr:${itemKey(card)}` : itemKey(card))

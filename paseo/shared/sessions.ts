@@ -91,12 +91,6 @@ export function repoFolders(repos: string[], text: string, home: string, exists:
   )
 }
 
-// Where Paseo works on a repository: the folder repoPaths names, nowhere known when that folder is missing, else wherever the agent is.
-export const placeIn = (repo: string, folders: Record<string, string | null>): Place => {
-  const folder = folders[repo]
-  return folder === undefined ? { kind: 'here' } : folder === null ? { kind: 'unknown' } : { kind: 'folder', path: folder }
-}
-
 // What gh itself treats as the current repository: GH_REPO ([HOST/]OWNER/REPO) when set, else the folder's remotes.
 export function thisRepos(self: Presence | undefined, ghRepo: string | undefined): string[] {
   const parts = (ghRepo ?? '').trim().split('/').filter(Boolean)
