@@ -454,7 +454,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       {TABS.map(tab => {
         const on = state.tab === tab
         // Before a first fetch the counts are unknown, so the tabs show none.
-        const label = (tab === 'review' ? m.tabs.review(known ? atLeast(reviewCount, view.capped.review === true) : '') : m.tabs.work(known ? atLeast(workCount, view.capped.mine === true || view.capped.issues === true) : '')).trim()
+        // My work counts my PRs only: issues stay open for weeks and would keep the number from meaning "needs me".
+        const label = (tab === 'review' ? m.tabs.review(known ? atLeast(reviewCount, view.capped.review === true) : '') : m.tabs.work(known ? atLeast(work.prs.length, view.capped.mine === true) : '')).trim()
         return (
           <Press key={tab} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setState({ ...state, tab })} containerStyle={{ flex: 1 }} style={({ hovered }) => s.segItem(on, hovered)}>
             <Text style={s.segText(on)}>{label}</Text>

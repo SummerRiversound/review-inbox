@@ -351,7 +351,7 @@ for (const surface of ['terminal', 'desktop'] as const)
     const ui = await opened($, on, [pr(1, 'changes')], [issue(2, 'assigned')], 'review', { surface })
     const tab = async (key: string) => (await ui.find({ key }))?.props
     expect(await tab('tab-review')).toMatchObject({ label: 'To review 0' })
-    expect(await tab('tab-work')).toMatchObject({ label: 'My work 2' })
+    expect(await tab('tab-work')).toMatchObject({ label: 'My work 1' })
     expect(await tab('tab-browse')).toMatchObject({ label: 'Browse 0' })
     for (const key of ['tab-review', 'tab-work', 'tab-browse']) expect((await tab(key))?.hotkey).toBeUndefined()
     expect(await ui.find({ key: 'tab' })).toBeUndefined()
@@ -427,6 +427,13 @@ test('the terminal draws every card of a long section, with no pages', async ($,
 
   expect(await shown(ui, /#150\b/)).toBe(true)
   expect(await ui.find({ key: 'pager-issues:assigned' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the My work number counts my open PRs only, not the issues assigned to me, mentioning me or referencing my work', async ($, on) => {
+  const ui = await opened($, on, [pr(1, 'changes'), pr(2, 'waiting')], [issue(3, 'assigned'), issue(4, 'mention'), issue(5, 'reference')], 'review')
+
+  expect((await ui.find({ key: 'tab-work' }))?.props).toMatchObject({ label: 'My work 2' })
   await ui.unmount()
 })
 
