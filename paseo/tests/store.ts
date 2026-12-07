@@ -73,6 +73,11 @@ test('the last close of the inbox is kept per account and scope, and reads as 0 
     await saveSeen(DEFAULT_CONFIG, 1_700_000_000_000)
     assert.equal(await loadSeen(DEFAULT_CONFIG), 1_700_000_000_000)
     assert.equal(await loadSeen({ ...DEFAULT_CONFIG, scope: 'org:other' }), 0)
+    // The notifier before 0.6 kept an array of seen keys under a seen-*.json name; an array's own `at` is a function,
+    // which crashed the plugin when the inbox view carried it to the app.
+    const dir = join(home, 'plugin-data', 'review-inbox')
+    for (const f of (await readdir(dir)).filter(f => f.startsWith('seen-'))) await writeFile(join(dir, f), '["acme/web#1"]')
+    assert.equal(await loadSeen(DEFAULT_CONFIG), 0)
   } finally {
     if (before === undefined) delete process.env.PASEO_HOME
     else process.env.PASEO_HOME = before

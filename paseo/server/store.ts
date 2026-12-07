@@ -66,7 +66,11 @@ export const saveHidden = (config: InboxConfig, hidden: Record<string, string>) 
 export const loadShown = (config: InboxConfig) => read<Shown>(shownPath(config))
 export const saveShown = (config: InboxConfig, shown: Shown) => write(shownPath(config), shown)
 // 0 before the first close.
-export const loadSeen = async (config: InboxConfig) => (await read<{ at?: number }>(seenPath(config)))?.at ?? 0
+// The notifier before 0.6 kept an array under this name, whose own `at` is a function: only a number counts.
+export const loadSeen = async (config: InboxConfig) => {
+  const at = (await read<{ at?: unknown }>(seenPath(config)))?.at
+  return typeof at === 'number' ? at : 0
+}
 export const saveSeen = (config: InboxConfig, at: number) => write(seenPath(config), { at })
 // My notes and snoozes: none before the first, undefined when the file is there but cannot be read, so a save does not write over it.
 export const loadNotes = async (config: InboxConfig): Promise<Record<string, Note> | undefined> => {
