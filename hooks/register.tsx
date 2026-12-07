@@ -2459,7 +2459,8 @@ export const register: Register = (on, options) => {
     const unreadCount = `${openThreads.filter(t => t.unread).length}`
     const tabs: { id: Tab; label: string }[] = [
       { id: 'review', label: m.tabs.review(atLeast(ready.length, cappedTabs.review)) },
-      { id: 'work', label: m.tabs.work(atLeast(myPrs.length + direct.length, cappedTabs.mine || cappedTabs.issues)) },
+      // Only my PRs count: issues stay open for weeks and would keep the number from meaning "needs me".
+      { id: 'work', label: m.tabs.work(atLeast(myPrs.length, cappedTabs.mine)) },
       { id: 'browse', label: m.tabs.browse(unreadCount) },
     ]
     // The name of a list inside My work or Browse.
