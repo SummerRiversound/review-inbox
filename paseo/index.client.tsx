@@ -1,9 +1,13 @@
 import type { PluginClientContext, PluginScreenProps, PluginWorkspacePanelProps } from '@getpaseo/plugin/client'
+import { fillComposer, onNewLine } from './client/fill'
 import { messages } from './client/messages'
 import { InboxPanel, InboxScreen } from './client/panel'
 import { InboxSettings } from './client/settings'
 import { InboxSidebarItem } from './client/sidebar'
 import { reviewBadgeItem } from './client/workspace'
+import { VARIABLES } from './shared/actions'
+import { MESSAGES, pickLanguage } from './shared/i18n'
+import { buttonsRpc } from './shared/rpc'
 
 export default function contribute(client: PluginClientContext) {
   const title = messages.message('settings.title')
@@ -20,6 +24,19 @@ export default function contribute(client: PluginClientContext) {
       context: 'workspace',
       onSelect({ openPanel }) {
         openPanel('inbox', { location: 'explorer' })
+      },
+    }),
+    // The drawer's /review-inbox add-button: a request in the focused agent's prompt to write a card button into actions.json with me.
+    client.addCommandCenterItem({
+      id: 'add-button',
+      title: messages.message('buttons.command'),
+      icon: 'ListPlus',
+      keywords: ['review inbox', 'actions.json'],
+      context: 'agent',
+      async onSelect({ agent, composers, rpc }) {
+        const { path } = await rpc(buttonsRpc, {})
+        const m = MESSAGES[pickLanguage(undefined, undefined, client.i18n.locale)]
+        fillComposer(composers({ agentId: agent.id })[0], d => onNewLine(d, m.prompt.addButton(path, VARIABLES.join(', '))))
       },
     }),
     client.addSettingsScreen({ id: 'inbox', title, icon: 'Inbox', Component: InboxSettings }),

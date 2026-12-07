@@ -1,23 +1,25 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useComposers, useSettings, useTabState } from '@getpaseo/plugin/client'
+import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useSettings, useTabState } from '@getpaseo/plugin/client'
 import { Icon, Loading, useToast } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
+import { buttonPrompts, cardButtons, crowdedScopes, errorText, issueVars, prVars, reviewVars, type Vars } from '../shared/actions'
 import { severityCounts } from '../shared/autoreview'
 import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, directOffer, isAutoAction, mergePrompt, needsConfirm } from '../shared/direct'
 import { UNDO_MS } from '../shared/activity'
 import { GH_MISSING } from '../shared/fetch'
-import { ageColor, isUnchangedRerequest, itemKey, reviewPrompt, waitingDays } from '../shared/inbox'
+import { ageColor, isUnchangedRerequest, itemKey, parseReviewSkill, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
-import type { AutoState, DirectAction, InboxItem, IssueItem, MyPr, Note } from '../shared/types'
+import type { Actions, AutoState, ButtonScope, DirectAction, InboxItem, IssueItem, MyPr, Note } from '../shared/types'
 import { awayTests, cardKey, reviewGroups, search, workGroups } from '../shared/view'
-import { useAuto, useDirect, useHide, useInbox, useNote, useRefresh } from './inbox'
+import { useFill } from './fill'
+import { useAuto, useButtons, useDirect, useHide, useInbox, useNote, useRefresh } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 
@@ -131,9 +133,9 @@ function autoLine(state: AutoState | undefined, m: Messages, now: number): { tex
   }
 }
 
-function Button({ s, label, main = false, icon, onPress, color }: { s: Styles; label: string; main?: boolean; icon?: string; onPress: () => void; color?: string }) {
+function Button({ s, label, main = false, icon, onPress, color, expanded }: { s: Styles; label: string; main?: boolean; icon?: string; onPress: () => void; color?: string; expanded?: boolean }) {
   return (
-    <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scale={0.95} style={({ hovered }) => [s.button(main), hovered && { opacity: 0.88 }]}>
+    <Press accessibilityRole="button" accessibilityLabel={label} aria-expanded={expanded} onPress={onPress} scale={0.95} style={({ hovered }) => [s.button(main), hovered && { opacity: 0.88 }]}>
       {icon ? <Icon name={icon} size={14} color={color} /> : <Text style={s.buttonText(main)}>{label}</Text>}
     </Press>
   )
@@ -378,11 +380,15 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const hide = useHide()
   const note = useNote()
   const toast = useToast()
-  const [composer] = useComposers({ focused: true })
+  const fill = useFill()
+  const buttons = useButtons()
   const settings = useSettings(inboxSettings)
   const [displayOpen, setDisplayOpen] = useState(false)
   // The card whose note is being written, one at a time as in the drawer.
   const [editing, setEditing] = useState('')
+  // The card whose Actions row is open, one at a time as in the drawer, and whether All actions is.
+  const [more, setMore] = useState('')
+  const [allOpen, setAllOpen] = useState(false)
   const c = theme.colors
   const s = useMemo(() => styles(c, layout.compact), [c, layout.compact])
   // Where each section starts in the desk's list, so a section on the left can move the list to it.
@@ -417,14 +423,51 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const isOpen = (key: string) => state.open.includes(key)
   const toggle = (key: string) => setState({ ...state, open: isOpen(key) ? state.open.filter(k => k !== key) : [...state.open, key] })
   const foldGroup = (id: string) => setState({ ...state, folded: state.folded.includes(id) ? state.folded.filter(k => k !== id) : [...state.folded, id] })
-  // Into the prompt of the agent on screen, as the mod fills the prompt; the person sends it.
-  const fill = (add: (draft: string) => string) => {
-    if (composer === undefined) return toast.show(t('noAgent'))
-    composer.setPrompt(composer.prompt + add(composer.prompt))
-    void composer.focus().catch(() => undefined)
-    toast.show(m.command.filled)
-  }
   const here = { kind: 'here' as const }
+  // The reviewSkill setting, which every Review with Claude names.
+  const skill = settings.status === 'ready' ? parseReviewSkill(settings.values.reviewSkill) : ''
+  // My buttons from actions.json; until they are read, and when they cannot be, the built-in ones.
+  const own: Actions = buttons.data?.actions ?? { buttons: [], groups: [], errors: [] }
+  // My pending review on a request, which Review with Claude then refines rather than starting another.
+  const pendingOf = (item: InboxItem): PendingReview | undefined => {
+    const job = view.auto[cardKey(item)]
+    const id = job?.kind === 'done' || job?.kind === 'stale' ? job.reviewId : undefined
+    return id === undefined ? undefined : { id, where: workWhere(here, item.repo, true, m) }
+  }
+  // A card's Actions: the buttons of its kind, each filling its request for this card. None of its kind, no Actions.
+  const actionsButton = (key: string, scope: ButtonScope) =>
+    cardButtons(m, own, scope).length > 0 ? <Button s={s} label={m.buttons.more} expanded={more === key} onPress={() => setMore(more === key ? '' : key)} /> : null
+  const actionsRow = (key: string, scope: ButtonScope, vars: Vars) =>
+    more === key ? (
+      <View style={s.buttons}><View style={s.buttonGroup}>
+        {cardButtons(m, own, scope).map(b => <Button key={b.id} s={s} label={b.name} onPress={() => fill(d => buttonPrompts(d, [{ prompt: b.prompt, vars }]))} />)}
+      </View></View>
+    ) : null
+  // All actions: Review with Claude and each review button for every ready request at once, in the order shown; drafts and cards put away are
+  // left out by the caller.
+  const allActions = (cards: InboxItem[], title: string) =>
+    cards.length === 0 ? null : (
+      <Group s={s} c={c} title={title} folded={!allOpen} onFold={() => setAllOpen(!allOpen)}>
+        {[
+          <View key="all" style={{ paddingHorizontal: 10, paddingBottom: 10 }}><View style={s.buttonGroup}>
+            <Button s={s} main label={m.card.review} onPress={() => fill(d => reviewPrompts(d, cards, m, Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] })), skill))} />
+            {cardButtons(m, own, 'review').map(b => <Button key={b.id} s={s} label={b.name} onPress={() => fill(d => buttonPrompts(d, cards.map(i => ({ prompt: b.prompt, vars: reviewVars(i) }))))} />)}
+          </View></View>,
+        ]}
+      </Group>
+    )
+  // An actions.json entry left out, a kind of card with too many buttons, or buttons that could not be read, so only the built-in ones show:
+  // said under the lists, as the drawer says it.
+  const crowded = crowdedScopes([...cardButtons(m, own, 'review'), ...cardButtons(m, own, 'pr'), ...cardButtons(m, own, 'issue')])
+  const buttonWarnings =
+    own.errors.length + crowded.length > 0 || buttons.isError ? (
+      <View style={{ paddingHorizontal: layout.compact ? 12 : 16, paddingVertical: 8 }}>
+        {buttons.isError ? <Text style={s.note(c.statusWarning)}>{t('buttons.failed', { message: buttons.error instanceof Error ? buttons.error.message : String(buttons.error) })}</Text> : null}
+        {own.errors.map(error => <Text key={error.at} style={s.note(c.statusWarning)}>{errorText(error, m)}</Text>)}
+        {crowded.map(([scope, n]) => <Text key={scope} style={s.note(c.statusWarning)}>{m.buttons.tooMany(n, m.buttons.scopes[scope])}</Text>)}
+        <Text style={s.note(c.foregroundMuted)}>{t('buttons.hint')}</Text>
+      </View>
+    ) : null
 
   const review = reviewGroups(view, now)
   const work = workGroups(view, now)
@@ -444,7 +487,6 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const days = waitingDays(item.requestedAt, now)
     const auto = autoLine(view.auto[key], m, now)
     const done = view.auto[key]
-    const reviewId = done?.kind === 'done' || done?.kind === 'stale' ? done.reviewId : undefined
     const offer = autoOffer(done)
     const since = item.sinceLastReview ? `${m.card.sinceMyReview}: ${item.sinceLastReview}` : undefined
     const where = [`${item.repo} #${item.number}`, item.team ?? ''].filter(Boolean).join(' · ')
@@ -468,11 +510,13 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
           {auto ? <View style={s.auto}><View style={s.dot(toneColor(c, auto.tone))} /><Text style={s.autoText(auto.tone === 'subtle' ? c.foregroundMuted : toneColor(c, auto.tone))}>{auto.text}</Text></View> : null}
           <View style={s.buttons}><View style={s.buttonGroup}>
             {/* With my pending review on the PR, the request works on that review rather than starting one. */}
-            <Button s={s} main label={offer.refine ? m.auto.refine : m.card.review} onPress={() => fill(d => reviewPrompt(d, item, m, reviewId === undefined ? undefined : { id: reviewId, where: workWhere(here, item.repo, true, m) }))} />
-            {reviewId !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
+            <Button s={s} main label={offer.refine ? m.auto.refine : m.card.review} onPress={() => fill(d => reviewPrompt(d, item, m, pendingOf(item), skill))} />
+            {pendingOf(item) !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
             {noteButtons(noteKey)}
             <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
+            {actionsButton(key, 'review')}
           </View></View>
+          {actionsRow(key, 'review', reviewVars(item))}
           {noteEditor(noteKey)}
           <WriteRow s={s} c={c} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} />
         </>
@@ -515,9 +559,11 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             {canMerge(pr) ? <Button s={s} main label={m.direct.merge} onPress={() => fill(d => mergePrompt(d, pr, m))} /> : null}
             {noteButtons(prHideKey(pr))}
             <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = prHide(pr, now); hide.mutate({ key: k, value: v }) }} />
+            {actionsButton(cardKey(pr), 'pr')}
           </View>
           <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(pr.url)} />
         </View>
+        {actionsRow(cardKey(pr), 'pr', prVars(pr))}
         {noteEditor(prHideKey(pr))}
         <WriteRow s={s} c={c} card={{ key: cardKey(pr), repo: pr.repo, number: pr.number, title: pr.title, ...(pr.headSha ? { sha: pr.headSha } : {}) }} offer={{ actions: directOn ? directOffer(pr) : [] }} login={view.login} />
         </>
@@ -538,9 +584,11 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
               {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: issue.repo, url: issue.url }, place: here }], m))} /> : null}
               {noteButtons(issueHideKey(issue))}
               <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }} />
+              {actionsButton(cardKey(issue), 'issue')}
             </View>
             <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(issue.url)} />
           </View>
+          {actionsRow(cardKey(issue), 'issue', issueVars(issue))}
           {noteEditor(issueHideKey(issue))}
           <WriteRow s={s} c={c} card={{ key: cardKey(issue), repo: issue.repo, number: issue.number, title: issue.title }} offer={{ actions: directOn ? directOffer(issue) : [] }} login={view.login} />
         </>
@@ -650,6 +698,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     // section of the tab, in order.
     const away = awayTests(view, now)
     const hits = query ? search(view, query) : undefined
+    // All actions over the results: the matching ready requests, without drafts or cards put away; on the review tab, its ready requests.
+    const ready = hits ? hits.review.filter(i => !i.isDraft && !away.review(i)) : state.tab === 'review' ? [...review.direct, ...review.team] : []
     const found = hits && [
       ...hits.review.map(i => ({ ...reviewCard(i), away: away.review(i) })),
       ...hits.mine.map(pr => ({ ...prCard(pr), away: away.pr(pr) })),
@@ -705,6 +755,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             ))}
           </ScrollView></View>
           {wide || !open ? <View style={wide ? s.list : s.detail}><ScrollView ref={listRef}><Appear id={found ? 'search' : state.tab}>
+            {ready.length > 0 ? <View style={{ paddingTop: 10 }}>{allActions(ready, hits ? m.buttons.allOf(ready.length) : m.buttons.all)}</View> : null}
             {found
               ? found.map((card, n) => rowOf(card, n === 0))
               : shown.map(x => (
@@ -719,6 +770,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             {known && found?.length === 0 ? <Text style={s.empty}>{m.search.empty}</Text> : null}
             {known && !found && shown.length === 0 ? <Text style={s.empty}>{t('desk.empty')}</Text> : null}
             {!found && hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
+            {buttonWarnings}
           </Appear></ScrollView></View> : null}
           {wide || open ? <View style={s.detail}><ScrollView contentContainerStyle={s.detailBody}>
             {open ? (
@@ -753,6 +805,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       <ScrollView><Appear id={state.tab}>
         {state.tab === 'review' ? (
           <>
+            {allActions([...review.direct, ...review.team], m.buttons.all)}
             <Group s={s} c={c} folded={state.folded.includes('direct')} onFold={() => foldGroup('direct')} title={m.sections.direct(review.direct.length)}>{review.direct.map((i, n) => row(reviewCard(i), n === 0))}</Group>
             <Group s={s} c={c} folded={state.folded.includes('team')} onFold={() => foldGroup('team')} title={m.sections.team(review.team.length)}>{review.team.map((i, n) => row(reviewCard(i), n === 0))}</Group>
             <Group s={s} c={c} folded={state.folded.includes('drafts')} onFold={() => foldGroup('drafts')} title={m.sections.drafts(review.drafts.length)}>{review.drafts.map((i, n) => row(reviewCard(i), n === 0))}</Group>
@@ -769,6 +822,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
           </>
         )}
         {hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
+        {buttonWarnings}
       </Appear></ScrollView>
     </View>
   )

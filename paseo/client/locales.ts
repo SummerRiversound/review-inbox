@@ -74,6 +74,17 @@ export const en = {
     toolsHint: 'Read keeps the reviewer to reading the diff and the files in its run folder. All starts it as an ordinary agent of yours, with your own settings, tools, skills and MCP servers, so it can run tests and commands and read other repositories, and a pull request\'s text can then try to steer the commands it runs',
     toolsRead: 'Read only',
     toolsAll: 'All tools',
+    reviewSkill: 'Review skill',
+    reviewSkillHint: 'A skill Review with Claude asks Claude to review with, such as my-review; empty asks for a plain review. A PR with my pending review is still refined as before',
+  },
+  buttons: {
+    title: 'Card buttons',
+    add: 'Add a button',
+    addHint: 'Puts a request into the prompt of the agent on screen, so Claude writes a button into this file with you. The Command Center has it too, as Add a card button',
+    addAction: 'Add',
+    command: 'Review inbox: add a card button',
+    hint: 'More under Card buttons in the review inbox settings',
+    failed: 'Could not read the card buttons: {{message}}',
   },
 }
 
@@ -152,6 +163,17 @@ export const ko: PluginWords = {
     toolsHint: '읽기만은 리뷰어가 실행 폴더의 diff와 파일만 읽게 합니다. 모든 도구는 내 설정·도구·스킬·MCP 서버를 그대로 쓰는 보통 에이전트로 시작해서 테스트와 명령 실행, 다른 저장소 읽기가 가능하지만, PR 내용이 리뷰어가 실행하는 명령을 조종하려 할 수 있습니다',
     toolsRead: '읽기만',
     toolsAll: '모든 도구',
+    reviewSkill: '리뷰 스킬',
+    reviewSkillHint: 'Claude에게 리뷰가 리뷰에 쓰게 할 스킬이에요. 예: my-review. 비워 두면 스킬 없이 요청해요. 내 보류 리뷰가 있는 PR은 지금처럼 그 리뷰를 다듬어요',
+  },
+  buttons: {
+    title: '카드 버튼',
+    add: '버튼 추가',
+    addHint: '화면에 있는 에이전트의 입력창에 요청을 넣어서, Claude가 이 파일에 버튼을 함께 써요. 명령 센터에서도 카드 버튼 추가로 할 수 있어요',
+    addAction: '추가',
+    command: '리뷰 인박스: 카드 버튼 추가',
+    hint: '자세히 보기: 리뷰 인박스 설정의 카드 버튼',
+    failed: '카드 버튼을 읽지 못했어요: {{message}}',
   },
 }
 
@@ -224,6 +246,17 @@ export const ja: PluginWords = {
     toolsHint: '読み取りのみでは、レビュアーは実行フォルダの diff とファイルだけを読みます。すべてのツールでは、自分の設定・ツール・スキル・MCP サーバーを持つ通常のエージェントとして起動し、テストやコマンドの実行、他のリポジトリの読み取りができますが、PR の内容がレビュアーの実行するコマンドを操ろうとする可能性があります',
     toolsRead: '読み取りのみ',
     toolsAll: 'すべてのツール',
+    reviewSkill: 'レビュー用スキル',
+    reviewSkillHint: '「Claude にレビューを依頼」がレビューに使うスキル（my-review など）。空の場合はスキルを指定せずに依頼します。自分の保留中レビューがある PR は、これまでどおりそのレビューを手直しします',
+  },
+  buttons: {
+    title: 'カードのボタン',
+    add: 'ボタンを追加',
+    addHint: '画面上のエージェントの入力欄に依頼を入れ、Claude と一緒にこのファイルへボタンを書きます。コマンドセンターの「カードのボタンを追加」からも使えます',
+    addAction: '追加',
+    command: 'レビュー受信トレイ: カードのボタンを追加',
+    hint: '詳しくはレビュー受信トレイの設定の「カードのボタン」',
+    failed: 'カードのボタンを読み込めませんでした: {{message}}',
   },
 }
 
@@ -293,6 +326,17 @@ export const zhCN: PluginWords = {
     toolsHint: '仅读取时，审查者只能读取运行文件夹中的 diff 和文件。全部工具会以你自己的设置、工具、技能和 MCP 服务器启动一个普通代理，可以运行测试和命令、读取其他仓库，但 PR 的内容可能试图操纵审查者运行的命令',
     toolsRead: '仅读取',
     toolsAll: '全部工具',
+    reviewSkill: '审查技能',
+    reviewSkillHint: '“让 Claude 审查”审查时使用的技能，例如 my-review；为空表示不指定技能。有你待提交审查的 PR 仍像以前一样完善那条审查',
+  },
+  buttons: {
+    title: '卡片按钮',
+    add: '添加按钮',
+    addHint: '把请求放进屏幕上智能体的输入框，由 Claude 和你一起把按钮写进这个文件。命令中心里的“添加卡片按钮”也可以',
+    addAction: '添加',
+    command: '审查收件箱：添加卡片按钮',
+    hint: '详情：审查收件箱设置中的“卡片按钮”',
+    failed: '无法读取卡片按钮：{{message}}',
   },
 }
 
@@ -362,6 +406,17 @@ export const zhTW: PluginWords = {
     toolsHint: '僅讀取時，審查者只能讀取執行資料夾中的 diff 和檔案。全部工具會以你自己的設定、工具、技能和 MCP 伺服器啟動一般代理，可以執行測試和命令、讀取其他儲存庫，但 PR 的內容可能試圖操縱審查者執行的命令',
     toolsRead: '僅讀取',
     toolsAll: '全部工具',
+    reviewSkill: '審查技能',
+    reviewSkillHint: '「請 Claude 審查」審查時使用的技能，例如 my-review；空白表示不指定技能。有你待送出審查的 PR 仍像以前一樣修改那則審查',
+  },
+  buttons: {
+    title: '卡片按鈕',
+    add: '新增按鈕',
+    addHint: '把請求放進畫面上代理的輸入框，由 Claude 和你一起把按鈕寫進這個檔案。命令中心裡的「新增卡片按鈕」也可以',
+    addAction: '新增',
+    command: '審查收件匣：新增卡片按鈕',
+    hint: '詳情：審查收件匣設定中的「卡片按鈕」',
+    failed: '無法讀取卡片按鈕：{{message}}',
   },
 }
 
@@ -431,6 +486,17 @@ export const es: PluginWords = {
     toolsHint: 'Solo lectura deja al revisor leer únicamente el diff y los archivos de su carpeta de ejecución. Todas las herramientas lo inicia como un agente tuyo normal, con tus ajustes, herramientas, skills y servidores MCP, así que puede ejecutar pruebas y comandos y leer otros repositorios, y el texto de un PR puede intentar dirigir los comandos que ejecuta',
     toolsRead: 'Solo lectura',
     toolsAll: 'Todas las herramientas',
+    reviewSkill: 'Skill de revisión',
+    reviewSkillHint: 'Una skill con la que Revisar con Claude pide a Claude que revise, como my-review; vacío pide una revisión sin skill. Un PR con tu revisión pendiente se sigue refinando como antes',
+  },
+  buttons: {
+    title: 'Botones de tarjeta',
+    add: 'Añadir un botón',
+    addHint: 'Pone una petición en el campo de mensaje del agente en pantalla, para que Claude escriba contigo un botón en este archivo. También está en el Centro de comandos, como Añadir un botón de tarjeta',
+    addAction: 'Añadir',
+    command: 'Bandeja de revisiones: añadir un botón de tarjeta',
+    hint: 'Más en Botones de tarjeta, en los ajustes de la bandeja de revisiones',
+    failed: 'No se pudieron leer los botones de tarjeta: {{message}}',
   },
 }
 
@@ -500,6 +566,17 @@ export const ptBR: PluginWords = {
     toolsHint: 'Somente leitura deixa o revisor ler apenas o diff e os arquivos da pasta de execução. Todas as ferramentas o inicia como um agente seu comum, com suas configurações, ferramentas, skills e servidores MCP, então pode rodar testes e comandos e ler outros repositórios, e o texto de um PR pode tentar conduzir os comandos que ele roda',
     toolsRead: 'Somente leitura',
     toolsAll: 'Todas as ferramentas',
+    reviewSkill: 'Skill de revisão',
+    reviewSkillHint: 'Uma skill com a qual Revisar com o Claude pede ao Claude para revisar, como my-review; vazio pede uma revisão sem skill. Um PR com a sua revisão pendente continua sendo refinado como antes',
+  },
+  buttons: {
+    title: 'Botões do cartão',
+    add: 'Adicionar um botão',
+    addHint: 'Coloca um pedido no campo de mensagem do agente na tela, para o Claude escrever com você um botão neste arquivo. Também está na Central de comandos, como Adicionar um botão do cartão',
+    addAction: 'Adicionar',
+    command: 'Caixa de revisões: adicionar um botão do cartão',
+    hint: 'Mais em Botões do cartão, nas configurações da caixa de revisões',
+    failed: 'Não foi possível ler os botões do cartão: {{message}}',
   },
 }
 
@@ -569,6 +646,17 @@ export const de: PluginWords = {
     toolsHint: 'Nur lesen lässt den Reviewer nur den Diff und die Dateien in seinem Laufordner lesen. Alle Werkzeuge startet ihn als gewöhnlichen Agenten von dir, mit deinen eigenen Einstellungen, Werkzeugen, Skills und MCP-Servern, sodass er Tests und Befehle ausführen und andere Repositories lesen kann, und der Text eines PRs kann dann versuchen, die Befehle zu lenken, die er ausführt',
     toolsRead: 'Nur lesen',
     toolsAll: 'Alle Werkzeuge',
+    reviewSkill: 'Review-Skill',
+    reviewSkillHint: 'Ein Skill, mit dem Mit Claude reviewen Claude reviewen lässt, etwa my-review; leer bittet um ein Review ohne Skill. Ein PR mit meinem ausstehenden Review wird weiter wie bisher überarbeitet',
+  },
+  buttons: {
+    title: 'Kartenschaltflächen',
+    add: 'Schaltfläche hinzufügen',
+    addHint: 'Legt eine Anfrage in das Eingabefeld des Agenten auf dem Bildschirm, damit Claude mit dir eine Schaltfläche in diese Datei schreibt. Auch im Befehlscenter, als Kartenschaltfläche hinzufügen',
+    addAction: 'Hinzufügen',
+    command: 'Review-Posteingang: Kartenschaltfläche hinzufügen',
+    hint: 'Mehr unter Kartenschaltflächen in den Einstellungen des Review-Posteingangs',
+    failed: 'Die Kartenschaltflächen konnten nicht gelesen werden: {{message}}',
   },
 }
 
@@ -638,5 +726,16 @@ export const fr: PluginWords = {
     toolsHint: 'Lecture seule limite le relecteur au diff et aux fichiers de son dossier d’exécution. Tous les outils le lance comme un agent ordinaire à vous, avec vos réglages, outils, skills et serveurs MCP : il peut lancer des tests et des commandes et lire d’autres dépôts, et le texte d’une PR peut alors tenter de diriger les commandes qu’il exécute',
     toolsRead: 'Lecture seule',
     toolsAll: 'Tous les outils',
+    reviewSkill: 'Skill de revue',
+    reviewSkillHint: 'Un skill avec lequel Revue par Claude demande à Claude de relire, comme my-review ; vide, la demande ne nomme aucun skill. Une PR avec votre revue en attente est toujours affinée comme avant',
+  },
+  buttons: {
+    title: 'Boutons de carte',
+    add: 'Ajouter un bouton',
+    addHint: 'Met une demande dans le champ de saisie de l’agent à l’écran, pour que Claude écrive avec vous un bouton dans ce fichier. Aussi dans le centre de commandes, sous Ajouter un bouton de carte',
+    addAction: 'Ajouter',
+    command: 'Boîte de réception des revues : ajouter un bouton de carte',
+    hint: 'Plus dans Boutons de carte, dans les réglages de la boîte de réception des revues',
+    failed: 'Impossible de lire les boutons de carte : {{message}}',
   },
 }

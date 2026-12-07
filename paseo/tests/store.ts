@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -34,6 +34,28 @@ test('notes are kept beside the lists, start empty, and a file that cannot be re
     const [file] = (await readdir(join(home, 'plugin-data', 'review-inbox'))).filter(f => f.startsWith('notes-'))
     await writeFile(join(home, 'plugin-data', 'review-inbox', file!), '{"o/r#1": ')
     assert.equal(await loadNotes(DEFAULT_CONFIG), undefined)
+  } finally {
+    if (before === undefined) delete process.env.PASEO_HOME
+    else process.env.PASEO_HOME = before
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('my buttons are read from actions.json beside the lists: none without the file, its text once written, and empty text when it cannot be read', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'review-inbox-store-'))
+  const before = process.env.PASEO_HOME
+  process.env.PASEO_HOME = home
+  try {
+    const { actionsPath, loadActions } = await import('../server/store')
+    assert.equal(actionsPath(), join(home, 'plugin-data', 'review-inbox', 'actions.json'))
+    assert.equal(await loadActions(), undefined)
+    await mkdir(join(home, 'plugin-data', 'review-inbox'), { recursive: true })
+    await writeFile(actionsPath(), '{"buttons": []}')
+    assert.equal(await loadActions(), '{"buttons": []}')
+    // A folder in its place cannot be read: the panel then warns about the file rather than showing nothing.
+    await rm(actionsPath())
+    await mkdir(actionsPath())
+    assert.equal(await loadActions(), '')
   } finally {
     if (before === undefined) delete process.env.PASEO_HOME
     else process.env.PASEO_HOME = before
