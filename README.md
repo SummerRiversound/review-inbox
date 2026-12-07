@@ -119,7 +119,7 @@ my-org/legacy=~/old/legacy-app
 
 ## Tabs
 
-Each tab groups its cards into categories. Press a category's header to fold it, and again to open it. `N hidden · show all` at the bottom of a list brings back that list's hidden cards. The `⇅` button at the right of the tabs shows the order in use and opens the others, which reorder the cards within each category: `Default order`, `Recently updated`, `Smallest first` (review requests only) or `Repository · author`. In the desktop app and VS Code each category is a framed box and each card one row of its repository, state and title; press a row to open the rest of the card, one at a time.
+Each tab groups its cards into categories. Press a category's header to fold it, and again to open it. `N hidden · show all` at the bottom of a list brings back that list's hidden cards. The `⇅` button at the right of the tabs shows the order in use and opens the others, which reorder the cards within each category: `Default order`, `Recently updated`, `Smallest first` (review requests only) or `Repository · author`. In the desktop app and VS Code each category is a framed box and each card one row of its repository, state and title; press its title to open the rest of the card, one at a time.
 
 `▸ Display`, left of `⇅`, chooses what cards show: `Simple` hides every part below, `Full` shows them all, and one button per part turns it on or off: `Summary`, `Why and impact`, `Labels and comments`, `CI and threads`, `Author and size`. The name, the next step and the buttons always stay. The choice is kept on this computer for every session, terminal and desktop alike. The Paseo plugin has the same choice behind the sliders icon at the top of its panel, without labels and comments, which it does not show.
 

@@ -2228,26 +2228,25 @@ export const register: Register = (on, options) => {
       const isOpen = openKey === key
       return (
         <Box key={`row-${key}`} flexDirection="column" paddingX={1} paddingY="xs">
-          <Button key={`open-${key}`} plain onPress={() => void update($, opened, k => (k === key ? '' : key))}>
-            <Box flexDirection="column">
-              <Box flexDirection="row" justifyContent="space-between" gap={1}>
-                <Box flexShrink={1} minWidth={0}>
-                  <Text dimColor wrap="truncate-end">
-                    {head}
-                  </Text>
-                </Box>
-                <Box flexShrink={0}>{tag}</Box>
-              </Box>
-              <Text bold wrap={isOpen ? 'wrap' : 'truncate-end'}>
-                {name}
+          <Box flexDirection="row" justifyContent="space-between" gap={1}>
+            <Box flexShrink={1} minWidth={0}>
+              <Text dimColor wrap="truncate-end">
+                {head}
               </Text>
-              {line && !isOpen && (
-                <Text dimColor wrap="truncate-end">
-                  {line}
-                </Text>
-              )}
             </Box>
+            <Box flexShrink={0}>{tag}</Box>
+          </Box>
+          {/* The title alone is the press: before 2.1.337 a Button holds only strings and Text, and one holding a Box skips the whole drawing. */}
+          <Button key={`open-${key}`} plain onPress={() => void update($, opened, k => (k === key ? '' : key))}>
+            <Text bold wrap={isOpen ? 'wrap' : 'truncate-end'}>
+              {name}
+            </Text>
           </Button>
+          {line && !isOpen && (
+            <Text dimColor wrap="truncate-end">
+              {line}
+            </Text>
+          )}
           {isOpen && (
             <Box flexDirection="column" marginTop={1} minWidth={0}>
               <Text>
@@ -2595,13 +2594,9 @@ export const register: Register = (on, options) => {
           <Box key={`section-${id}`} flexDirection="column" borderStyle="round" borderColor="promptBorder" marginBottom={1}>
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={1} paddingX={1} paddingY="xs">
               <Box flexGrow={1} minWidth={0}>
+                {/* Strings and Text only, as in the row above: a Box inside a Button needs 2.1.337. */}
                 <Button key={`fold-${id}`} label={label} plain onPress={fold}>
-                  <Box flexDirection="row" justifyContent="space-between" gap={1}>
-                    <Text bold wrap="truncate-end">
-                      {label}
-                    </Text>
-                    <Text dimColor>{isShut ? '▸' : '▾'}</Text>
-                  </Box>
+                  <Text dimColor>{isShut ? '▸' : '▾'}</Text> <Text bold>{label}</Text>
                 </Button>
               </Box>
               {action}

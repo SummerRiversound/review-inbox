@@ -2,6 +2,12 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.40.1 — 2026-12-07
+
+### Fixed
+
+- In the desktop app and VS Code on Claude Code before 2.1.337 the review inbox drew again. 0.40.0 drew nothing there, as those versions refuse a button that holds a layout. A card now opens with a press on its title, and a list folds with a press on its name.
+
 ## 0.40.0 — 2026-12-07
 
 ### Changed
