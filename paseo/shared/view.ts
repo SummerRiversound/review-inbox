@@ -1,8 +1,9 @@
 import { byReason, isThreadHidden, shownThreads } from './activity'
-import { isAwayUnchanged, isHidden, isMuted, itemKey, mutedLast } from './inbox'
+import type { Messages } from './i18n'
+import { isAwayUnchanged, isHidden, isMuted, itemKey, mutedLast, newArrivals, shownReady, type UnchangedRerequests } from './inbox'
 import { isSnoozed, matches } from './notes'
 import type { InboxView } from './rpc'
-import { isIssueHidden, isPrHidden, issueHideKey, prHideKey } from './tabs'
+import { awayText, issueAlerts, issueKey, isIssueHidden, isPrHidden, issueHideKey, prAlerts, prAlertText, prHideKey, prSeenKeys } from './tabs'
 import type { AutoState, InboxFile, InboxItem, IssueItem, MyPr, Note } from './types'
 
 // The fetched file as the panel reads it, with what the server alone knows beside it.
@@ -96,14 +97,58 @@ export function search(view: Lists, query: string) {
 export function backFromSnooze(before: string[] | undefined, view: Lists, now: number) {
   const snoozed = awayTests({ hidden: {}, notes: view.notes }, now)
   const cards = [
-    ...view.items.map(i => ({ key: itemKey(i), name: `${i.repo} #${i.number}`, isAway: snoozed.review(i) })),
-    ...view.mine.map(pr => ({ key: prHideKey(pr), name: `${pr.repo} #${pr.number}`, isAway: snoozed.pr(pr) })),
-    ...view.issues.map(i => ({ key: issueHideKey(i), name: `${i.repo} #${i.number}`, isAway: snoozed.issue(i) })),
+    ...view.items.map(i => ({ key: itemKey(i), card: i, isAway: snoozed.review(i) })),
+    ...view.mine.map(pr => ({ key: prHideKey(pr), card: pr, isAway: snoozed.pr(pr) })),
+    ...view.issues.map(i => ({ key: issueHideKey(i), card: i, isAway: snoozed.issue(i) })),
   ]
   return {
     away: cards.filter(c => c.isAway).map(c => c.key),
-    back: cards.filter(c => before?.includes(c.key) && !c.isAway && view.notes[c.key]?.until !== undefined).map(c => ({ name: c.name, text: view.notes[c.key]?.text ?? '' })),
+    back: cards
+      .filter(c => before?.includes(c.key) && !c.isAway && view.notes[c.key]?.until !== undefined)
+      .map(c => ({ name: `${c.card.repo} #${c.card.number}`, text: view.notes[c.key]?.text ?? '', focus: cardKey(c.card) })),
   }
 }
+
+// What was announced, as the drawer's shown file holds it: the ready review requests, my PRs' states and reviews, and my issues.
+export type Shown = { reviews?: string[]; prs?: string[]; issues?: string[] }
+// One announcement: its words, a key no other announcement shares, and the card and link it is about.
+export type News = { title: string; body: string; key: string; focus?: string; url?: string }
+// As the drawer: up to three of a kind one by one, then how many more.
+const ONE_BY_ONE = 3
+
+// The drawer's toasts for what changed since `before`: each new review request, each PR of mine that became my turn, got a new review or
+// became ready to merge, and each new assignment, mention or reference. The first look since a start sums it all up in one, which says
+// nothing when nothing changed; with nothing before it, nothing is new. `at` is the fetch's time, so each count's key is its own.
+export function news(before: Shown | undefined, lists: Pick<InboxFile, 'items' | 'mine' | 'issues'>, unchanged: UnchangedRerequests, m: Messages, isFirst: boolean, at: number) {
+  const fresh = newArrivals(before?.reviews, lists.items, unchanged)
+  const prNews = lists.mine ? prAlerts(before?.prs, lists.mine) : []
+  const newIssues = lists.issues ? issueAlerts(before?.issues, lists.issues) : []
+  const shown: Shown = { reviews: shownReady(lists.items, unchanged), prs: lists.mine ? prSeenKeys(lists.mine) : before?.prs, issues: lists.issues ? lists.issues.map(issueKey) : before?.issues }
+  const more = (list: unknown[], text: (n: number) => string, kind: string): News[] => (list.length > ONE_BY_ONE ? [{ title: text(list.length - ONE_BY_ONE), body: '', key: `more-${kind}@${at}` }] : [])
+  if (isFirst) {
+    const text = awayText(fresh.length, prNews, newIssues, m)
+    return { news: text ? [{ title: text, body: '', key: `away@${at}` }] : [], shown }
+  }
+  return {
+    news: [
+      ...fresh.slice(0, ONE_BY_ONE).map(i => ({ title: `${m.toast.newRequest} · ${i.repo} #${i.number}`, body: `${i.author} · ${i.summary || i.title}`, key: `review:${itemKey(i)}@${i.headSha}`, focus: cardKey(i), url: i.url })),
+      ...more(fresh, m.toast.moreRequests, 'requests'),
+      ...prNews.slice(0, ONE_BY_ONE).map(alert => {
+        const title = prAlertText(alert, m)
+        return { title, body: alert.pr.title, key: `pr:${itemKey(alert.pr)}:${title}`, focus: cardKey(alert.pr), url: alert.pr.url }
+      }),
+      ...more(prNews, m.toast.morePrAlerts, 'prs'),
+      ...newIssues.slice(0, ONE_BY_ONE).map(i => ({ title: `${m.issueKind[i.kind]} · ${i.repo} #${i.number}`, body: i.title, key: `issue:${issueKey(i)}@${i.at}`, focus: cardKey(i), url: i.url })),
+      ...more(newIssues, m.toast.moreIssueAlerts, 'issues'),
+    ] satisfies News[],
+    shown,
+  }
+}
+
+// The tab a pressed notice's card is on, and which of the panel's and desk's section ids hold it, to unfold them.
+export const focusTab = (key: string): { tab: 'review' | 'work'; holds: (section: string) => boolean } =>
+  /^(pr|assigned|mention|reference):/.test(key)
+    ? { tab: 'work', holds: id => id.startsWith('pr:') || id === 'issues' || id === 'references' }
+    : { tab: 'review', holds: id => id === 'direct' || id === 'team' || id === 'drafts' }
 
 export const cardKey = (card: InboxItem | MyPr | IssueItem) => ('kind' in card ? `${card.kind}:${itemKey(card)}` : 'newReviews' in card ? `pr:${itemKey(card)}` : itemKey(card))

@@ -58,6 +58,7 @@ const pushedDuring = (reviewer: Reviewer, heads: Record<number, string>): Review
 function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewer: Reviewer, start?: AutoReviewFile) {
   let now = Date.parse('2026-11-10T09:00:00Z')
   let auto = start
+  const told: string[] = []
   const runsDir = mkdtempSync(join(tmpdir(), 'review-inbox-runs-'))
   const { tick, act } = createAutoReview({
     gh,
@@ -76,8 +77,9 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
     skill: async name => (name === 'review-playbook' ? playbook : undefined),
     now: () => now,
     language: 'en',
+    announce: async (item, text) => void told.push(`${text} · ${item.repo} #${item.number}`),
   })
-  return { tick, act, auto: () => auto!, runsDir, later: (ms: number) => (now += ms) }
+  return { tick, act, auto: () => auto!, runsDir, told, later: (ms: number) => (now += ms) }
 }
 
 // A reviewer that answers `answer` and keeps what it was handed, with the diff it found in its folder; a second run answers `then`.
@@ -238,6 +240,25 @@ test('posted as a comment, a request-changes review goes to GitHub as a comment'
   const s = setup([item(1)], { post: 'comment' }, gh, reviewer)
   await s.tick()
   assert.deepEqual(posted, ['api -X POST repos/o/r/pulls/1/reviews/77/events -f event=COMMENT'])
+})
+
+test('a finished auto review is announced with what it suggests, a posted one with how it went out, and one whose post failed with why', async () => {
+  const left = setup([item(1)], {}, github().gh, reviewerSaying({ answer: CHANGES }).reviewer)
+  await left.tick()
+  assert.deepEqual(left.told, ['Auto review done, suggests Request changes · o/r #1'])
+  const posted = setup([item(1)], { post: 'comment' }, github().gh, reviewerSaying({ answer: CHANGES }).reviewer)
+  await posted.tick()
+  assert.deepEqual(posted.told, ['Auto review posted as Comment · o/r #1'])
+  const heads: Record<number, string> = {}
+  const moved = setup([item(1)], { post: 'verdict' }, github({}, heads).gh, pushedDuring(reviewerSaying({ answer: CHANGES }).reviewer, heads))
+  await moved.tick()
+  assert.deepEqual(moved.told, ['Auto review kept as your pending review; posting it failed: New commits since you looked: refresh and read them first. · o/r #1'])
+  // A run that fails, or a head I already reviewed, says nothing.
+  const failed = setup([item(1)], {}, github().gh, reviewerSaying({ error: 'boom' }).reviewer)
+  await failed.tick()
+  const reviewed = setup([item(1)], {}, github({ 1: [{ id: 5, state: 'COMMENTED', commit_id: 'head1', login: 'me' }] }).gh, reviewerSaying().reviewer)
+  await reviewed.tick()
+  assert.deepEqual([...failed.told, ...reviewed.told], [])
 })
 
 test('a head that moved before the review starts is not reviewed, and the job waits for the inbox to see the new head', async () => {
