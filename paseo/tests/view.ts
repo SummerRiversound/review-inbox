@@ -62,10 +62,17 @@ test("an auto review card lists its top three findings, most severe first, by th
 
 test('Auto review done lists the posted reviews newest first, leaving out an entry of another shape', () => {
   const posted = (at: number) => ({ repo: 'o/r', number: at, title: `PR ${at}`, url: `u${at}`, verdict: 'comment' as const, at })
-  const file = { jobs: {}, posted: [posted(1), { repo: 'o/r', number: '2' }, null, { ...posted(3), verdict: 'merged' }, posted(4)] } as never
+  const file = { jobs: {}, postedFrom: 1, posted: [posted(1), { repo: 'o/r', number: '2' }, null, { ...posted(3), verdict: 'merged' }, posted(4)] } as never
   assert.deepEqual(postedOf(file), [posted(4), posted(1)])
-  assert.deepEqual(postedOf({ jobs: {}, posted: 'x' } as never), [])
+  assert.deepEqual(postedOf({ jobs: {}, postedFrom: 1, posted: 'x' } as never), [])
   assert.deepEqual(postedOf(undefined), [])
+})
+
+test('Auto review done leaves out what was posted before the group was there, and everything until the plugin has marked when that was', () => {
+  const posted = (at: number) => ({ repo: 'o/r', number: 7, title: 'PR 7', url: 'u7', verdict: 'approve' as const, at })
+  // The same PR posted on at each new head stays once per post, as the drawer lists it.
+  assert.deepEqual(postedOf({ jobs: {}, postedFrom: 10, posted: [posted(5), posted(10), posted(20)] }), [posted(20), posted(10)])
+  assert.deepEqual(postedOf({ jobs: {}, posted: [posted(5), posted(20)] }), [])
 })
 
 test('the auto review line follows the running review, else the next one to start, and counts the others waiting', () => {

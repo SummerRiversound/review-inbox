@@ -16,14 +16,14 @@ import { ageColor, detailsText, hasRequest, isUnchangedRerequest, itemKey, muted
 import { type AgentAt, agentIn, isRepoAt, placeFor, shortPath, type Workspace, workspacesOn } from '../shared/link'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
-import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared/display'
+import { DISPLAY_PARTS, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
 import { fillComposer, onNewLine, useFill } from './fill'
-import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, useRefresh, useSeen, useThread } from './inbox'
+import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePlaces, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
 
@@ -103,7 +103,8 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     autoHeadText: { flex: 1, color: c.foreground, fontSize: 12 },
     autoBody: { paddingHorizontal: 10, paddingBottom: 10, gap: 4 },
     kv: { flexDirection: 'row' as const, gap: 12 },
-    kvKey: { width: compact ? 130 : 200, color: c.foregroundMuted, fontSize: 12 },
+    // The name column gives way in a narrow Explorer panel, and a long value wraps rather than being cut.
+    kvKey: { width: compact ? 130 : 200, maxWidth: '45%' as const, color: c.foregroundMuted, fontSize: 12 },
     kvValue: { flex: 1, color: c.foreground, fontSize: 12 },
     search: { flex: 1, minHeight: 32, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface1 },
     noteLine: { color: c.accent, fontSize: 12, marginTop: 2 },
@@ -403,7 +404,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
           {v.autoReview ? rows.map(([key, value]) => (
             <View key={key} style={s.kv}>
               <Text style={s.kvKey}>{key}</Text>
-              <Text style={s.kvValue} numberOfLines={1}>{value}</Text>
+              <Text style={s.kvValue}>{value}</Text>
             </View>
           )) : null}
           <View style={s.buttons}><View style={s.buttonGroup}>
@@ -419,7 +420,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
 // The inbox as one surface: the Explorer panel keeps what is open in its tab, the full screen for as long as it is shown.
 // `hostId` is the daemon whose workspaces may be working on a card; `workspace` the Explorer panel's own, whose repository is This repo.
 // `search` is the drawer's search field, on the panel, the desk and the narrow screen alike.
-function Inbox({ theme, layout, state, setState, desk, search: field, openSettings, flash = '', hostId, workspace }: { theme: PluginTheme; layout: { compact: boolean }; state: TabState; setState: (next: TabState) => void; desk?: DeskProps; search: { query: string; setQuery: (query: string) => void }; openSettings?: () => void; flash?: string; hostId: string; workspace?: { root: string; directory: string } }) {
+function Inbox({ theme, layout, state, setState, desk, search: field, openSettings, flash = '', hostId, workspace }: { theme: PluginTheme; layout: { compact: boolean }; state: TabState; setState: (next: TabState) => void; desk?: DeskProps; search: { query: string; setQuery: (query: string) => void }; openSettings?: () => void; flash?: string; hostId: string; workspace?: { directory: string } }) {
   const { m, t } = useMessages()
   const q = useInbox()
   const refresh = useRefresh()
@@ -441,6 +442,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     where: w => !w.background && w.archivingAt === null,
     groupBy: w => JSON.stringify([w.id, w.title ?? w.name, w.branch, w.projectRootPath, w.directory]),
   })
+  // Each workspace folder's repositories by its git remotes, read on the daemon, as the drawer reads a session's.
+  const placesQ = usePlaces([...workspaceGroups.map(g => (JSON.parse(g.key) as string[])[4]!), ...(workspace ? [workspace.directory] : [])])
   // The agents open on the daemon, by their workspace, which a next step's request goes to.
   const agentGroups = useAgents({ hosts: [hostId], where: a => !a.background && a.status !== 'closed', groupBy: a => JSON.stringify([a.id, a.workspaceId]) })
   const [displayOpen, setDisplayOpen] = useState(false)
@@ -477,7 +480,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   seenAt.current ??= view.seenAt
   const spaces = workspaceGroups.map(g => JSON.parse(g.key) as [string, string, string | null, string, string]).map(([id, name, branch, root, directory]) => ({ id, name, branch, root, directory }))
   const workspaces: Workspace[] = spaces.map(({ name, branch, root }) => ({ name, branch, root }))
-  const roots = [...new Set(spaces.map(w => w.root))]
+  const dirs = [...new Set(spaces.map(w => w.directory))]
+  const places = placesQ.data ?? {}
   const agents = agentGroups.flatMap((g): AgentAt[] => {
     const [id, workspaceId] = JSON.parse(g.key) as [string, string]
     const w = spaces.find(x => x.id === workspaceId)
@@ -495,10 +499,11 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const isOpen = (key: string) => state.open.includes(key)
   const toggle = (key: string) => setState({ ...state, open: isOpen(key) ? state.open.filter(k => k !== key) : [...state.open, key] })
   const foldGroup = (id: string) => setState({ ...state, folded: state.folded.includes(id) ? state.folded.filter(k => k !== id) : [...state.folded, id] })
-  // This repo: the panel's workspace's repository, which none of the screen's cards is.
-  const isHere = (repo: string) => workspace !== undefined && isRepoAt(repo, workspace.root, view.folders)
-  // Where a card's next step is worked on: this workspace, the folder repoPaths names, or a Paseo project's folder for the repository.
-  const placeOf = (repo: string) => placeFor(repo, view.folders, workspace?.root, roots)
+  // This repo: the panel's workspace's repository by its git remotes, which none of the screen's cards is.
+  const isHere = (repo: string) => workspace !== undefined && isRepoAt(repo, workspace.directory, view.folders, places)
+  // Where a card's next step is worked on: this workspace, the folder repoPaths names, or the main checkout of a Paseo workspace that holds
+  // the repository.
+  const placeOf = (repo: string) => placeFor(repo, view.folders, workspace?.directory, dirs, places)
   // A button's {{.RepoPath}}: that folder, or this workspace's when the card is from its repository.
   const pathOf = (repo: string) => {
     const place = placeOf(repo)
@@ -595,12 +600,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const taskButton = (card: MyPr | IssueItem, task: Task, branch?: string) => {
     const place = placeOf(card.repo)
     const path = place.kind === 'folder' ? shortPath(place.path, view.home) : ''
-    const agent = place.kind === 'folder' ? agentIn(place.path, agents, branch) : undefined
+    const agent = place.kind === 'folder' ? agentIn(place.path, agents, branch, places) : undefined
     const to: FillTo = place.kind !== 'folder' ? { focused: true } : agent ? { agentId: agent } : { missing: t('noAgentIn', { path }) }
     return (
       <>
         <FillButton s={s} main label={m.card.task[task.kind]} to={to} add={d => taskPrompts(d, [{ task, place }], m)} has={d => hasRequest(d, task.url)} />
-        <Text style={s.place} numberOfLines={1}>{place.kind === 'here' ? m.card.here : place.kind === 'folder' ? m.card.at(path) : m.card.noClone}</Text>
+        {/* Until the workspaces' remotes are read, no folder is named rather than a no local clone that may be wrong. */}
+        <Text style={s.place} numberOfLines={1}>{place.kind === 'here' ? m.card.here : place.kind === 'folder' ? m.card.at(path) : placesQ.isLoading ? '…' : m.card.noClone}</Text>
       </>
     )
   }
@@ -673,9 +679,10 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         {a ? <><Text style={s.label}>{m.myPr.detail.checks}</Text>{fact(a.ci === 'fail' || a.merge === 'conflict' ? '✗' : '✓', a.ci === 'fail' || a.merge === 'conflict' ? c.statusDanger : c.statusSuccess, checkLine(a, m))}</> : null}
         {pr.newReviews.map(r => (
           <View key={`${r.by}@${r.at}`} style={s.metaRow}>
-            <Text style={s.line}>
+            {/* Shrinks to the row's width and wraps, as a line in a row does not by itself. */}
+            <Text style={[s.line, { flexShrink: 1 }]}>
               <Text style={{ fontWeight: '600' }}>{[r.by, m.card.ago(waitingDays(r.at, now)), r.verdict ? t(`link.${r.verdict}`) : ''].filter(Boolean).join(' · ')}</Text>
-              {r.body ? ` — ${r.body}` : ''}
+              {r.body && plainLine(r.body) ? ` — ${plainLine(r.body)}` : ''}
             </Text>
           </View>
         ))}
@@ -1003,11 +1010,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       <View style={s.screen}>
         {head}
         {zero}
-        {autoBar}
-        {scopeRow}
-        {tabBar}
+        {/* While searching, the auto review line, This repo, the tabs and the sections on the left are set aside, as in the folding list. */}
+        {found ? null : autoBar}
+        {found ? null : scopeRow}
+        {found ? null : tabBar}
         <View style={s.desk} onLayout={e => desk.measure(e.nativeEvent.layout.width)}>
-          <View style={s.sections}><ScrollView>
+          {found ? null : <View style={s.sections}><ScrollView>
             {groups.map((group, n) => (
               <View key={n}>
                 {n > 0 ? <View style={s.sectionGap} /> : null}
@@ -1023,8 +1031,9 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
                 })}
               </View>
             ))}
-          </ScrollView></View>
-          {wide || !open ? <View style={wide ? s.list : s.detail}><ScrollView ref={listRef}><Appear id={found ? 'search' : state.tab}>
+          </ScrollView></View>}
+          {/* Each tab's list starts at its top, as the drawer draws a tab from its first card. */}
+          {wide || !open ? <View style={wide ? s.list : s.detail}><ScrollView key={found ? 'search' : state.tab} ref={listRef}><Appear id={found ? 'search' : state.tab}>
             {ready.length > 0 ? <View style={{ paddingTop: 10 }}>{allActions(ready, hits ? m.buttons.allOf(ready.length) : m.buttons.all)}</View> : null}
             {found
               ? found.map((card, n) => rowOf(card, n === 0))
@@ -1088,7 +1097,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {found ? null : autoBar}
       {found ? null : scopeRow}
       {found ? null : tabBar}
-      <ScrollView><Appear id={found ? 'search' : state.tab}>
+      <ScrollView key={found ? 'search' : state.tab}><Appear id={found ? 'search' : state.tab}>
         {found ?? (state.tab === 'review' ? (
           <>
             <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...view.posted.map((p, n) => row(postedCard(p), n === 0)), checkAll] : []}</Group>
@@ -1157,11 +1166,10 @@ export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId
   const [state, setState] = useTabState(tab, tabState, START)
   const settings = useSettings(inboxSettings)
   const search = useSearch()
-  const place = useWorkspace(workspaceId, w => `${w.projectRootPath}\n${w.directory}`)
-  const [root = '', directory = ''] = place?.split('\n') ?? []
+  const directory = useWorkspace(workspaceId, w => w.directory)
   return (
     <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
-      <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} hostId={host.id} {...(place === null ? {} : { workspace: { root, directory } })} />
+      <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} hostId={host.id} {...(directory === null ? {} : { workspace: { directory } })} />
     </MotionOff.Provider>
   )
 }

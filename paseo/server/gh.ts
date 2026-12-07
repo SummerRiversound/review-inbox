@@ -41,3 +41,6 @@ export const ghEnv = async (run: Gh, githubUser: string): Promise<Record<string,
 
 // `git` on the daemon's PATH in `cwd`, under the same two minutes a call; false when it fails or cannot start.
 export const git = (cwd: string, args: string[]) => execCommand('git', ['-C', cwd, ...args], { timeout: TIMEOUT_MS }).then(() => true, () => false)
+
+// `git`'s output in `cwd`, trimmed; undefined when it fails or cannot start.
+export const gitOut = (cwd: string, args: string[]) => execCommand('git', ['-C', cwd, ...args], { timeout: TIMEOUT_MS }).then(out => out.stdout.trim(), () => undefined)

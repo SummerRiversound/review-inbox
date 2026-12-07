@@ -515,5 +515,11 @@ export function createAutoReview(deps: ReviewDeps) {
       return left.length > 0 ? { ...file, posted: left } : file
     })
   }
-  return { tick, act, switched, setup, check }
+  // The first start with Auto review done: the reviews posted before, which no group showed, count as checked and leave the file, so a
+  // long history does not fill the group; it lists only what is posted from now on, as the drawer's group always has.
+  const startDone = async () => {
+    const config = await deps.config()
+    await edit(config, ({ posted, ...file }) => (file.postedFrom === undefined ? { ...file, postedFrom: deps.now() } : undefined))
+  }
+  return { tick, act, switched, setup, check, startDone }
 }

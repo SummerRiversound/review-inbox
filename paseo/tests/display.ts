@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DISPLAY_PARTS, parseHidden, toggled } from '../shared/display'
+import { DISPLAY_PARTS, parseHidden, plainLine, toggled } from '../shared/display'
 import { MESSAGES } from '../shared/i18n'
 import { prChips } from '../shared/tabs'
 import type { MyPr } from '../shared/types'
@@ -29,4 +29,14 @@ test('with CI and threads hidden, a PR card keeps its approvals, conflict and do
   const kept = prChips(pr, m, ['checks']).map(c => c.text)
   assert.ok(all.length > kept.length)
   assert.deepEqual(kept, [m.myPr.approvals(1, 1), m.myPr.chip.conflict, m.myPr.chip.oneDoor])
+})
+
+test("a review's first line shows as plain text: a link's words, a short GitHub reference or host for a bare link, a table row's cells", () => {
+  assert.equal(plainLine('🎉[`3c5fa0a`](https://github.com/acme/api/commit/3c5fa0ad7bf1c220c24354d0e1a2b3c4d5e6f7a8) 기준으로 지적할 항목이 없어 승인합니다.'), '🎉3c5fa0a 기준으로 지적할 항목이 없어 승인합니다.')
+  assert.equal(plainLine('See https://github.com/acme/api/pull/12/files and https://github.com/acme/api/commit/abcdef1234567 then https://example.com/a/b?c=1.'), 'See acme/api#12 and abcdef1 then example.com.')
+  assert.equal(plainLine('| 심각도 | 우선순위 | 건수 |'), '심각도 · 우선순위 · 건수')
+  assert.equal(plainLine('|---|:---:|'), '')
+  assert.equal(plainLine('## **Approving.** `main` is fine'), 'Approving. main is fine')
+  assert.equal(plainLine('- one item with <https://github.com/acme/web/issues/3>'), 'one item with acme/web#3')
+  assert.equal(plainLine('plain words, a | b (https://example.com/x)'), 'plain words, a | b (example.com)')
 })

@@ -121,6 +121,8 @@ export type AutoReviewFile = {
   started?: number
   jobs: Record<string, AutoJob>
   posted?: PostedReview[]
+  // When the plugin first started with Auto review done; reviews posted before were never in a group to check, so they count as checked.
+  postedFrom?: number
 }
 
 // What a card's auto-review line says.

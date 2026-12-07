@@ -65,14 +65,25 @@ test("this repo comes first in every group, and narrowing leaves the others out 
   assert.deepEqual(one.review.direct.map(i => i.number), [2])
 })
 
-test("a workspace's repository is the one repoPaths sends to its folder, else the one named like the folder", () => {
-  assert.equal(isRepoAt('acme/web', '/code/web', {}), true)
-  assert.equal(isRepoAt('Acme/Web', '/code/web/', {}), true)
-  assert.equal(isRepoAt('acme/api', '/code/web', {}), false)
-  assert.equal(isRepoAt('acme/web', '/src/frontend', { 'acme/web': '/src/frontend' }), true)
-  assert.equal(isRepoAt('acme/web', '/code/web', { 'acme/web': '/src/frontend' }), false)
+// Worktrees named after their branch, as Paseo makes them, and a main checkout with a fork's upstream as a second remote.
+const PLACES = {
+  '/wt/17351-name-label-limits': { repos: ['acme/web'], main: '/code/web' },
+  '/code/web': { repos: ['acme/web', 'upstream/web'], main: '/code/web' },
+  '/wt/fix-login': { repos: ['acme/api'], main: '/code/api' },
+}
+
+test("a workspace's repository is the one repoPaths sends to its folder or main checkout, else the one its git remotes name, never one named like its folder", () => {
+  assert.equal(isRepoAt('acme/web', '/wt/17351-name-label-limits', {}, PLACES), true)
+  assert.equal(isRepoAt('Acme/Web', '/wt/17351-name-label-limits/', {}, PLACES), true)
+  assert.equal(isRepoAt('upstream/web', '/code/web', {}, PLACES), true)
+  assert.equal(isRepoAt('acme/api', '/code/web', {}, PLACES), false)
+  // Named like the repository, with no remote read: not that repository.
+  assert.equal(isRepoAt('acme/web', '/other/web', {}, PLACES), false)
+  assert.equal(isRepoAt('acme/web', '/wt/17351-name-label-limits', { 'acme/web': '/code/web' }, PLACES), true)
+  assert.equal(isRepoAt('acme/web', '/src/frontend', { 'acme/web': '/src/frontend' }, {}), true)
+  assert.equal(isRepoAt('acme/web', '/code/web', { 'acme/web': '/src/frontend' }, PLACES), false)
   // Named, but the folder is not there: no workspace is that repository.
-  assert.equal(isRepoAt('acme/web', '/code/web', { 'acme/web': null }), false)
+  assert.equal(isRepoAt('acme/web', '/code/web', { 'acme/web': null }, PLACES), false)
 })
 
 test('repoPaths gives each repository its folder on the daemon machine, and says when the folder named is not there', () => {
@@ -82,17 +93,19 @@ test('repoPaths gives each repository its folder on the daemon machine, and says
   assert.deepEqual(repoFolders(['acme/web'], '', '/home/me', () => true), {})
 })
 
-test("a next step is worked on in this workspace, the folder repoPaths names, or a Paseo project's folder for the repository, else no local clone", () => {
+test("a next step is worked on in this workspace, the folder repoPaths names, or the main checkout of a Paseo workspace holding the repository, else no local clone", () => {
   const folders = { 'acme/web': '/srv/web', 'acme/docs': null }
-  const roots = ['/code/api', '/code/site']
-  assert.deepEqual(placeFor('acme/web', folders, '/srv/web', roots), { kind: 'here' })
-  assert.deepEqual(placeFor('acme/web', folders, '/code/api', roots), { kind: 'folder', path: '/srv/web' })
-  // repoPaths names a folder that is not there: no clone, even with a project named like it.
-  assert.deepEqual(placeFor('acme/docs', folders, undefined, ['/code/docs']), { kind: 'unknown' })
-  assert.deepEqual(placeFor('acme/api', folders, '/code/api/', roots), { kind: 'here' })
-  // The screen has no workspace of its own: the project folder that holds the repository.
-  assert.deepEqual(placeFor('acme/api', folders, undefined, roots), { kind: 'folder', path: '/code/api' })
-  assert.deepEqual(placeFor('acme/cli', folders, '/code/api', roots), { kind: 'unknown' })
+  const dirs = ['/wt/fix-login', '/code/site']
+  assert.deepEqual(placeFor('acme/web', folders, '/srv/web', dirs, PLACES), { kind: 'here' })
+  assert.deepEqual(placeFor('acme/web', folders, '/wt/fix-login', dirs, PLACES), { kind: 'folder', path: '/srv/web' })
+  // repoPaths names a folder that is not there: no clone, even with a workspace that holds it.
+  assert.deepEqual(placeFor('acme/docs', folders, undefined, ['/code/docs'], { '/code/docs': { repos: ['acme/docs'], main: '/code/docs' } }), { kind: 'unknown' })
+  assert.deepEqual(placeFor('acme/api', folders, '/wt/fix-login/', dirs, PLACES), { kind: 'here' })
+  // The screen has no workspace of its own: the main checkout of the worktree that holds the repository.
+  assert.deepEqual(placeFor('acme/api', folders, undefined, dirs, PLACES), { kind: 'folder', path: '/code/api' })
+  assert.deepEqual(placeFor('acme/cli', folders, '/wt/fix-login', dirs, PLACES), { kind: 'unknown' })
+  // Before the remotes are read, nothing is guessed from a folder's name.
+  assert.deepEqual(placeFor('acme/api', {}, undefined, ['/code/api'], {}), { kind: 'unknown' })
   assert.equal(shortPath('/home/me/code/api', '/home/me'), '~/code/api')
   assert.equal(shortPath('/srv/web', '/home/me'), '/srv/web')
 })
@@ -103,12 +116,20 @@ test("a next step's request goes to an agent in that folder, the one on the card
     { id: 'api-main', root: '/code/api', directory: '/code/api', branch: 'main' },
     { id: 'api-fix', root: '/code/api', directory: '/wt/api-fix', branch: 'fix/login' },
   ]
-  assert.equal(agentIn('/code/api', agents, 'fix/login'), 'api-fix')
-  assert.equal(agentIn('/code/api/', agents), 'api-main')
-  assert.equal(agentIn('/srv/web', agents), undefined)
+  assert.equal(agentIn('/code/api', agents, 'fix/login', {}), 'api-fix')
+  assert.equal(agentIn('/code/api/', agents, undefined, {}), 'api-main')
+  assert.equal(agentIn('/srv/web', agents, undefined, {}), undefined)
+  // A Paseo worktree is its own project: its agent works on the main checkout's repository, and the web checkout's worktree does not.
+  const worktrees = [
+    { id: 'web-wt', root: '/wt/17351-name-label-limits', directory: '/wt/17351-name-label-limits', branch: 'feat/limits' },
+    { id: 'api-wt', root: '/wt/fix-login', directory: '/wt/fix-login', branch: 'fix/login' },
+  ]
+  assert.equal(agentIn('/code/api', worktrees, undefined, PLACES), 'api-wt')
+  assert.equal(agentIn('/code/web', worktrees, 'fix/login', PLACES), 'web-wt')
+  assert.equal(agentIn('/code/site', worktrees, undefined, PLACES), undefined)
 })
 
-test('the sidebar counts what the band counts, with auto-reviewed N, and nothing while the band would be hidden', () => {
+test('the sidebar counts what the band counts, names auto-reviewed N without adding it, and shows nothing while the band would be hidden', () => {
   const m = MESSAGES.en
   const team: SearchGroup = { id: 'team', name: 'Team', scope: 'prs', query: 'org:acme', countInBand: true }
   const other: SearchGroup = { id: 'other', name: 'Other', scope: 'prs', query: 'org:other' }
@@ -126,8 +147,9 @@ test('the sidebar counts what the band counts, with auto-reviewed N, and nothing
   assert.equal(counts.searches, 4)
   assert.equal(counts.issues, 1)
   assert.equal(counts.prTodo, 1)
+  // Auto-reviewed 2 is said after the counts, not added to the number, as the band counts only what needs me.
   const badge = sidebarBadge(counts, 2, {}, m)
-  assert.equal(badge?.count, '9')
+  assert.equal(badge?.count, '7')
   assert.equal(badge?.label, `${m.band.reviews('2')} · ${m.band.prTodo('1')} · ${m.band.searches('4')}${m.band.autoDone(2)}`)
   assert.equal(sidebarBadge(counts, 0, { review: true }, m)?.count.endsWith('+'), true)
   // Auto-reviewed N alone does not show the band.

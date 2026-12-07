@@ -41,34 +41,44 @@ export function workspacesOn(cards: readonly { key: string; repo: string; branch
 
 const trimmed = (path: string) => path.replace(/[\\/]+$/, '')
 
-// The drawer's This repo, in Paseo: a workspace holds the repository repoPaths sends to its project folder, or, where repoPaths names no
-// folder for it, the one named like that folder. `folders` is repoFolders' answer; null there names a folder that is not on the machine.
-export function isRepoAt(repo: string, root: string, folders: Record<string, string | null>): boolean {
+// The GitHub repositories each Paseo workspace folder holds by its git remotes, and the main checkout it is a worktree of (or itself), by
+// folder; a folder with no GitHub remote has no entry.
+export type Places = Record<string, { repos: string[]; main: string }>
+
+const placeAt = (dir: string, places: Places) => places[dir] ?? places[trimmed(dir)]
+
+// The drawer's This repo, in Paseo: a workspace holds the repository repoPaths sends to its folder or to the main checkout it is a worktree
+// of, or, where repoPaths names no folder for it, the one its git remotes name. `folders` is repoFolders' answer; null there names a folder
+// that is not on the machine.
+export function isRepoAt(repo: string, dir: string, folders: Record<string, string | null>, places: Places): boolean {
+  const at = placeAt(dir, places)
   const folder = folders[repo]
-  if (folder !== undefined) return folder !== null && trimmed(folder) === trimmed(root)
-  return trimmed(root).split(/[\\/]/).pop()?.toLowerCase() === repo.split('/')[1]?.toLowerCase()
+  if (folder !== undefined) return folder !== null && [dir, at?.main].some(path => path !== undefined && trimmed(path) === trimmed(folder))
+  return at !== undefined && at.repos.some(r => r.toLowerCase() === repo.toLowerCase())
 }
 
 // Where a card's next step is worked on, as the drawer's remembered checkouts: none when the folder repoPaths names is missing; this
-// panel's workspace (`here`, its project folder) when it holds the repository; the folder repoPaths names; else the project folder of a
-// Paseo workspace (`roots`) that holds it; else no local clone.
-export function placeFor(repo: string, folders: Record<string, string | null>, here: string | undefined, roots: readonly string[]): Place {
+// panel's workspace (`here`, its folder) when it holds the repository; the folder repoPaths names; else the main checkout of a Paseo
+// workspace (`dirs`, their folders) that holds it; else no local clone.
+export function placeFor(repo: string, folders: Record<string, string | null>, here: string | undefined, dirs: readonly string[], places: Places): Place {
   const folder = folders[repo]
   if (folder === null) return { kind: 'unknown' }
-  if (here !== undefined && isRepoAt(repo, here, folders)) return { kind: 'here' }
+  if (here !== undefined && isRepoAt(repo, here, folders, places)) return { kind: 'here' }
   if (folder !== undefined) return { kind: 'folder', path: folder }
-  const root = roots.find(r => isRepoAt(repo, r, folders))
-  return root === undefined ? { kind: 'unknown' } : { kind: 'folder', path: root }
+  const dir = dirs.find(d => isRepoAt(repo, d, folders, places))
+  const main = dir === undefined ? undefined : placeAt(dir, places)?.main
+  return main === undefined ? { kind: 'unknown' } : { kind: 'folder', path: main }
 }
 
 // A Paseo agent as the inbox reads it: its id, its workspace's project folder and own folder, and the branch that workspace has out.
 export type AgentAt = { id: string; root: string; directory: string; branch: string | null }
 
-// The agent a request to work in `path` goes to, so it never lands in another repository's folder: one whose workspace is that folder or
-// a worktree of its project, the one on the card's branch first; none when no agent is open there.
-export function agentIn(path: string, agents: readonly AgentAt[], branch?: string): string | undefined {
+// The agent a request to work in `path` goes to, so it never lands in another repository's folder: one whose workspace is that folder, a
+// worktree of its project, or a worktree whose main checkout it is, the one on the card's branch first; none when no agent is open there.
+export function agentIn(path: string, agents: readonly AgentAt[], branch: string | undefined, places: Places): string | undefined {
   const at = trimmed(path)
-  const inside = agents.filter(a => trimmed(a.root) === at || trimmed(a.directory) === at)
+  const main = (dir: string) => placeAt(dir, places)?.main
+  const inside = agents.filter(a => [a.root, a.directory, main(a.directory)].some(p => p !== undefined && trimmed(p) === at))
   return (inside.find(a => branch !== undefined && a.branch === branch) ?? inside[0])?.id
 }
 

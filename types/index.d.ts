@@ -117,6 +117,8 @@ export type AutoReviewFile = {
   started?: number
   jobs: Record<string, AutoJob>
   posted?: PostedReview[]
+  // Paseo plugin only: when it first started with Auto review done; reviews posted before were never in a group to check.
+  postedFrom?: number
 }
 
 // What a card's auto-review line says.

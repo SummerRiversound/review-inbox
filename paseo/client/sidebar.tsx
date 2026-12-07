@@ -12,8 +12,8 @@ import { useButtons, useInbox } from './inbox'
 import { useMessages } from './messages'
 import { Flash, MotionOff, useReducedMotion } from './motion'
 
-// "Review inbox 7" in the sidebar: what the mod's band counts (review requests, my PRs that are my turn, saved searches counted in the band,
-// auto-reviewed N) in one number, coloured by the longest wait, its words read out; pressing it opens the inbox screen.
+// "Review inbox 7" in the sidebar: what the mod's band counts (review requests, my PRs that are my turn, saved searches counted in the band)
+// in one number, coloured by the longest wait, its words read out with auto-reviewed N after them; pressing it opens the inbox screen.
 // Without device notifications (Paseo before 0.18) what the server would announce shows as a toast while the app is open: a new review
 // request, news on my PRs and issues, and a card back from its snooze with its note, as in the drawer.
 export function InboxSidebarItem({ theme, currentScreen, openScreen }: PluginSidebarItemProps) {

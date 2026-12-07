@@ -31,13 +31,15 @@ export function toView(file: InboxFile | undefined, fetching: boolean, extra: { 
 }
 
 const VERDICTS = ['comment', 'approve', 'request-changes']
-// The auto reviews posted by themselves and not checked yet, newest first, as the drawer's Auto review done group lists them; an entry of
-// another shape is left out.
+// The auto reviews posted by themselves and not checked yet, newest first, as the drawer's Auto review done group lists them: every post,
+// a PR posted on again at a new head once more, its PR closed or not. One posted before the group was there (`postedFrom`, none before
+// the first start that keeps it) counts as checked, and an entry of another shape is left out.
 export function postedOf(file: AutoReviewFile | undefined): PostedReview[] {
   const list: unknown = file?.posted
-  if (!Array.isArray(list)) return []
+  const from = file?.postedFrom
+  if (!Array.isArray(list) || typeof from !== 'number') return []
   const ok = (p: Partial<Record<keyof PostedReview, unknown>>) =>
-    typeof p.repo === 'string' && typeof p.number === 'number' && typeof p.title === 'string' && typeof p.url === 'string' && typeof p.at === 'number' && VERDICTS.includes(p.verdict as string)
+    typeof p.repo === 'string' && typeof p.number === 'number' && typeof p.title === 'string' && typeof p.url === 'string' && typeof p.at === 'number' && p.at >= from && VERDICTS.includes(p.verdict as string)
   return list
     .filter((p): p is PostedReview => typeof p === 'object' && p !== null && ok(p))
     .map(({ repo, number, title, url, verdict, at }) => ({ repo, number, title, url, verdict, at }))
@@ -137,7 +139,8 @@ export const needsNothing = (view: Pick<InboxView, 'status' | 'fetchedAt'>, coun
 export function sidebarBadge(counts: BandCounts, posted: number, capped: Capped, m: Messages): { count: string; label: string } | undefined {
   const labels = bandLabels(counts, m, capped)
   if (labels.length === 0) return undefined
-  const total = BAND_KEYS.reduce((n, k) => n + counts[k], 0) + posted
+  // The band names auto-reviewed N after its counts and counts only what needs me, so the number leaves those out and the words say them.
+  const total = BAND_KEYS.reduce((n, k) => n + counts[k], 0)
   const isCut = (counts.reviews > 0 && capped.review === true) || (counts.prTodo > 0 && capped.mine === true)
   return { count: atLeast(total, isCut), label: `${labels.join(' · ')}${posted > 0 ? m.band.autoDone(posted) : ''}` }
 }
