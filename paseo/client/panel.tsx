@@ -18,7 +18,7 @@ import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText
 import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, AutoState, ButtonScope, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, SearchGroup, Thread } from '../shared/types'
-import { awayTests, cardKey, notifications, reviewGroups, search, workGroups } from '../shared/view'
+import { awayTests, cardKey, focusTab, notifications, reviewGroups, search, workGroups } from '../shared/view'
 import { useFill } from './fill'
 import { useAuto, useButtons, useDirect, useHide, useInbox, useNote, useRefresh, useThread } from './inbox'
 import { useMessages } from './messages'
@@ -400,7 +400,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   // Where each section starts in the desk's list, so a section on the left can move the list to it.
   const listRef = useRef<ScrollView>(null)
   const offsets = useRef<Record<string, number>>({})
-  // Where each row and section header sits in the desk's list, so a notice's request can be scrolled to.
+  // Where each row and section header sits in the desk's list, so a notice's card can be scrolled to.
   const rowAt = useRef<Record<string, { section: string; y: number }>>({})
   const headHeight = useRef<Record<string, number>>({})
   useEffect(() => {
@@ -951,20 +951,20 @@ export function InboxScreen({ theme, layout, params, openSettings }: PluginScree
   const [state, setState] = useState<TabState>(START)
   const [flash, setFlash] = useState('')
   const settings = useSettings(inboxSettings)
-  // A pressed notice opens this screen on its request: the review tab, its section unfolded, the request open and flashed.
+  // A pressed notice opens this screen on its card: the tab it is on, its sections unfolded, the card open and flashed.
   const focus = params.focus ?? ''
   useEffect(() => {
     if (!focus) return
-    const review = ['direct', 'team', 'drafts']
-    setState(s => ({ tab: 'review', open: s.open.includes(focus) ? s.open : [...s.open, focus], folded: s.folded.filter(id => !review.includes(id)) }))
-    setDesk(d => ({ ...d, open: focus, query: '', folded: d.folded.filter(id => !review.includes(id)) }))
+    const { tab, holds } = focusTab(focus)
+    setState(s => ({ tab, open: s.open.includes(focus) ? s.open : [...s.open, focus], folded: s.folded.filter(id => !holds(id)) }))
+    setDesk(d => ({ ...d, open: focus, query: '', folded: d.folded.filter(id => !holds(id)) }))
     setFlash(`${focus}@${Date.now()}`)
     const timer = setTimeout(() => setFlash(''), 2500)
     return () => clearTimeout(timer)
   }, [focus])
   const [desk, setDesk] = useState({ section: '', open: '', query: '', width: 0, folded: [] as string[] })
   // The Default search setting fills the search box each time the screen opens, as the drawer's does each time it opens; emptied, the box
-  // shows the tabs until the next open. A notice's request opens the screen on that request instead.
+  // shows the tabs until the next open. A notice's card opens the screen on that card instead.
   const isFilled = useRef(false)
   useEffect(() => {
     if (settings.status !== 'ready' || isFilled.current) return

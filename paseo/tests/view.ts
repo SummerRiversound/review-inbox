@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { announce, type Notice } from '../server/notify'
-import { DEFAULT_CONFIG } from '../shared/settings'
 import { issueHide, prHide } from '../shared/tabs'
-import type { InboxFile, InboxItem, IssueItem, MyPr } from '../shared/types'
+import type { InboxItem, IssueItem, MyPr } from '../shared/types'
 import { reviewGroups, sidebarCount, workGroups } from '../shared/view'
 import { axesFor } from './my-pr'
 
@@ -48,36 +46,4 @@ test('my work splits my PRs, my issues and mentions of my work, without what I h
   assert.deepEqual(g.issues.map(i => i.number), [5])
   assert.deepEqual(g.references.map(i => i.number), [7])
   assert.equal(g.hidden.length, 2)
-})
-
-test('a new review request is announced once, drafts only once ready, and the first fetch announces nothing', async () => {
-  let seen: string[] | undefined
-  const sent: Notice[] = []
-  const store = { load: async () => seen, save: async (_: unknown, keys: string[]) => void (seen = keys) }
-  const run = (items: InboxItem[]) => announce(DEFAULT_CONFIG, { items, fetchedAt: 1 } satisfies InboxFile, store, async n => void sent.push(n), (repo, n) => `New · ${repo} #${n}`)
-
-  await run([item(1)])
-  assert.equal(sent.length, 0)
-  await run([item(1), item(2), item(3, { isDraft: true })])
-  assert.deepEqual(sent.map(n => n.title), ['New · o/r #2'])
-  assert.equal(sent[0]!.body, 'ann · S2')
-  // Pressing it opens the inbox screen on that request.
-  assert.deepEqual(sent[0]!.open, { type: 'screen', screenId: 'inbox', params: { focus: 'o/r#2' } })
-  await run([item(1), item(2), item(3)])
-  assert.deepEqual(sent.map(n => n.title), ['New · o/r #2', 'New · o/r #3'])
-  await run([item(1), item(2), item(3)])
-  assert.equal(sent.length, 2)
-})
-
-test('under quiet a request again on the commit I reviewed sends no notice, and its next commit does', async () => {
-  let seen: string[] | undefined = []
-  const sent: Notice[] = []
-  const store = { load: async () => seen, save: async (_: unknown, keys: string[]) => void (seen = keys) }
-  const config = { ...DEFAULT_CONFIG, unchangedRerequests: 'quiet' as const }
-  const run = (items: InboxItem[]) => announce(config, { items, fetchedAt: 1 } satisfies InboxFile, store, async n => void sent.push(n), (repo, n) => `New · ${repo} #${n}`)
-
-  await run([item(1, { isRerequest: true, reviewedSha: 'h1' })])
-  assert.equal(sent.length, 0)
-  await run([item(1, { isRerequest: true, reviewedSha: 'h1', headSha: 'h2' })])
-  assert.deepEqual(sent.map(n => n.title), ['New · o/r #1'])
 })

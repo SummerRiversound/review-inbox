@@ -131,7 +131,7 @@ test('a card back from its snooze is announced once with its note; one unsnoozed
   assert.deepEqual(first, { away: ['o/r#1', 'o/r#2'], back: [] })
   // #1's day came; #2 was shown again by hand, which ends its snooze.
   const later = backFromSnooze(first.away, { ...view, notes: { ...notes, 'o/r#2': { text: '', savedAt: NOW } } }, NOW + DAY)
-  assert.deepEqual(later, { away: [], back: [{ name: 'o/r #1', text: 'ask Ann' }] })
+  assert.deepEqual(later, { away: [], back: [{ name: 'o/r #1', text: 'ask Ann', focus: 'o/r#1' }] })
   assert.deepEqual(backFromSnooze(later.away, view, NOW + DAY).back, [])
 })
 

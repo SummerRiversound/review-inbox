@@ -2,8 +2,8 @@ import type { PluginHandlerContext, PluginServerContext } from '@getpaseo/plugin
 import { paseoReviewer, reviewTools } from './server/agent'
 import { gh, ghEnv } from './server/gh'
 import { claudeAsk } from './server/ask'
-import { announce, type Notice } from './server/notify'
-import { actionsPath, LANGUAGE, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen } from './server/store'
+import { createAnnouncer, type Notice } from './server/notify'
+import { actionsPath, LANGUAGE, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadShown, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveShown } from './server/store'
 import { createDirect } from './server/direct'
 import { createNotes } from './server/notes'
 import { createThreads } from './server/threads'
@@ -37,12 +37,13 @@ export default function contribute(server: PluginServerContext) {
   const { sync, isFetching } = createSync({ gh, env: user => ghEnv(gh, user), summarizer: env => summarizer(claudeAsk, gh, env, LANGUAGE), config, load: loadInbox, save: saveInbox, groups, timeout: m.status.timeout, now: Date.now, refreshMs: REFRESH_MS })
   // Paseo 0.18 sends device notifications; on an older host the app shows a toast instead.
   const notifications = (server as { notifications?: { send(notice: Notice): Promise<unknown> } }).notifications
+  const announcer = notifications && createAnnouncer({ shown: { load: loadShown, save: saveShown }, notes: loadNotes, send: n => notifications.send(n), m, now: Date.now, refreshMs: REFRESH_MS })
   const fetch = (force: boolean) =>
     void sync(force)
       .then(async () => {
-        if (notifications === undefined) return
+        if (announcer === undefined) return
         const c = await config()
-        await announce(c, await loadInbox(c), { load: loadSeen, save: saveSeen }, n => notifications.send(n), (repo, n) => `${m.toast.newRequest} · ${repo} #${n}`)
+        await announcer.announce(c, await loadInbox(c))
       })
       .catch(error => console.error('[review-inbox] fetch failed:', error))
 
@@ -50,7 +51,7 @@ export default function contribute(server: PluginServerContext) {
   // shortcut: auto review waits for the first RPC or hook after the plugin starts; Paseo in use always sends one.
   let api: PluginHandlerContext['paseo'] | undefined
   const keep = (paseo: PluginHandlerContext['paseo']) => void (api ??= paseo)
-  const review = createAutoReview({ gh, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE })
+  const review = createAutoReview({ gh, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE, ...(announcer ? { announce: announcer.reviewed } : {}) })
   const startReview = () => void review.tick().catch(error => console.error('[review-inbox] auto review failed:', error))
   const tick = () => {
     fetch(false)

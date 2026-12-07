@@ -10,9 +10,9 @@ test('two saves of the same file at once both succeed and leave no temporary fil
   const before = process.env.PASEO_HOME
   process.env.PASEO_HOME = home
   try {
-    const { loadSeen, saveSeen } = await import('../server/store')
-    await Promise.all([saveSeen(DEFAULT_CONFIG, ['acme/web#1']), saveSeen(DEFAULT_CONFIG, ['acme/web#2'])])
-    assert.ok(['acme/web#1', 'acme/web#2'].includes((await loadSeen(DEFAULT_CONFIG))?.[0] ?? ''))
+    const { loadShown, saveShown } = await import('../server/store')
+    await Promise.all([saveShown(DEFAULT_CONFIG, { reviews: ['acme/web#1'] }), saveShown(DEFAULT_CONFIG, { reviews: ['acme/web#2'] })])
+    assert.ok(['acme/web#1', 'acme/web#2'].includes((await loadShown(DEFAULT_CONFIG))?.reviews?.[0] ?? ''))
     const left = await readdir(join(home, 'plugin-data', 'review-inbox'))
     assert.deepEqual(left.filter(f => f.endsWith('.tmp')), [])
   } finally {

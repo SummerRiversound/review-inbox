@@ -177,8 +177,7 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 - **Auto review line:** a bordered row above the tabs: a dot (success while on, warning and breathing while a review runs, muted while off), then on or off, the reviewer's model, today's count against the daily limit, and the request under review or how many wait. It folds open to the options it runs with and an Open settings button; a gear beside refresh opens the settings as well.
 - **Display preferences:** the sliders icon in the head line folds open one row of buttons under it: Simple and Full, the main style on whichever matches, then one button per part (summary, why and impact, CI and threads, author and size), marked ✓ while shown. A press saves at once to the plugin's settings; hidden parts leave folded and open rows alike, and the row's name, next step and buttons always stay.
 - **Sidebar row:** 리뷰 인박스 with a count badge of the direct and team requests, coloured by the oldest wait; it opens the screen.
-- **New request notice:** a device notice on Paseo 0.18 or later, an in-app toast before it; drafts and the first fetch raise none.
-- **Back from snooze:** an in-app toast with the row's name and note when a snoozed row comes back by its day or its news; one unsnoozed by hand raises none.
+- **Notices:** the drawer's toasts as device notices on Paseo 0.18 or later, in-app toasts before it: a new request, news on my PRs (new review, my turn, Ready to merge), a new assignment, mention or reference, a finished auto review, and a row back from its snooze with its note. At most three of a kind, then one with how many more; the daemon's first look after a restart sums up in one; drafts, the first fetch after install and a row unsnoozed by hand raise none. Pressing one opens the screen on that row's tab, the row open and flashed; a count opens the screen as it was.
 
 ## Do's and Don'ts
 

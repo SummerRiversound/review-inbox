@@ -70,6 +70,8 @@ export type ReviewDeps = {
   skill: (name: string) => Promise<string | undefined>
   now: () => number
   language: Language
+  // Says a run finished, as the drawer's toast does; left out where the host cannot notify.
+  announce?: (item: InboxItem, text: string) => Promise<unknown>
 }
 
 // The mod's auto-review settings from this plugin's.
@@ -79,7 +81,8 @@ export const autoSettings = (config: InboxConfig): AutoSettings => ({ isOn: conf
 export type CardAction = { key: string; action: AutoAction | 'run'; sha: string }
 
 // What a finished, failed or skipped run leaves on its job; the run's own fields are cleared.
-type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'result' | 'staleFrom'> & { posted?: PostedReview }
+// `refused` is why the post the settings ask for did not go out.
+type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'result' | 'staleFrom'> & { posted?: PostedReview; refused?: string }
 const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, staleFrom: undefined }
 // A run asked for by hand, as the drawer's runAuto asks: it skips the wait, the size limit and the daily limit for this head only, and starts afresh.
 const BY_HAND: Partial<AutoJob> = { ...IDLE, manual: true, attempts: 0, reviewId: undefined, prev: undefined, elsewhere: undefined }
@@ -254,12 +257,12 @@ export function createAutoReview(deps: ReviewDeps) {
       const post = autoPost(config.post, result.verdict)
       if (!post) return { status: 'done', result, reviewId: id }
       const target = { repo: item.repo, number: item.number, title: item.title, sha: head, reviewId: id }
-      const isPosted = await (async () => {
-        if ((await deps.gh(headArgs(target), env)).trim() !== head) return false
+      const refused = await (async () => {
+        if ((await deps.gh(headArgs(target), env)).trim() !== head) return m.direct.newCommits
         await deps.gh(writeArgs(post, target, login), env)
-        return true
-      })().catch(() => false)
-      if (!isPosted) return { status: 'done', result, reviewId: id }
+        return undefined
+      })().catch((error: unknown) => (error instanceof Error && error.message) || String(error))
+      if (refused !== undefined) return { status: 'done', result, reviewId: id, refused }
       const verdict = post === 'post-comment' ? 'comment' : result.verdict
       return { status: 'closed', reviewId: undefined, result: undefined, posted: { repo: item.repo, number: item.number, title: item.title, url: item.url, verdict, at: deps.now() } }
     } finally {
@@ -298,9 +301,14 @@ export function createAutoReview(deps: ReviewDeps) {
       // Once more while attempts remain, else the job says why; either way the job keeps the reason.
       return attempts < MAX_ATTEMPTS ? { status: undefined, attempts, error: message } : { status: 'failed', attempts, error: message }
     })
-    const { posted, ...fields } = outcome
+    const { posted, refused, ...fields } = outcome
     await setJob(config, key, item.headSha, { ...IDLE, ...fields })
     if (posted) await edit(config, file => ({ ...file, posted: [...(file.posted ?? []), posted] }))
+    // A review the reviewer wrote is announced; a head already reviewed or a failed run is not, as in the drawer.
+    const text = posted
+      ? m.auto.posted(m.auto.verdicts[posted.verdict])
+      : fields.result && (refused === undefined ? m.auto.finished(m.auto.verdicts[fields.result.verdict]) : m.auto.postFailed(refused))
+    if (text) await deps.announce?.(item, text).catch(error => console.error('[review-inbox] notice failed:', error))
   }
 
   // A card's press, checked against the state the server holds: the card's head must still be the list's and the job's, and the job in the state
