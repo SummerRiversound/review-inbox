@@ -679,8 +679,9 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         {a ? <><Text style={s.label}>{m.myPr.detail.checks}</Text>{fact(a.ci === 'fail' || a.merge === 'conflict' ? '✗' : '✓', a.ci === 'fail' || a.merge === 'conflict' ? c.statusDanger : c.statusSuccess, checkLine(a, m))}</> : null}
         {pr.newReviews.map(r => (
           <View key={`${r.by}@${r.at}`} style={s.metaRow}>
-            {/* Shrinks to the row's width and wraps, as a line in a row does not by itself. */}
-            <Text style={[s.line, { flexShrink: 1 }]}>
+            {/* Shrinks to the row's width and wraps, as a line in a row does not by itself; minWidth 0 lets it go below
+                its longest word (a file path), which then breaks. */}
+            <Text style={[s.line, { flexShrink: 1, minWidth: 0 }]}>
               <Text style={{ fontWeight: '600' }}>{[r.by, m.card.ago(waitingDays(r.at, now)), r.verdict ? t(`link.${r.verdict}`) : ''].filter(Boolean).join(' · ')}</Text>
               {r.body && plainLine(r.body) ? ` — ${plainLine(r.body)}` : ''}
             </Text>
