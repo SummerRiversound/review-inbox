@@ -3,8 +3,9 @@ import { paseoReviewer, reviewTools } from './server/agent'
 import { gh, ghEnv } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { announce, type Notice } from './server/notify'
-import { LANGUAGE, loadAuto, loadHidden, loadInbox, loadSeen, runsDir, saveAuto, saveHidden, saveInbox, saveSeen } from './server/store'
+import { LANGUAGE, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen } from './server/store'
 import { createDirect } from './server/direct'
+import { createNotes } from './server/notes'
 import { autoSettings, createAutoReview } from './server/review'
 import { findSkill } from './server/skills'
 import { summarizer } from './server/summarize'
@@ -14,7 +15,7 @@ import { UNDO_MS } from './shared/activity'
 import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { REFRESH_MS } from './shared/inbox'
-import { autoRpc, directRpc, hideRpc, inboxRpc, refreshRpc } from './shared/rpc'
+import { autoRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc } from './shared/rpc'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { toView } from './shared/view'
 
@@ -62,6 +63,7 @@ export default function contribute(server: PluginServerContext) {
     return login
   }
   const direct = createDirect({ gh, env: user => ghEnv(gh, user), config, loadInbox, login: loginOf, language: LANGUAGE })
+  const notes = createNotes({ config, loadInbox, loadNotes, saveNotes, loadHidden, saveHidden, now: Date.now })
   let isStopped = false
 
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
@@ -81,7 +83,7 @@ export default function contribute(server: PluginServerContext) {
     const now = Date.now()
     const jobs = (await loadAuto(c)) ?? { jobs: {} }
     const auto = autoStates(jobs, file?.items ?? [], autoSettings(c), now)
-    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), unchanged: c.unchangedRerequests, notifies: notifications !== undefined })
+    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined })
     const hasWrite = c.directActions || Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
     const login = hasWrite ? await loginOf(c).catch(() => undefined) : undefined
     return login === undefined ? view : { ...view, login }
@@ -104,12 +106,13 @@ export default function contribute(server: PluginServerContext) {
     }
     return out
   })
-  // Hides one card, or with no key shows every hidden card again.
-  server.handle(hideRpc, async ({ key, value }) => {
-    const c = await config()
-    await saveHidden(c, key === undefined ? {} : { ...(await loadHidden(c)), [key]: value ?? '' })
+  // Hides one card, or brings back the cards Show hidden names.
+  server.handle(hideRpc, async ({ key, value, show }) => {
+    if (show !== undefined) await notes.show(show)
+    else if (key !== undefined) await notes.hide(key, value ?? '')
     return {}
   })
+  server.handle(noteRpc, input => notes.note(input))
   server.handle(refreshRpc, async (_, { paseo }) => (keep(paseo), fetch(true), {}))
 
   // A changed account or scope reads its own file, fetched now; a notice with the same values changes nothing.

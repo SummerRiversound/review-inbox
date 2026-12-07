@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -15,6 +15,25 @@ test('two saves of the same file at once both succeed and leave no temporary fil
     assert.ok(['acme/web#1', 'acme/web#2'].includes((await loadSeen(DEFAULT_CONFIG))?.[0] ?? ''))
     const left = await readdir(join(home, 'plugin-data', 'review-inbox'))
     assert.deepEqual(left.filter(f => f.endsWith('.tmp')), [])
+  } finally {
+    if (before === undefined) delete process.env.PASEO_HOME
+    else process.env.PASEO_HOME = before
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('notes are kept beside the lists, start empty, and a file that cannot be read is reported rather than taken as empty', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'review-inbox-store-'))
+  const before = process.env.PASEO_HOME
+  process.env.PASEO_HOME = home
+  try {
+    const { loadNotes, saveNotes } = await import('../server/store')
+    assert.deepEqual(await loadNotes(DEFAULT_CONFIG), {})
+    await saveNotes(DEFAULT_CONFIG, { 'o/r#1': { text: 'ask Ann', savedAt: 1, until: 2, mark: 'h1' } })
+    assert.deepEqual(await loadNotes(DEFAULT_CONFIG), { 'o/r#1': { text: 'ask Ann', savedAt: 1, until: 2, mark: 'h1' } })
+    const [file] = (await readdir(join(home, 'plugin-data', 'review-inbox'))).filter(f => f.startsWith('notes-'))
+    await writeFile(join(home, 'plugin-data', 'review-inbox', file!), '{"o/r#1": ')
+    assert.equal(await loadNotes(DEFAULT_CONFIG), undefined)
   } finally {
     if (before === undefined) delete process.env.PASEO_HOME
     else process.env.PASEO_HOME = before

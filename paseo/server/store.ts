@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { pickLanguage } from '../shared/i18n'
 import { cacheKey, inboxKey } from '../shared/inbox'
 import type { InboxConfig } from '../shared/settings'
-import type { AutoReviewFile, InboxFile } from '../shared/types'
+import type { AutoReviewFile, InboxFile, Note } from '../shared/types'
 
 // Under the home of the daemon that runs the plugin, which passes it as PASEO_HOME.
 const dir = () => join(process.env.PASEO_HOME ?? join(homedir(), '.paseo'), 'plugin-data', 'review-inbox')
@@ -32,6 +32,8 @@ const inboxPath = (config: InboxConfig) => join(dir(), `inbox-${inboxKey(config.
 const autoPath = (config: InboxConfig) => join(dir(), `autoreview-${cacheKey(config.githubUser, config.scope)}.json`)
 const hiddenPath = (config: InboxConfig) => join(dir(), `hidden-${cacheKey(config.githubUser, config.scope)}.json`)
 const seenPath = (config: InboxConfig) => join(dir(), `seen-${cacheKey(config.githubUser, config.scope)}.json`)
+// Not keyed by language, as the mod keeps it: a note I wrote stays when the language changes.
+const notesPath = (config: InboxConfig) => join(dir(), `notes-${cacheKey(config.githubUser, config.scope)}.json`)
 
 const read = async <T>(path: string): Promise<T | undefined> => {
   try {
@@ -59,3 +61,12 @@ export const saveHidden = (config: InboxConfig, hidden: Record<string, string>) 
 // The review requests already announced; undefined before the first fetch, which announces none.
 export const loadSeen = (config: InboxConfig) => read<string[]>(seenPath(config))
 export const saveSeen = (config: InboxConfig, seen: string[]) => write(seenPath(config), seen)
+// My notes and snoozes: none before the first, undefined when the file is there but cannot be read, so a save does not write over it.
+export const loadNotes = async (config: InboxConfig): Promise<Record<string, Note> | undefined> => {
+  try {
+    return JSON.parse(await readFile(notesPath(config), 'utf8')) as Record<string, Note>
+  } catch (error) {
+    return (error as { code?: string }).code === 'ENOENT' ? {} : undefined
+  }
+}
+export const saveNotes = (config: InboxConfig, notes: Record<string, Note>) => write(notesPath(config), notes)

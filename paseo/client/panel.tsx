@@ -13,10 +13,11 @@ import { ageColor, isUnchangedRerequest, itemKey, reviewPrompt, waitingDays } fr
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared/display'
-import { atLeast, byTurn, checkLine, issueHide, nextTask, nextText, nextTone, prChips, prHide, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
-import type { AutoState, DirectAction, InboxItem, IssueItem, MyPr } from '../shared/types'
-import { cardKey, reviewGroups, workGroups } from '../shared/view'
-import { useAuto, useDirect, useHide, useInbox, useRefresh } from './inbox'
+import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
+import { snoozeUntil } from '../shared/notes'
+import type { AutoState, DirectAction, InboxItem, IssueItem, MyPr, Note } from '../shared/types'
+import { awayTests, cardKey, reviewGroups, search, workGroups } from '../shared/view'
+import { useAuto, useDirect, useHide, useInbox, useNote, useRefresh } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 
@@ -97,6 +98,8 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     kvKey: { width: compact ? 130 : 200, color: c.foregroundMuted, fontSize: 12 },
     kvValue: { flex: 1, color: c.foreground, fontSize: 12 },
     search: { flex: 1, minHeight: 32, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface1 },
+    noteLine: { color: c.accent, fontSize: 12, marginTop: 2 },
+    noteInput: { minHeight: compact ? 44 : 32, marginTop: 10, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface0 },
   }
 }
 type Styles = ReturnType<typeof styles>
@@ -214,6 +217,37 @@ function WriteRow({ s, c, card, offer, login }: { s: Styles; c: PluginTheme['col
   )
 }
 
+// My note on a card, as the drawer writes it above the title: its text and the day its snooze ends.
+function noteText(note: Note | undefined, m: Messages): string | undefined {
+  const until = note?.until === undefined ? undefined : new Date(note.until)
+  const parts = [note?.text ? m.note.shown(note.text) : '', until ? m.note.until(until.getMonth() + 1, until.getDate()) : ''].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : undefined
+}
+
+// The drawer's note editor under a card's buttons: Save keeps the card in view, a snooze puts it away until 9 a.m. tomorrow or next Monday,
+// or sooner on its news. A note that does not save keeps the editor open with its text.
+function NoteEditor({ s, c, noteKey, text, onDone }: { s: Styles; c: PluginTheme['colors']; noteKey: string; text: string; onDone: () => void }) {
+  const { m } = useMessages()
+  const note = useNote()
+  const toast = useToast()
+  const [draft, setDraft] = useState(text)
+  const save = (until?: number) => {
+    if (note.isPending) return
+    note.mutate({ key: noteKey, text: draft, ...(until === undefined ? {} : { until }) }, { onSuccess: out => (out.ok ? onDone() : toast.show(m.toast.retry)), onError: () => toast.show(m.toast.retry) })
+  }
+  return (
+    <View>
+      <TextInput style={s.noteInput} value={draft} onChangeText={setDraft} onSubmitEditing={() => save()} placeholder={m.note.placeholder} placeholderTextColor={c.foregroundMuted} accessibilityLabel={m.note.label} autoFocus returnKeyType="done" />
+      <View style={s.buttons}><View style={s.buttonGroup}>
+        <Button s={s} main label={m.note.save} onPress={() => save()} />
+        <Button s={s} label={m.note.tomorrow} onPress={() => save(snoozeUntil('tomorrow', new Date()))} />
+        <Button s={s} label={m.note.nextWeek} onPress={() => save(snoozeUntil('nextWeek', new Date()))} />
+        <Button s={s} label={m.note.cancel} onPress={onDone} />
+      </View></View>
+    </View>
+  )
+}
+
 // Where a card is from, after a dot in its tag's colour when it needs me soon, and the re-requested flag.
 function Where({ s, where, flag, dot }: { s: Styles; where: string; flag?: string; dot?: string }) {
   return (
@@ -226,8 +260,8 @@ function Where({ s, where, flag, dot }: { s: Styles; where: string; flag?: strin
 }
 
 // One card: its top line, name and first line always; the rest only while it is open.
-function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, strong, name, line, lead, chips, children, label, flash }: {
-  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; children: ReactNode; label: string
+function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, strong, name, line, lead, chips, note, children, label, flash }: {
+  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; children: ReactNode; label: string
 }) {
   const [hovered, setHovered] = useState(false)
   return (
@@ -242,6 +276,7 @@ function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, str
           </View>
         </View>
         {lead ? <Text style={s.lead(lead.color)} numberOfLines={1}>{lead.text}</Text> : null}
+        {note ? <Text style={s.noteLine} numberOfLines={open ? undefined : 1}>{note}</Text> : null}
         <Text style={s.name} numberOfLines={open ? undefined : 2}>{name}</Text>
         {line ? <Text style={s.line} numberOfLines={open ? undefined : 1}>{line}</Text> : null}
         <Chips s={s} chips={chips} />
@@ -260,8 +295,10 @@ function Chips({ s, chips }: { s: Styles; chips?: Card['chips'] }) {
 // A card as both views draw it: the folding list opens `detail` under its head, the desk shows it on the right.
 // My PRs lead with the next step and carry their facts as chips; `dot` marks a PR that is my turn.
 type Card = {
-  key: string; where: string; flag?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; label: string; detail: ReactNode; text: string
+  key: string; where: string; flag?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; label: string; detail: ReactNode
   lead?: { text: string; color: string }; chips?: { text: string; color: string; border: string }[]; dot?: string
+  // My note and its snooze day, above the name; `away` marks a search result I hid or snoozed.
+  note?: string; away?: boolean
 }
 
 // A group of cards under a header that folds it away; the header keeps its count while folded.
@@ -339,10 +376,13 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const q = useInbox()
   const refresh = useRefresh()
   const hide = useHide()
+  const note = useNote()
   const toast = useToast()
   const [composer] = useComposers({ focused: true })
   const settings = useSettings(inboxSettings)
   const [displayOpen, setDisplayOpen] = useState(false)
+  // The card whose note is being written, one at a time as in the drawer.
+  const [editing, setEditing] = useState('')
   const c = theme.colors
   const s = useMemo(() => styles(c, layout.compact), [c, layout.compact])
   // Where each section starts in the desk's list, so a section on the left can move the list to it.
@@ -386,8 +426,14 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   }
   const here = { kind: 'here' as const }
 
-  const review = reviewGroups(view)
-  const work = workGroups(view)
+  const review = reviewGroups(view, now)
+  const work = workGroups(view, now)
+  // Note and, once there is a note, Clear, beside Hide; the editor opens under the card's buttons.
+  const noteButtons = (key: string) => [
+    <Button key="note" s={s} label={m.note.edit} onPress={() => setEditing(editing === key ? '' : key)} />,
+    ...(view.notes[key] ? [<Button key="clear" s={s} label={m.note.clear} onPress={() => note.mutate({ key, clear: true }, { onSuccess: out => out.ok || toast.show(m.toast.retry), onError: () => toast.show(m.toast.retry) })} />] : []),
+  ]
+  const noteEditor = (key: string) => (editing === key ? <NoteEditor s={s} c={c} noteKey={key} text={view.notes[key]?.text ?? ''} onDone={() => setEditing('')} /> : null)
   const reviewCount = review.direct.length + review.team.length
   const workCount = work.prs.length + work.issues.length + work.references.length
   const running = Object.values(view.auto).filter(a => a.kind === 'running').length
@@ -404,10 +450,10 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const where = [`${item.repo} #${item.number}`, item.team ?? ''].filter(Boolean).join(' · ')
     const flag = isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : item.isRerequest ? m.card.rerequest : undefined
     const replies = item.isRerequest && item.repliesSince ? m.card.repliesSince(item.repliesSince) : undefined
+    const noteKey = itemKey(item)
     return {
-      key, where, flag, tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
+      key, where, flag, note: noteText(view.notes[noteKey], m), tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
       name: item.title, line: shows('summary') ? since ?? (item.summary !== item.title ? item.summary : undefined) : undefined, label: [item.title, where, flag, m.card.waiting(days)].filter(Boolean).join(', '),
-      text: `${item.repo} #${item.number} ${item.title} ${item.author}`,
       detail: (
         <>
           {replies ? <Text style={s.line}>{replies}</Text> : null}
@@ -424,8 +470,10 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             {/* With my pending review on the PR, the request works on that review rather than starting one. */}
             <Button s={s} main label={offer.refine ? m.auto.refine : m.card.review} onPress={() => fill(d => reviewPrompt(d, item, m, reviewId === undefined ? undefined : { id: reviewId, where: workWhere(here, item.repo, true, m) }))} />
             {reviewId !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
+            {noteButtons(noteKey)}
             <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
           </View></View>
+          {noteEditor(noteKey)}
           <WriteRow s={s} c={c} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} />
         </>
       ),
@@ -443,11 +491,10 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       <View key={`${mark}${text}`} style={s.fact}><Text style={s.factMark(markColor)}>{mark}</Text><Text style={s.factText}>{text}</Text></View>
     )
     return {
-      key: cardKey(pr), where: `${pr.repo} #${pr.number}`, tag: days, tagColor: c.foregroundMuted, strong: false,
+      key: cardKey(pr), where: `${pr.repo} #${pr.number}`, note: noteText(view.notes[prHideKey(pr)], m), tag: days, tagColor: c.foregroundMuted, strong: false,
       lead: { text: next, color }, dot: a?.turn === 'me' ? (tone === 'text' ? c.accent : color) : undefined,
       chips: prChips(pr, m, hiddenParts).map(chip => ({ text: chip.text, color: factColor(c, chip.tone), border: chip.tone === 'error' ? c.statusDanger : c.border })),
       name: pr.title, label: `${pr.title}, ${pr.repo} #${pr.number}, ${next}, ${days}`,
-      text: `${pr.repo} #${pr.number} ${pr.title} ${pr.branch ?? ''}`,
       detail: (
         <>
         {a && a.reviewers.length > 0 ? <><Text style={s.label}>{m.myPr.detail.reviewers}</Text>{reviewerLines(a, m).map(r => fact(r.mark, factColor(c, r.tone), `${r.login} · ${r.text}`))}</> : null}
@@ -466,10 +513,12 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: pr.repo, url: pr.url, ...(pr.base ? { base: pr.base } : {}) }, place: here }], m))} /> : null}
             {/* Nothing merges directly: Merge asks the agent to check the merge methods and run gh pr merge, which the person sends. */}
             {canMerge(pr) ? <Button s={s} main label={m.direct.merge} onPress={() => fill(d => mergePrompt(d, pr, m))} /> : null}
+            {noteButtons(prHideKey(pr))}
             <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = prHide(pr, now); hide.mutate({ key: k, value: v }) }} />
           </View>
           <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(pr.url)} />
         </View>
+        {noteEditor(prHideKey(pr))}
         <WriteRow s={s} c={c} card={{ key: cardKey(pr), repo: pr.repo, number: pr.number, title: pr.title, ...(pr.headSha ? { sha: pr.headSha } : {}) }} offer={{ actions: directOn ? directOffer(pr) : [] }} login={view.login} />
         </>
       ),
@@ -480,18 +529,19 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const task = taskOf(issue)
     const tag = `${m.issueKind[issue.kind]} · ${m.card.ago(waitingDays(issue.at, now))}`
     return {
-      key: cardKey(issue), where: `${issue.repo} #${issue.number}`, tag, tagColor: c.foregroundMuted, strong: false,
+      key: cardKey(issue), where: `${issue.repo} #${issue.number}`, note: noteText(view.notes[issueHideKey(issue)], m), tag, tagColor: c.foregroundMuted, strong: false,
       name: issue.title, line: issue.by && issue.target ? m.card.referenced(issue.by, issue.target) : undefined, label: `${issue.title}, ${issue.repo} #${issue.number}, ${tag}`,
-      text: `${issue.repo} #${issue.number} ${issue.title} ${issue.by ?? ''}`,
       detail: (
         <>
           <View style={s.buttons}>
             <View style={s.buttonGroup}>
               {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: issue.repo, url: issue.url }, place: here }], m))} /> : null}
+              {noteButtons(issueHideKey(issue))}
               <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }} />
             </View>
             <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(issue.url)} />
           </View>
+          {noteEditor(issueHideKey(issue))}
           <WriteRow s={s} c={c} card={{ key: cardKey(issue), repo: issue.repo, number: issue.number, title: issue.title }} offer={{ actions: directOn ? directOffer(issue) : [] }} login={view.login} />
         </>
       ),
@@ -504,15 +554,22 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const flashOf = (key: string) => (flash.startsWith(`${key}@`) ? flash : '')
   const row = (card: Card, first: boolean) => (
     <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key)} onToggle={() => toggle(card.key)} label={card.label}
-      where={card.where} flag={card.flag} dot={urgent(card)} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips}>
+      where={card.where} flag={card.flag} dot={urgent(card)} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips} note={card.note}>
       {card.detail}
     </Row>
+  )
+
+  // Show hidden brings back this tab's cards I hid or snoozed, ending their snoozes; their notes stay.
+  const showHidden = (keys: string[]) => (
+    <Pressable accessibilityRole="button" onPress={() => hide.mutate({ show: keys })}>
+      <Text style={s.more}>{m.sections.hidden(keys.length)}</Text>
+    </Pressable>
   )
 
   const head = (
     <View style={s.head}>
       <View style={s.headRow}>
-        {desk ? <TextInput style={s.search} value={desk.query} onChangeText={desk.setQuery} placeholder={t('desk.search')} placeholderTextColor={c.foregroundMuted} accessibilityLabel={t('desk.search')} /> : null}
+        {desk ? <TextInput style={s.search} value={desk.query} onChangeText={desk.setQuery} placeholder={m.search.placeholder} placeholderTextColor={c.foregroundMuted} accessibilityLabel={m.search.label} /> : null}
         <Text style={desk ? { color: c.foregroundMuted, fontSize: 12 } : s.status} accessibilityLiveRegion="polite">{running > 0 ? `${updated} · ${t('autoRunning')}` : updated}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('refresh')} disabled={view.status === 'loading'} onPress={() => refresh.mutate()} hitSlop={12}>
           <Icon name="RefreshCw" size={14} color={view.status === 'loading' ? c.foregroundMuted : c.foreground} />
@@ -588,9 +645,17 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       ],
     }
     const groups = tabs[state.tab]
-    const query = desk.query.trim().toLowerCase()
-    // A search looks through both tabs; without one the list holds every section of the tab, in order.
-    const found = query ? Object.values(tabs).flat(2).flatMap(x => x.cards).filter(card => card.text.toLowerCase().includes(query)) : undefined
+    const query = desk.query.trim()
+    // A search looks through both tabs as the drawer's does, hidden and snoozed cards too, marked so; without one the list holds every
+    // section of the tab, in order.
+    const away = awayTests(view, now)
+    const hits = query ? search(view, query) : undefined
+    const found = hits && [
+      ...hits.review.map(i => ({ ...reviewCard(i), away: away.review(i) })),
+      ...hits.mine.map(pr => ({ ...prCard(pr), away: away.pr(pr) })),
+      ...hits.issues.map(i => ({ ...issueCard(i), away: away.issue(i) })),
+    ]
+    const hiddenKeys = state.tab === 'review' ? review.hidden : work.hidden
     const shown = groups.flat().filter(x => x.cards.length > 0)
     const cards = found ?? shown.flatMap(x => (desk.folded.includes(x.id) ? [] : x.cards))
     // Too narrow for three columns, the detail takes the list's place until Back.
@@ -599,11 +664,13 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const rowOf = (card: Card, first: boolean, section?: string) => (
       <Press key={card.key} onLayout={section ? e => { rowAt.current[card.key] = { section, y: e.nativeEvent.layout.y } } : undefined} accessibilityRole="button" accessibilityState={{ selected: card.key === open?.key }} accessibilityLabel={card.label} onPress={() => desk.show(card.key)} scale={0.99} style={({ hovered }) => s.row(card.key === open?.key, first, hovered)}>
         <Flash trigger={flashOf(card.key)} color={c.accent} />
+        {card.away ? <Text style={s.where}>{m.search.hidden}</Text> : null}
         <View style={s.top}>
           <Where s={s} where={card.where} flag={card.flag} dot={urgent(card)} />
           <Text style={s.tag(card.tagColor, card.strong)}>{card.tag}</Text>
         </View>
         {card.lead ? <Text style={s.lead(card.lead.color)} numberOfLines={1}>{card.lead.text}</Text> : null}
+        {card.note ? <Text style={s.noteLine} numberOfLines={1}>{card.note}</Text> : null}
         <Text style={s.name} numberOfLines={2}>{card.name}</Text>
         {card.line ? <Text style={s.line} numberOfLines={1}>{card.line}</Text> : null}
         <Chips s={s} chips={card.chips} />
@@ -649,7 +716,9 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
                     <Collapse open={!desk.folded.includes(x.id)}>{x.cards.map((card, n) => rowOf(card, n === 0, x.id))}</Collapse>
                   </View>
                 ))}
-            {known && (found ? found.length === 0 : shown.length === 0) ? <Text style={s.empty}>{t('desk.empty')}</Text> : null}
+            {known && found?.length === 0 ? <Text style={s.empty}>{m.search.empty}</Text> : null}
+            {known && !found && shown.length === 0 ? <Text style={s.empty}>{t('desk.empty')}</Text> : null}
+            {!found && hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
           </Appear></ScrollView></View> : null}
           {wide || open ? <View style={s.detail}><ScrollView contentContainerStyle={s.detailBody}>
             {open ? (
@@ -661,6 +730,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
                   </Pressable>
                 )}
                 <Text style={s.detailWhere}>{[open.where, open.flag, open.tag].filter(Boolean).join(' · ')}</Text>
+                {open.note ? <Text style={s.noteLine}>{open.note}</Text> : null}
                 <Text style={s.detailName}>{open.name}</Text>
                 {open.lead ? <Text style={s.lead(open.lead.color)}>{open.lead.text}</Text> : null}
                 {open.line ? <Text style={s.detailLead}>{open.line}</Text> : null}
@@ -674,7 +744,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     )
   }
 
-  const hiddenCount = state.tab === 'review' ? review.hidden : work.hidden
+  const hiddenKeys = state.tab === 'review' ? review.hidden : work.hidden
   return (
     <View style={s.screen}>
       {head}
@@ -698,11 +768,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             {view.fetchedAt !== null && workCount === 0 ? <Text style={s.empty}>{m.empty.mine}</Text> : null}
           </>
         )}
-        {hiddenCount > 0 ? (
-          <Pressable accessibilityRole="button" onPress={() => hide.mutate({})}>
-            <Text style={s.more}>{m.sections.hidden(hiddenCount)}</Text>
-          </Pressable>
-        ) : null}
+        {hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
       </Appear></ScrollView>
     </View>
   )
