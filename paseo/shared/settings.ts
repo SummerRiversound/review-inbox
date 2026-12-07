@@ -25,6 +25,13 @@ export const inboxSettings = defineSettings({
     // The mod's autoReviewVerify: a second reviewer checks a draft's findings against the code before it is stored.
     verify: z.boolean().default(false),
     instructions: z.string().default(''),
+    // The mod's autoReviewLarge and autoReviewBacklog: PRs past the size limits, and requests from before auto review was on, start by themselves.
+    large: z.boolean().default(true),
+    backlog: z.boolean().default(true),
+    // The mod's autoReviewMaxTurns: the turns the reviewer may take before it must answer.
+    maxTurns: z.number().int().min(1).default(40),
+    // The mod's autoReviewTools: read holds the reviewer to the run folder's files; all starts it with the person's own setup.
+    tools: z.enum(['read', 'all']).default('read'),
     // Four names, blocker to nit, comma-separated; empty keeps the language's own.
     severityNames: z.string().default(''),
     // The mod's unchangedRerequests: a request again on the very commit I reviewed.

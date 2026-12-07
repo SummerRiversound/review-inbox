@@ -138,17 +138,17 @@ The inbox reads like a mail list in a narrow side panel: one line per pull reque
 
 Paseo theme keys only; the hex values above are Paseo's default dark theme as the app drew it on 2026-11-28, shown for reference. Code reads `theme.colors`, so light, dark and plugin themes follow the person's setting.
 
-- **statusWarning:** a request waiting 3 days or more, an impact line marked as a risk, a review running; on my PR a conflict, a branch behind, a reviewer fixed but not asked again, CI failing only on known base failures.
+- **statusWarning:** a request waiting 3 days or more, an impact line marked as a risk, a review running, a pending review that new commits left stale, a card's confirm question and a write GitHub refused; on my PR a conflict, a branch behind, a reviewer fixed but not asked again, CI failing only on known base failures.
 - **statusDanger:** a request waiting 14 days or more, an auto review suggesting changes, a failed auto review; on my PR an unanswered P0-P2 finding and failing CI.
-- **statusSuccess:** my PR ready to merge, a reviewer who approved, an auto review suggesting approval.
-- **accent:** the main button on each row, the auto review's comment suggestion, the edge of the open or picked row, and the chosen tab's border.
+- **statusSuccess:** my PR ready to merge, a reviewer who approved, an auto review suggesting approval, a card's write that went through.
+- **accent:** the main button on each row, the post an auto review suggests, the auto review's comment suggestion, the edge of the open or picked row, and the chosen tab's border.
 - **foreground:** names, summaries, group headers and the detail's labels; **foregroundMuted:** where a row is from, counts with nothing urgent, tabs not chosen.
 - A row or a section that needs me soon carries its tag's colour twice more: a dot before where the row is from, and the section's count on the desk's left column takes the colour of its most urgent row.
 - **surface0** the panel, **surface1** groups, **surface2** an open row and the chosen tab; **border** group edges and row dividers.
 
 ## Typography
 
-Paseo's UI font. Weight marks a row's name, group headers, the detail's labels, the chosen tab and a wait long enough to colour; nothing is monospaced. The mod's words are kept (n일째, 재요청, 지난 내 리뷰 이후, 임시 리뷰 보기) so the mod and the plugin read the same.
+Paseo's UI font. Weight marks a row's name, group headers, the detail's labels, the chosen tab and a wait long enough to colour; nothing is monospaced. The mod's words are kept (n일째, 재요청, 지난 내 리뷰 이후, 세션에서 다듬기) so the mod and the plugin read the same.
 
 ## Layout
 
@@ -166,8 +166,9 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 - **Row, open:** on surface2 with a 3-point accent edge on the left, which also marks the desk's picked row; summary, why and impact with risks in warning colour and a ⚠, then author and size with the GitHub link at the right, the auto review line, and the buttons.
 - **Tag:** a review request's waiting days in its age colour; my PR's age, muted; an issue's kind with how long ago.
 - **My PR row:** the next step on its own line above the name, in the step's colour (blocking steps in warning or danger, merge in success, waiting muted); under the name a row of fact chips: approvals counted, the threads, CI, a conflict or a branch behind, and a one-way door. Reviewers are named only in the open row. A chip is bordered at the flag radius; only a blocking chip takes the danger border, and a chip that needs nothing stays muted. The open row lists each reviewer, the merge rule's conditions met (✓) or not (✗), and CI with the branch.
-- **Auto review line:** a dot and the mod's wording: waiting to settle, queued, running, the verdict it suggests with the findings by severity and its tokens, or why it failed. The line takes the verdict's colour: changes in danger, approval in success, a comment in accent; a running review in warning, a failure in danger.
-- **Buttons:** the main one first (리뷰하기, or the next task on my PR or issue), then 임시 리뷰 보기 when my pending review exists, then 숨기기; the GitHub link sits at the right edge.
+- **Auto review line:** a dot and the mod's wording: waiting to settle, queued, running, the verdict it suggests with the findings by severity and its tokens, new commits since my pending review, or why it failed. The line takes the verdict's colour: changes in danger, approval in success, a comment in accent; a running review and a stale one in warning, a failure in danger.
+- **Buttons:** the main one first (리뷰하기, 세션에서 다듬기 when my pending review exists, or the next task on my PR or issue), then GitHub에서 열기 on the pending review's files when it exists, then 숨기기; the GitHub link sits at the right edge.
+- **Auto review actions:** a row under the buttons, the mod's card row. On a finished review: 코멘트로 게시, 게시하고 승인, 게시하고 변경 요청 and 버리기, the post the review suggests in the main style; on a stale one 다시 리뷰 and 버리기; on a failed run 다시 시도; on a card auto review left alone a start by hand. A post, a discard or a review again turns the row into its question in warning colour, naming the PR and the account, over Cancel and the main-style confirm; left alone it goes back after 10 s. Below, the write's progress muted, then ✓ and what was done in success colour, or why GitHub refused it in warning colour.
 - **Auto review line:** a bordered row above the tabs: a dot (success while on, warning and breathing while a review runs, muted while off), then on or off, the reviewer's model, today's count against the daily limit, and the request under review or how many wait. It folds open to the options it runs with and an Open settings button; a gear beside refresh opens the settings as well.
 - **Display preferences:** the sliders icon in the head line folds open one row of buttons under it: Simple and Full, the main style on whichever matches, then one button per part (summary, why and impact, CI and threads, author and size), marked ✓ while shown. A press saves at once to the plugin's settings; hidden parts leave folded and open rows alike, and the row's name, next step and buttons always stay.
 - **Sidebar row:** 리뷰 인박스 with a count badge of the direct and team requests, coloured by the oldest wait; it opens the screen.
@@ -180,4 +181,4 @@ None. Hierarchy comes from groups, the open row's surface and weight, not shadow
 - Do fill the agent's prompt and leave sending to the person; never send for them.
 - Do show the loading state, the error line or the empty text rather than a count that may be wrong.
 - Don't bring the terminal's marks: bracket buttons, a left-edge bar coloured by the wait, full URLs in the text. The left edge carries only the accent of the open or picked row.
-- Don't add the Browse tab, the review lock or posting from the card here; they are left for later.
+- Don't add the Browse tab or the review lock here; they are left for later.

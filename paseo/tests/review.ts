@@ -59,12 +59,17 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
   let now = Date.parse('2026-11-10T09:00:00Z')
   let auto = start
   const runsDir = mkdtempSync(join(tmpdir(), 'review-inbox-runs-'))
-  const tick = createAutoReview({
+  const { tick, act } = createAutoReview({
     gh,
     env: async () => ({}),
     config: async () => ({ ...DEFAULT_CONFIG, autoReview: true, settleMinutes: 0, ...config }),
     loadInbox: async () => ({ items, fetchedAt: now }),
-    loadAuto: async () => auto,
+    // A read that takes a moment, as a file read does, so writers that overlap interleave.
+    loadAuto: async () => {
+      const file = auto
+      await new Promise(r => setImmediate(r))
+      return file
+    },
     saveAuto: async (_, file) => void (auto = structuredClone(file)),
     runsDir,
     reviewer,
@@ -72,7 +77,7 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
     now: () => now,
     language: 'en',
   })
-  return { tick, auto: () => auto!, runsDir, later: (ms: number) => (now += ms) }
+  return { tick, act, auto: () => auto!, runsDir, later: (ms: number) => (now += ms) }
 }
 
 // A reviewer that answers `answer` and keeps what it was handed, with the diff it found in its folder; a second run answers `then`.
@@ -355,4 +360,142 @@ test('an answer whose verdict line counts more than its own findings is a failur
   assert.equal(runs.length, 2)
   assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
   assert.equal(s.auto().jobs['o/r#1']!.error, undefined)
+})
+
+// A job as a finished review leaves it: my pending review 77 on the head, with the verdict it suggests.
+const doneJob = (status: 'done' | 'stale' = 'done'): AutoReviewFile => ({
+  jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status, reviewId: 77, ...(status === 'stale' ? { staleFrom: 'old' } : { result: JSON.parse(CHANGES) }) } },
+})
+
+test('Post and request changes from the card submits my pending review with that event, and the job closes', async () => {
+  const { gh, posted } = github()
+  const s = setup([item(1)], {}, gh, reviewerSaying().reviewer, doneJob())
+  const out = await s.act({ key: 'o/r#1', action: 'post-changes', sha: 'head1' })
+  assert.deepEqual(out, { ok: true, message: 'Posted, changes requested · o/r #1' })
+  assert.deepEqual(posted, ['api -X POST repos/o/r/pulls/1/reviews/77/events -f event=REQUEST_CHANGES'])
+  const job = s.auto().jobs['o/r#1']!
+  assert.equal(job.status, 'closed')
+  assert.equal(job.reviewId, undefined)
+  // Closed, it is not reviewed again on this head.
+  await s.tick()
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'closed')
+})
+
+test('new commits since the card was read stop a post, and the pending review stays', async () => {
+  const { gh, posted } = github({}, { 1: 'newer' })
+  const s = setup([item(1)], {}, gh, reviewerSaying().reviewer, doneJob())
+  const out = await s.act({ key: 'o/r#1', action: 'post-approve', sha: 'head1' })
+  assert.deepEqual(out, { ok: false, message: 'New commits since you looked: refresh and read them first.' })
+  assert.equal(posted.length, 0)
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+})
+
+test('a card showing an older head than the list cannot post', async () => {
+  const { gh, posted } = github()
+  const s = setup([item(1)], {}, gh, reviewerSaying().reviewer, doneJob())
+  const out = await s.act({ key: 'o/r#1', action: 'post-comment', sha: 'older' })
+  assert.equal(out.ok, false)
+  assert.equal(posted.length, 0)
+})
+
+test('Discard deletes my pending review and closes the job; GitHub refusing it says why and changes nothing', async () => {
+  const { gh, deleted } = github({ 1: [{ id: 77, state: 'PENDING', commit_id: 'head1', login: 'me' }] })
+  const s = setup([item(1)], {}, gh, reviewerSaying().reviewer, doneJob())
+  assert.equal((await s.act({ key: 'o/r#1', action: 'discard', sha: 'head1' })).ok, true)
+  assert.deepEqual(deleted, ['api -X DELETE repos/o/r/pulls/1/reviews/77'])
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'closed')
+
+  const refusing: Gh = async args => (args.includes('DELETE') ? Promise.reject(new Error('Not Found')) : gh(args, {}))
+  const t = setup([item(1)], {}, refusing, reviewerSaying().reviewer, doneJob())
+  assert.deepEqual(await t.act({ key: 'o/r#1', action: 'discard', sha: 'head1' }), { ok: false, message: 'GitHub did not take it: Not Found' })
+  assert.equal(t.auto().jobs['o/r#1']!.status, 'done')
+})
+
+test('a post is offered only on a finished review, and Review again only on a stale one', async () => {
+  const { gh, posted, deleted } = github()
+  const s = setup([item(1)], {}, gh, reviewerSaying().reviewer, doneJob('stale'))
+  assert.equal((await s.act({ key: 'o/r#1', action: 'post-comment', sha: 'head1' })).ok, false)
+  const t = setup([item(1)], {}, gh, reviewerSaying().reviewer, doneJob())
+  assert.equal((await t.act({ key: 'o/r#1', action: 'review-again', sha: 'head1' })).ok, false)
+  assert.equal(posted.length + deleted.length, 0)
+})
+
+test('Review again deletes the pending review on the older commit and reviews the head at once, past the daily limit and uncounted', async () => {
+  const { gh, deleted, created } = github({ 1: [{ id: 77, state: 'PENDING', commit_id: 'old', login: 'me' }] })
+  const { reviewer, runs } = reviewerSaying()
+  const day = new Date(Date.parse('2026-11-10T09:00:00Z')).toDateString()
+  const s = setup([item(1, { headCommittedAt: '2026-11-10T08:59:00Z' })], { daily: 1, settleMinutes: 30 }, gh, reviewer, { ...doneJob('stale'), day, started: 1 })
+  assert.equal((await s.act({ key: 'o/r#1', action: 'review-again', sha: 'head1' })).ok, true)
+  assert.deepEqual(deleted, ['api -X DELETE repos/o/r/pulls/1/reviews/77'])
+  await s.tick()
+  assert.equal(runs.length, 1)
+  assert.deepEqual(created.map(c => c.input.commit_id), ['head1'])
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+  assert.equal(s.auto().started, 1)
+})
+
+test('Try again on a failed review starts it afresh, skipping the wait and the daily limit, and is not counted', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  const day = new Date(Date.parse('2026-11-10T09:00:00Z')).toDateString()
+  const failed: AutoReviewFile = { day, started: 1, jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status: 'failed', attempts: 2, error: 'boom' } } }
+  const s = setup([item(1, { headCommittedAt: '2026-11-10T08:59:00Z' })], { daily: 1, settleMinutes: 30 }, gh, reviewer, failed)
+  assert.equal((await s.act({ key: 'o/r#1', action: 'run', sha: 'head1' })).ok, true)
+  const asked = s.auto().jobs['o/r#1']!
+  assert.equal(asked.manual, true)
+  assert.equal(asked.error, undefined)
+  await s.tick()
+  assert.equal(runs.length, 1)
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+  assert.equal(s.auto().started, 1)
+})
+
+test('a run already going, or a finished review, is not started again by hand', async () => {
+  for (const status of ['running', 'done', 'closed'] as const) {
+    const start: AutoReviewFile = { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status, startedAt: 1, reviewId: 77 } } }
+    const s = setup([item(1)], {}, github().gh, reviewerSaying().reviewer, start)
+    assert.equal((await s.act({ key: 'o/r#1', action: 'run', sha: 'head1' })).ok, false, status)
+    assert.equal(s.auto().jobs['o/r#1']!.manual, undefined, status)
+  }
+})
+
+test('a press and a scheduler tick at once both land in the state file: neither write is lost', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  const failed: AutoReviewFile = { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status: 'failed', attempts: 2, error: 'boom' } } }
+  const s = setup([item(1)], {}, gh, reviewer, failed)
+  const [pressed] = await Promise.all([s.act({ key: 'o/r#1', action: 'run', sha: 'head1' }), s.tick()])
+  assert.equal(pressed.ok, true)
+  await s.tick()
+  assert.equal(runs.length, 1)
+})
+
+test('with Large PRs and Earlier requests off, such a card waits for a start by hand, which reviews it', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  const big = item(1, { files: 80 })
+  const s = setup([big], { large: false, backlog: false }, gh, reviewer, { enabledAt: Date.parse('2026-11-05T00:00:00Z'), jobs: {} })
+  await s.tick()
+  assert.equal(runs.length, 0)
+  assert.equal((await s.act({ key: 'o/r#1', action: 'run', sha: 'head1' })).ok, true)
+  await s.tick()
+  assert.equal(runs.length, 1)
+})
+
+test('the reviewer is started with the turns and tools set, and one that runs out of turns fails at once with the setting to raise', async () => {
+  const { gh, created } = github()
+  const seen: { tools: string; maxTurns: number; system: string; prompt: string }[] = []
+  const reviewer: Reviewer = async run => (seen.push(run), { error: 'Reached maximum number of turns (60)', outOfTurns: true })
+  const s = setup([item(1)], { maxTurns: 60, tools: 'all' }, gh, reviewer)
+  await s.tick()
+  await s.tick()
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0]!.tools, 'all')
+  assert.equal(seen[0]!.maxTurns, 60)
+  assert.match(seen[0]!.system, /every tool of the person's own setup/)
+  assert.doesNotMatch(seen[0]!.prompt, /you can only read files in the run folder/)
+  const job = s.auto().jobs['o/r#1']!
+  assert.equal(job.status, 'failed')
+  assert.equal(job.error, 'the reviewer used all 60 turns before it answered; Turns in the auto review settings allows more')
+  assert.equal(created.length, 0)
 })

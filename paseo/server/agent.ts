@@ -78,11 +78,22 @@ export const LOCKED = {
     },
   },
 } as const
+// The person's own setup, for the `all` tools setting, as the mod's `all` runs: their mode, settings files, tools, skills and MCP servers.
+// Both setups hide the helpers and hold the reviewer to its turns; Paseo's provider options take no maxTurns, so it goes as Claude Code's flag.
+export function launchConfig(tools: 'read' | 'all', maxTurns: number) {
+  const turns = { 'max-turns': String(maxTurns) }
+  return tools === 'all'
+    ? { options: { disallowedTools: [...HIDDEN], extraArgs: turns } }
+    : { modeId: LOCKED.modeId, options: { disallowedTools: [...HIDDEN], extraArgs: { ...LOCKED.options.extraArgs, ...turns } } }
+}
+// Claude Code ends a run past --max-turns with this error, which Paseo passes on as the turn's.
+const OUT_OF_TURNS = /Reached maximum number of turns \(\d+\)/
+
 // Another provider cannot be held to the run folder before its tools run, so auto review refuses it.
 export const ONLY_CLAUDE = 'auto review runs only on a Claude model in Paseo, where its tools can be held to the run folder; pick one in the auto review settings'
 
 // The reviewer as a Paseo background agent in the run folder: no tab, no notification. A permission request has
-// nobody to answer it, so only the allow list above passes and the review goes on.
+// nobody to answer it, so only the allow list above passes and the review goes on, with either tools setting.
 export const paseoReviewer =
   (paseo: () => PaseoApi | undefined): Reviewer =>
   async run => {
@@ -94,7 +105,7 @@ export const paseoReviewer =
     waiting.set(name, slot)
     try {
       const agent = await api.agents.create({
-        config: { provider: run.provider, systemPrompt: run.system, modeId: LOCKED.modeId, options: { disallowedTools: [...LOCKED.options.disallowedTools], extraArgs: { ...LOCKED.options.extraArgs } } },
+        config: { provider: run.provider, systemPrompt: run.system, ...launchConfig(run.tools, run.maxTurns) },
         cwd: run.folder,
         title: run.title,
         prompt: run.prompt,
@@ -108,7 +119,10 @@ export const paseoReviewer =
           const done = await agent.waitForFinish(left)
           if (slot.answer) return { answer: JSON.stringify(slot.answer) }
           if (done.status === 'idle') return done.lastMessage ? { answer: done.lastMessage } : { error: 'the reviewer gave no answer' }
-          if (done.status !== 'permission') return { error: done.error ?? `the reviewer stopped (${done.status})` }
+          if (done.status !== 'permission') {
+            const error = done.error ?? `the reviewer stopped (${done.status})`
+            return OUT_OF_TURNS.test(error) ? { error, outOfTurns: true } : { error }
+          }
           for (const request of agent.pendingPermissions ?? []) {
             const response = allows(request, run.folder) ? ({ behavior: 'allow' } as const) : ({ behavior: 'deny', message: DENIED } as const)
             await agent.respondToPermission({ requestId: request.id, response })

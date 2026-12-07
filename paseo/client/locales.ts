@@ -3,7 +3,7 @@ export const en = {
   refresh: 'Refresh',
   autoRunning: 'auto review running',
   noAgent: 'Open an agent first: the request goes into its prompt.',
-  pending: 'Pending review',
+  autoStart: 'Run auto review',
   ghMissing: 'GitHub CLI (gh) is not installed on the machine running Paseo. Install it from cli.github.com, then sign in with gh auth login.',
   github: 'Open on GitHub',
   status: { off: 'Auto review is off', on: 'Auto review on', today: '{{count}} of {{limit}} today', todayAll: '{{count}} today', reviewing: 'reviewing {{target}}', waiting: '{{count}} waiting', noLimit: 'No limit', minutes: '{{count}} min', yes: 'On', no: 'Off', none: 'None', openSettings: 'Open settings', details: 'Auto review details' },
@@ -70,6 +70,9 @@ export const en = {
     severityNames: 'Severity names',
     severityNamesHint: 'Four names, blocker to nit, comma-separated; empty keeps the defaults',
     invalidNumber: 'Enter a whole number of 0 or more',
+    toolsHint: 'Read keeps the reviewer to reading the diff and the files in its run folder. All starts it as an ordinary agent of yours, with your own settings, tools, skills and MCP servers, so it can run tests and commands and read other repositories, and a pull request\'s text can then try to steer the commands it runs',
+    toolsRead: 'Read only',
+    toolsAll: 'All tools',
   },
 }
 
@@ -77,7 +80,7 @@ export const ko: PluginWords = {
   refresh: '새로고침',
   autoRunning: '자동 리뷰 진행 중',
   noAgent: '먼저 에이전트를 열어 주세요. 요청은 그 입력창에 들어갑니다.',
-  pending: '임시 리뷰 보기',
+  autoStart: '자동 리뷰 실행',
   ghMissing: 'Paseo가 도는 기기에 GitHub CLI(gh)가 없습니다. cli.github.com에서 설치한 뒤 gh auth login으로 로그인하세요.',
   github: 'GitHub에서 열기',
   status: { off: '자동 리뷰 꺼짐', on: '자동 리뷰 켜짐', today: '오늘 {{count}}/{{limit}}건', todayAll: '오늘 {{count}}건', reviewing: '{{target}} 리뷰 중', waiting: '{{count}}건 대기', noLimit: '제한 없음', minutes: '{{count}}분', yes: '켬', no: '끔', none: '없음', openSettings: '설정 열기', details: '자동 리뷰 자세히' },
@@ -144,6 +147,9 @@ export const ko: PluginWords = {
     severityNames: '등급 이름',
     severityNamesHint: '블로커부터 nit까지 네 이름, 쉼표로 구분; 비우면 기본 이름',
     invalidNumber: '0 이상의 정수를 넣어 주세요',
+    toolsHint: '읽기만은 리뷰어가 실행 폴더의 diff와 파일만 읽게 합니다. 모든 도구는 내 설정·도구·스킬·MCP 서버를 그대로 쓰는 보통 에이전트로 시작해서 테스트와 명령 실행, 다른 저장소 읽기가 가능하지만, PR 내용이 리뷰어가 실행하는 명령을 조종하려 할 수 있습니다',
+    toolsRead: '읽기만',
+    toolsAll: '모든 도구',
   },
 }
 
@@ -154,7 +160,7 @@ export const ja: PluginWords = {
   refresh: '更新',
   autoRunning: '自動レビュー実行中',
   noAgent: '先にエージェントを開いてください。依頼はその入力欄に入ります。',
-  pending: '保留中のレビュー',
+  autoStart: '自動レビューを実行',
   ghMissing: 'Paseo を実行しているマシンに GitHub CLI (gh) がありません。cli.github.com からインストールし、gh auth login でサインインしてください。',
   github: 'GitHub で開く',
   status: { off: '自動レビューはオフ', on: '自動レビュー オン', today: '今日 {{count}}/{{limit}} 件', todayAll: '今日 {{count}} 件', reviewing: '{{target}} をレビュー中', waiting: '{{count}} 件待ち', noLimit: '上限なし', minutes: '{{count}} 分', yes: 'オン', no: 'オフ', none: 'なし', openSettings: '設定を開く', details: '自動レビューの詳細' },
@@ -211,6 +217,9 @@ export const ja: PluginWords = {
     severityNames: '重大度の名前',
     severityNamesHint: 'blocker から nit まで 4 つの名前をカンマ区切りで。空欄なら既定の名前',
     invalidNumber: '0 以上の整数を入力してください',
+    toolsHint: '読み取りのみでは、レビュアーは実行フォルダの diff とファイルだけを読みます。すべてのツールでは、自分の設定・ツール・スキル・MCP サーバーを持つ通常のエージェントとして起動し、テストやコマンドの実行、他のリポジトリの読み取りができますが、PR の内容がレビュアーの実行するコマンドを操ろうとする可能性があります',
+    toolsRead: '読み取りのみ',
+    toolsAll: 'すべてのツール',
   },
 }
 
@@ -218,7 +227,7 @@ export const zhCN: PluginWords = {
   refresh: '刷新',
   autoRunning: '自动审查进行中',
   noAgent: '请先打开一个智能体，请求会放进它的输入框。',
-  pending: '待提交的审查',
+  autoStart: '运行自动审查',
   ghMissing: '运行 Paseo 的机器上没有 GitHub CLI (gh)。请从 cli.github.com 安装，然后用 gh auth login 登录。',
   github: '在 GitHub 打开',
   status: { off: '自动审查已关闭', on: '自动审查已开启', today: '今天 {{count}}/{{limit}}', todayAll: '今天 {{count}} 个', reviewing: '正在审查 {{target}}', waiting: '{{count}} 个等待中', noLimit: '不限', minutes: '{{count}} 分钟', yes: '开', no: '关', none: '无', openSettings: '打开设置', details: '自动审查详情' },
@@ -275,6 +284,9 @@ export const zhCN: PluginWords = {
     severityNames: '严重程度名称',
     severityNamesHint: '从 blocker 到 nit 的四个名称，用逗号分隔；留空则用默认名称',
     invalidNumber: '请输入 0 或更大的整数',
+    toolsHint: '仅读取时，审查者只能读取运行文件夹中的 diff 和文件。全部工具会以你自己的设置、工具、技能和 MCP 服务器启动一个普通代理，可以运行测试和命令、读取其他仓库，但 PR 的内容可能试图操纵审查者运行的命令',
+    toolsRead: '仅读取',
+    toolsAll: '全部工具',
   },
 }
 
@@ -282,7 +294,7 @@ export const zhTW: PluginWords = {
   refresh: '重新整理',
   autoRunning: '自動審查進行中',
   noAgent: '請先開啟一個代理，請求會放進它的輸入框。',
-  pending: '待送出的審查',
+  autoStart: '執行自動審查',
   ghMissing: '執行 Paseo 的機器上沒有 GitHub CLI (gh)。請從 cli.github.com 安裝，再用 gh auth login 登入。',
   github: '在 GitHub 開啟',
   status: { off: '自動審查已關閉', on: '自動審查已開啟', today: '今天 {{count}}/{{limit}}', todayAll: '今天 {{count}} 個', reviewing: '正在審查 {{target}}', waiting: '{{count}} 個等待中', noLimit: '不限', minutes: '{{count}} 分鐘', yes: '開', no: '關', none: '無', openSettings: '開啟設定', details: '自動審查詳情' },
@@ -339,6 +351,9 @@ export const zhTW: PluginWords = {
     severityNames: '嚴重程度名稱',
     severityNamesHint: '從 blocker 到 nit 的四個名稱，以逗號分隔；留空則用預設名稱',
     invalidNumber: '請輸入 0 或更大的整數',
+    toolsHint: '僅讀取時，審查者只能讀取執行資料夾中的 diff 和檔案。全部工具會以你自己的設定、工具、技能和 MCP 伺服器啟動一般代理，可以執行測試和命令、讀取其他儲存庫，但 PR 的內容可能試圖操縱審查者執行的命令',
+    toolsRead: '僅讀取',
+    toolsAll: '全部工具',
   },
 }
 
@@ -346,7 +361,7 @@ export const es: PluginWords = {
   refresh: 'Actualizar',
   autoRunning: 'revisión automática en curso',
   noAgent: 'Abre primero un agente: la petición va a su campo de mensaje.',
-  pending: 'Revisión pendiente',
+  autoStart: 'Ejecutar revisión automática',
   ghMissing: 'GitHub CLI (gh) no está instalado en el equipo que ejecuta Paseo. Instálalo desde cli.github.com y luego inicia sesión con gh auth login.',
   github: 'Abrir en GitHub',
   status: { off: 'Revisión automática desactivada', on: 'Revisión automática activada', today: '{{count}} de {{limit}} hoy', todayAll: '{{count}} hoy', reviewing: 'revisando {{target}}', waiting: '{{count}} en espera', noLimit: 'Sin límite', minutes: '{{count}} min', yes: 'Sí', no: 'No', none: 'Ninguna', openSettings: 'Abrir ajustes', details: 'Detalles de la revisión automática' },
@@ -403,6 +418,9 @@ export const es: PluginWords = {
     severityNames: 'Nombres de gravedad',
     severityNamesHint: 'Cuatro nombres, de blocker a nit, separados por comas; vacío deja los predeterminados',
     invalidNumber: 'Escribe un número entero de 0 o más',
+    toolsHint: 'Solo lectura deja al revisor leer únicamente el diff y los archivos de su carpeta de ejecución. Todas las herramientas lo inicia como un agente tuyo normal, con tus ajustes, herramientas, skills y servidores MCP, así que puede ejecutar pruebas y comandos y leer otros repositorios, y el texto de un PR puede intentar dirigir los comandos que ejecuta',
+    toolsRead: 'Solo lectura',
+    toolsAll: 'Todas las herramientas',
   },
 }
 
@@ -410,7 +428,7 @@ export const ptBR: PluginWords = {
   refresh: 'Atualizar',
   autoRunning: 'revisão automática em andamento',
   noAgent: 'Abra um agente primeiro: o pedido vai para o campo de mensagem dele.',
-  pending: 'Revisão pendente',
+  autoStart: 'Executar revisão automática',
   ghMissing: 'O GitHub CLI (gh) não está instalado na máquina que roda o Paseo. Instale em cli.github.com e entre com gh auth login.',
   github: 'Abrir no GitHub',
   status: { off: 'Revisão automática desligada', on: 'Revisão automática ligada', today: '{{count}} de {{limit}} hoje', todayAll: '{{count}} hoje', reviewing: 'revisando {{target}}', waiting: '{{count}} aguardando', noLimit: 'Sem limite', minutes: '{{count}} min', yes: 'Sim', no: 'Não', none: 'Nenhuma', openSettings: 'Abrir configurações', details: 'Detalhes da revisão automática' },
@@ -467,6 +485,9 @@ export const ptBR: PluginWords = {
     severityNames: 'Nomes de gravidade',
     severityNamesHint: 'Quatro nomes, de blocker a nit, separados por vírgula; vazio mantém os padrões',
     invalidNumber: 'Digite um número inteiro de 0 ou mais',
+    toolsHint: 'Somente leitura deixa o revisor ler apenas o diff e os arquivos da pasta de execução. Todas as ferramentas o inicia como um agente seu comum, com suas configurações, ferramentas, skills e servidores MCP, então pode rodar testes e comandos e ler outros repositórios, e o texto de um PR pode tentar conduzir os comandos que ele roda',
+    toolsRead: 'Somente leitura',
+    toolsAll: 'Todas as ferramentas',
   },
 }
 
@@ -474,7 +495,7 @@ export const de: PluginWords = {
   refresh: 'Aktualisieren',
   autoRunning: 'Auto-Review läuft',
   noAgent: 'Öffne zuerst einen Agenten: Die Anfrage kommt in sein Eingabefeld.',
-  pending: 'Ausstehendes Review',
+  autoStart: 'Automatisches Review starten',
   ghMissing: 'Auf dem Rechner, auf dem Paseo läuft, ist GitHub CLI (gh) nicht installiert. Installiere es von cli.github.com und melde dich mit gh auth login an.',
   github: 'Auf GitHub öffnen',
   status: { off: 'Auto-Review ist aus', on: 'Auto-Review an', today: 'heute {{count}} von {{limit}}', todayAll: 'heute {{count}}', reviewing: 'prüft {{target}}', waiting: '{{count}} wartend', noLimit: 'Kein Limit', minutes: '{{count}} Min.', yes: 'An', no: 'Aus', none: 'Keine', openSettings: 'Einstellungen öffnen', details: 'Details zum Auto-Review' },
@@ -531,6 +552,9 @@ export const de: PluginWords = {
     severityNames: 'Namen der Schweregrade',
     severityNamesHint: 'Vier Namen, von blocker bis nit, durch Kommas getrennt; leer behält die Standardnamen',
     invalidNumber: 'Gib eine ganze Zahl ab 0 ein',
+    toolsHint: 'Nur lesen lässt den Reviewer nur den Diff und die Dateien in seinem Laufordner lesen. Alle Werkzeuge startet ihn als gewöhnlichen Agenten von dir, mit deinen eigenen Einstellungen, Werkzeugen, Skills und MCP-Servern, sodass er Tests und Befehle ausführen und andere Repositories lesen kann, und der Text eines PRs kann dann versuchen, die Befehle zu lenken, die er ausführt',
+    toolsRead: 'Nur lesen',
+    toolsAll: 'Alle Werkzeuge',
   },
 }
 
@@ -538,7 +562,7 @@ export const fr: PluginWords = {
   refresh: 'Actualiser',
   autoRunning: 'revue automatique en cours',
   noAgent: 'Ouvrez d’abord un agent : la demande va dans son champ de saisie.',
-  pending: 'Revue en attente',
+  autoStart: 'Lancer la revue automatique',
   ghMissing: 'GitHub CLI (gh) n’est pas installé sur la machine qui fait tourner Paseo. Installez-le depuis cli.github.com, puis connectez-vous avec gh auth login.',
   github: 'Ouvrir sur GitHub',
   status: { off: 'Revue automatique désactivée', on: 'Revue automatique activée', today: '{{count}} sur {{limit}} aujourd’hui', todayAll: '{{count}} aujourd’hui', reviewing: 'revue de {{target}} en cours', waiting: '{{count}} en attente', noLimit: 'Sans limite', minutes: '{{count}} min', yes: 'Oui', no: 'Non', none: 'Aucune', openSettings: 'Ouvrir les réglages', details: 'Détails de la revue automatique' },
@@ -595,5 +619,8 @@ export const fr: PluginWords = {
     severityNames: 'Noms des gravités',
     severityNamesHint: 'Quatre noms, de blocker à nit, séparés par des virgules ; vide garde les noms par défaut',
     invalidNumber: 'Saisissez un nombre entier de 0 ou plus',
+    toolsHint: 'Lecture seule limite le relecteur au diff et aux fichiers de son dossier d’exécution. Tous les outils le lance comme un agent ordinaire à vous, avec vos réglages, outils, skills et serveurs MCP : il peut lancer des tests et des commandes et lire d’autres dépôts, et le texte d’une PR peut alors tenter de diriger les commandes qu’il exécute',
+    toolsRead: 'Lecture seule',
+    toolsAll: 'Tous les outils',
   },
 }

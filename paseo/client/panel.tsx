@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
 import { severityCounts } from '../shared/autoreview'
+import { type AutoAction, autoOffer, CONFIRM_GUARD_MS, CONFIRM_MS } from '../shared/direct'
 import { GH_MISSING } from '../shared/fetch'
 import { ageColor, isUnchangedRerequest, itemKey, reviewPrompt, waitingDays } from '../shared/inbox'
 import type { InboxView } from '../shared/rpc'
@@ -14,7 +15,7 @@ import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared
 import { atLeast, byTurn, checkLine, issueHide, nextTask, nextText, nextTone, prChips, prHide, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import type { AutoState, InboxItem, IssueItem, MyPr } from '../shared/types'
 import { cardKey, reviewGroups, workGroups } from '../shared/view'
-import { useHide, useInbox, useRefresh } from './inbox'
+import { useAuto, useHide, useInbox, useRefresh } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 
@@ -69,6 +70,7 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     buttons: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 6, marginTop: 10 },
     buttonGroup: { flex: 1, flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6 },
     button: (main: boolean) => ({ minHeight: compact ? 44 : 32, minWidth: compact ? 44 : 32, paddingHorizontal: 10, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: 8, borderWidth: 1, borderColor: main ? c.accent : c.border, backgroundColor: main ? c.accent : c.surface0 }),
+    note: (color: string) => ({ color, fontSize: 12, marginTop: 6 }),
     buttonText: (main: boolean) => ({ color: main ? c.accentForeground : c.foreground, fontSize: 12, fontWeight: main ? ('600' as const) : ('400' as const) }),
     empty: { color: c.foregroundMuted, fontSize: 13, paddingHorizontal: pad, paddingVertical: 12 },
     more: { color: c.foregroundMuted, fontSize: 12, paddingHorizontal: pad, paddingVertical: 8, minHeight: compact ? 44 : 0 },
@@ -105,13 +107,13 @@ function autoLine(state: AutoState | undefined, m: Messages, now: number): { tex
     case 'running':
       return { text: m.auto.running(Math.max(0, Math.floor((now - state.since) / 60_000))), tone: 'warning' }
     case 'done':
-      if (!state.result) return { text: m.auto.pending, tone: 'subtle' }
+      if (!state.result) return { text: state.reviewId ? m.auto.pending : m.auto.reviewed, tone: 'subtle' }
       // The mod's line: the verdict it suggests, the findings by severity, and the tokens it took.
       const counts = severityCounts(state.result.findings).map(c => `${c.count} ${m.auto.severities[c.severity]}`)
       const head = [m.auto.suggests(m.auto.verdicts[state.result.verdict]), counts.length > 0 ? counts.join(', ') : m.auto.noFindings, state.tokens ? m.auto.tokens(Math.round(state.tokens / 1000)) : '']
       return { text: head.filter(Boolean).join(' · '), tone: state.result.verdict === 'request-changes' ? 'error' : state.result.verdict === 'approve' ? 'success' : 'suggestion' }
     case 'stale':
-      return { text: m.auto.pending, tone: 'subtle' }
+      return { text: m.auto.stale(state.from.slice(0, 7)), tone: 'warning' }
     case 'failed':
       return { text: m.auto.failed(state.error), tone: 'error' }
     case 'capped':
@@ -130,6 +132,70 @@ function Button({ s, label, main = false, icon, onPress, color }: { s: Styles; l
     <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scale={0.95} style={({ hovered }) => [s.button(main), hovered && { opacity: 0.88 }]}>
       {icon ? <Icon name={icon} size={14} color={color} /> : <Text style={s.buttonText(main)}>{label}</Text>}
     </Press>
+  )
+}
+
+// A card's auto review writes and runs, as the drawer's card offers them. A write others see asks on the card first, naming the account it
+// goes out as; the ask goes back by itself after 10 s, and a confirm right after the press is that press repeated, not a decision.
+// The press and how it went stay on the card; the server refuses one the PR or the job has moved past.
+function AutoActions({ s, c, item, state, login }: { s: Styles; c: PluginTheme['colors']; item: InboxItem; state: AutoState | undefined; login?: string }) {
+  const { m, t } = useMessages()
+  const act = useAuto()
+  const toast = useToast()
+  const [asking, setAsking] = useState<{ action: AutoAction; at: number }>()
+  const [result, setResult] = useState<{ action: AutoAction | 'run'; phase: 'sending' | 'done' | 'failed'; message: string }>()
+  useEffect(() => {
+    if (asking === undefined) return
+    const timer = setTimeout(() => setAsking(a => (a === asking ? undefined : a)), CONFIRM_MS)
+    return () => clearTimeout(timer)
+  }, [asking])
+  const offer = autoOffer(state)
+  const send = (action: AutoAction | 'run') => {
+    setResult({ action, phase: 'sending', message: '' })
+    act.mutate(
+      { key: itemKey(item), action, sha: item.headSha },
+      {
+        onSuccess: out => {
+          // A run asked for shows on the auto review line; a write keeps its outcome here.
+          setResult(out.ok ? (action === 'run' ? undefined : { action, phase: 'done', message: out.message }) : out.message ? { action, phase: 'failed', message: out.message } : undefined)
+          if (out.ok && out.message) toast.show(out.message)
+        },
+        onError: error => setResult({ action, phase: 'failed', message: m.direct.failed(error instanceof Error ? error.message : String(error)) }),
+      },
+    )
+  }
+  if (asking !== undefined) {
+    const { action, at } = asking
+    return (
+      <View style={{ marginTop: 10 }}>
+        <Text style={s.warn} accessibilityLiveRegion="polite">{m.direct.ask[action](`${item.repo}#${item.number} "${item.title}"`, login || '…')}</Text>
+        <View style={s.buttons}>
+          <Button s={s} label={m.direct.cancel} onPress={() => setAsking(undefined)} />
+          <Button s={s} main label={m.direct.confirm[action]} onPress={() => {
+            if (Date.now() - at < CONFIRM_GUARD_MS) return
+            setAsking(undefined)
+            send(action)
+          }} />
+        </View>
+      </View>
+    )
+  }
+  // A write already sent or done leaves its button off the row; a failed one can be pressed again.
+  const shown = offer.actions.filter(a => !(result?.action === a && result.phase !== 'failed'))
+  if (result === undefined && shown.length === 0 && offer.run === undefined) return null
+  const run = offer.run === 'retry' ? m.auto.retry : offer.run === 'start' ? t('autoStart') : undefined
+  return (
+    <>
+      {shown.length > 0 || run ? (
+        <View style={s.buttons}><View style={s.buttonGroup}>
+          {shown.map(a => <Button key={a} s={s} main={a === offer.suggested} label={m.direct.label[a]} onPress={() => (setResult(undefined), setAsking({ action: a, at: Date.now() }))} />)}
+          {run && result?.phase !== 'sending' ? <Button s={s} label={run} onPress={() => send('run')} /> : null}
+        </View></View>
+      ) : null}
+      {result?.phase === 'sending' ? <Text style={s.note(c.foregroundMuted)}>{m.direct.sending}</Text> : null}
+      {result?.phase === 'done' && result.action !== 'run' ? <Text style={s.note(c.statusSuccess)}>✓ {m.direct.done[result.action]}</Text> : null}
+      {result?.phase === 'failed' ? <Text style={s.note(c.statusWarning)}>{result.message}</Text> : null}
+    </>
   )
 }
 
@@ -200,7 +266,7 @@ function Group({ s, c, title, folded, onFold, children }: { s: Styles; c: Plugin
 // Whether auto review is on, with which reviewer, how many it started today and what it does now;
 // it folds open to every option it runs with and a way to the settings.
 function AutoBar({ s, c, view, openSettings }: { s: Styles; c: PluginTheme['colors']; view: InboxView; openSettings?: () => void }) {
-  const { t } = useMessages()
+  const { m, t } = useMessages()
   const settings = useSettings(inboxSettings)
   const [open, setOpen] = useState(false)
   if (settings.status !== 'ready') return null
@@ -225,6 +291,10 @@ function AutoBar({ s, c, view, openSettings }: { s: Styles; c: PluginTheme['colo
     [t('settings.post'), post],
     [t('settings.verify'), v.verify ? t('status.yes') : t('status.no')],
     [t('settings.skills'), v.skills || t('status.none')],
+    [m.auto.settingNames.autoReviewLarge, v.large ? t('status.yes') : t('status.no')],
+    [m.auto.settingNames.autoReviewBacklog, v.backlog ? t('status.yes') : t('status.no')],
+    [m.auto.settingNames.autoReviewMaxTurns, String(v.maxTurns)],
+    [m.auto.settingNames.autoReviewTools, v.tools === 'all' ? t('settings.toolsAll') : t('settings.toolsRead')],
   ]
   return (
     <View style={s.autoBar}>
@@ -312,6 +382,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const auto = autoLine(view.auto[key], m, now)
     const done = view.auto[key]
     const reviewId = done?.kind === 'done' || done?.kind === 'stale' ? done.reviewId : undefined
+    const offer = autoOffer(done)
     const since = item.sinceLastReview ? `${m.card.sinceMyReview}: ${item.sinceLastReview}` : undefined
     const where = [`${item.repo} #${item.number}`, item.team ?? ''].filter(Boolean).join(' · ')
     const flag = isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : item.isRerequest ? m.card.rerequest : undefined
@@ -333,10 +404,12 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
           </View>
           {auto ? <View style={s.auto}><View style={s.dot(toneColor(c, auto.tone))} /><Text style={s.autoText(auto.tone === 'subtle' ? c.foregroundMuted : toneColor(c, auto.tone))}>{auto.text}</Text></View> : null}
           <View style={s.buttons}><View style={s.buttonGroup}>
-            <Button s={s} main label={m.card.review} onPress={() => fill(d => reviewPrompt(d, item, m, reviewId === undefined ? undefined : { id: reviewId, where: workWhere(here, item.repo, true, m) }))} />
-            {reviewId !== undefined ? <Button s={s} label={t('pending')} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
+            {/* With my pending review on the PR, the request works on that review rather than starting one. */}
+            <Button s={s} main label={offer.refine ? m.auto.refine : m.card.review} onPress={() => fill(d => reviewPrompt(d, item, m, reviewId === undefined ? undefined : { id: reviewId, where: workWhere(here, item.repo, true, m) }))} />
+            {reviewId !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
             <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
           </View></View>
+          <AutoActions s={s} c={c} item={item} state={done} login={view.login} />
         </>
       ),
     }

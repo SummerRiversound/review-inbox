@@ -12,8 +12,11 @@ const wholeOr = <T,>(text: string, empty: T): number | T | undefined => {
   return Number.isInteger(n) && n >= 0 ? n : undefined
 }
 
+// The mod's autoReviewMaxTurns choices.
+const TURNS = ['40', '60', '80', '120']
+
 export function InboxSettings({ theme }: PluginSurfaceProps) {
-  const { t } = useMessages()
+  const { m, t } = useMessages()
   const state = useSettings(inboxSettings)
   const [draft, setDraft] = useState<Partial<Record<keyof InboxConfig, string | boolean>>>({})
   if (state.status === 'loading') return <Loading />
@@ -22,9 +25,11 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   const text = (key: 'scope' | 'reviewScope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel') => String(draft[key] ?? v[key]).trim()
   const daily = wholeOr(String(draft.daily ?? v.daily ?? ''), null)
   const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
-  const flag = (key: 'autoReview' | 'verify') => (draft[key] === undefined ? v[key] : draft[key] === true)
+  const flag = (key: 'autoReview' | 'verify' | 'large' | 'backlog') => (draft[key] === undefined ? v[key] : draft[key] === true)
   const post = (draft.post ?? v.post) as InboxConfig['post']
   const unchanged = (draft.unchangedRerequests ?? v.unchangedRerequests) as InboxConfig['unchangedRerequests']
+  const turns = String(draft.maxTurns ?? v.maxTurns)
+  const tools = (draft.tools ?? v.tools) as InboxConfig['tools']
   const next: InboxConfig | undefined =
     daily === undefined || settle === undefined
       ? undefined
@@ -41,6 +46,10 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           verify: flag('verify'),
           instructions: text('instructions'),
           severityNames: text('severityNames'),
+          large: flag('large'),
+          backlog: flag('backlog'),
+          maxTurns: Number(turns),
+          tools,
           unchangedRerequests: unchanged,
           approver: text('approver'),
           doorLabel: text('doorLabel'),
@@ -90,6 +99,25 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           <SettingsSwitch label={t('settings.verify')} hint={t('settings.verifyHint')} value={flag('verify')} onValueChange={set('verify')} />
           <SettingsInput label={t('settings.instructions')} hint={t('settings.instructionsHint')} initialValue={v.instructions} onChangeText={set('instructions')} />
           <SettingsInput label={t('settings.severityNames')} hint={t('settings.severityNamesHint')} initialValue={v.severityNames} onChangeText={set('severityNames')} />
+          <SettingsSwitch label={m.auto.settingNames.autoReviewLarge} hint={m.auto.settingHelp.autoReviewLarge} value={flag('large')} onValueChange={set('large')} />
+          <SettingsSwitch label={m.auto.settingNames.autoReviewBacklog} hint={m.auto.settingHelp.autoReviewBacklog} value={flag('backlog')} onValueChange={set('backlog')} />
+          <SettingsSelect
+            label={m.auto.settingNames.autoReviewMaxTurns}
+            hint={m.auto.settingHelp.autoReviewMaxTurns}
+            value={turns}
+            options={[...new Set([...TURNS, String(v.maxTurns)])].map(value => ({ value, label: value }))}
+            onValueChange={set('maxTurns')}
+          />
+          <SettingsSelect
+            label={m.auto.settingNames.autoReviewTools}
+            hint={t('settings.toolsHint')}
+            value={tools}
+            options={[
+              { value: 'read', label: t('settings.toolsRead') },
+              { value: 'all', label: t('settings.toolsAll') },
+            ]}
+            onValueChange={set('tools')}
+          />
         </SettingsCard>
       </SettingsSection>
       <SettingsAction

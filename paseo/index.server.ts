@@ -12,7 +12,7 @@ import { PASEO_ENV } from './shared/host'
 import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { REFRESH_MS } from './shared/inbox'
-import { hideRpc, inboxRpc, refreshRpc } from './shared/rpc'
+import { autoRpc, hideRpc, inboxRpc, refreshRpc } from './shared/rpc'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { toView } from './shared/view'
 
@@ -43,9 +43,21 @@ export default function contribute(server: PluginServerContext) {
   let api: PluginHandlerContext['paseo'] | undefined
   const keep = (paseo: PluginHandlerContext['paseo']) => void (api ??= paseo)
   const review = createAutoReview({ gh, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE })
+  const startReview = () => void review.tick().catch(error => console.error('[review-inbox] auto review failed:', error))
   const tick = () => {
     fetch(false)
-    void review().catch(error => console.error('[review-inbox] auto review failed:', error))
+    startReview()
+  }
+  // Who a card's write goes out as, read once per account; a failed read is tried again at the next.
+  const logins = new Map<string, Promise<string>>()
+  const loginOf = (c: InboxConfig) => {
+    let login = logins.get(c.githubUser)
+    if (login === undefined) {
+      login = ghEnv(gh, c.githubUser).then(env => gh(['api', 'user', '--jq', '.login'], env)).then(text => text.trim())
+      logins.set(c.githubUser, login)
+      login.catch(() => logins.delete(c.githubUser))
+    }
+    return login
   }
 
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
@@ -65,7 +77,18 @@ export default function contribute(server: PluginServerContext) {
     const now = Date.now()
     const jobs = (await loadAuto(c)) ?? { jobs: {} }
     const auto = autoStates(jobs, file?.items ?? [], autoSettings(c), now)
-    return toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), unchanged: c.unchangedRerequests, notifies: notifications !== undefined })
+    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), unchanged: c.unchangedRerequests, notifies: notifications !== undefined })
+    const hasWrite = Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
+    const login = hasWrite ? await loginOf(c).catch(() => undefined) : undefined
+    return login === undefined ? view : { ...view, login }
+  })
+  // A card's press: a write to GitHub fetches the lists again, and a run asked for starts now rather than at the next tick.
+  server.handle(autoRpc, async (input, { paseo }) => {
+    keep(paseo)
+    const out = await review.act(input)
+    if (out.ok && input.action !== 'run') fetch(true)
+    if (out.ok && (input.action === 'run' || input.action === 'review-again')) startReview()
+    return out
   })
   // Hides one card, or with no key shows every hidden card again.
   server.handle(hideRpc, async ({ key, value }) => {

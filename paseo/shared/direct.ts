@@ -1,4 +1,4 @@
-import type { DirectAction, DirectTarget, InboxItem, IssueItem, MyPr, Verdict } from './types'
+import type { AutoState, DirectAction, DirectTarget, InboxItem, IssueItem, MyPr, Verdict } from './types'
 
 // A confirm row left alone goes back to the card's buttons.
 export const CONFIRM_MS = 10_000
@@ -25,6 +25,18 @@ const VERDICT_POSTS = { comment: 'post-comment', approve: 'post-approve', 'reque
 // What a stored auto review posts itself as under autoReviewPost: nothing while pending, a comment, or the verdict it suggests.
 export const autoPost = (mode: string | undefined, verdict: Verdict): AutoAction | undefined =>
   mode === 'comment' ? 'post-comment' : mode === 'verdict' ? VERDICT_POSTS[verdict] : undefined
+
+// What a review card offers for its auto review, as the drawer's card does: my pending review's posts and Discard with the verdict's post suggested,
+// Review again on one an older commit left stale, Try again on a failed run, a start by hand on a card auto review left alone.
+// `refine`: the Review button works on that pending review instead of starting one.
+export type AutoOffer = { actions: AutoAction[]; suggested?: AutoAction; run?: 'retry' | 'start'; refine: boolean }
+export function autoOffer(state: AutoState | undefined): AutoOffer {
+  if (state?.kind === 'done' && state.reviewId) return { actions: AUTO_ACTIONS, ...(state.result ? { suggested: VERDICT_POSTS[state.result.verdict] } : {}), refine: true }
+  if (state?.kind === 'stale') return { actions: STALE_ACTIONS, refine: false }
+  if (state?.kind === 'failed') return { actions: [], run: 'retry', refine: false }
+  if (state?.kind === 'manual') return { actions: [], run: 'start', refine: false }
+  return { actions: [], refine: false }
+}
 
 // Only what the card's state makes useful: an approve on a draft or a rerun on a green PR would only fail.
 export const reviewActions = (item: InboxItem): DirectAction[] => (item.isDraft ? [] : ['approve'])
