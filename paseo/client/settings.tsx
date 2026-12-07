@@ -1,8 +1,11 @@
 import { type PluginSurfaceProps, useSettings } from '@getpaseo/plugin/client'
-import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsSection, SettingsSelect, SettingsSwitch } from '@getpaseo/plugin/client/ui'
+import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsRow, SettingsSection, SettingsSelect, SettingsSwitch } from '@getpaseo/plugin/client/ui'
 import { useState } from 'react'
 import { Text } from 'react-native'
+import { builtInButtons, crowdedScopes, errorText, mergeById, VARIABLES } from '../shared/actions'
 import { type InboxConfig, inboxSettings } from '../shared/settings'
+import { onNewLine, useFill } from './fill'
+import { useButtons } from './inbox'
 import { useMessages } from './messages'
 
 // A whole number of 0 or more; empty is `empty`, anything else undefined.
@@ -22,7 +25,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
   const v = state.values
-  const text = (key: 'scope' | 'reviewScope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel') => String(draft[key] ?? v[key]).trim()
+  const text = (key: 'scope' | 'reviewScope' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel' | 'reviewSkill') => String(draft[key] ?? v[key]).trim()
   const daily = wholeOr(String(draft.daily ?? v.daily ?? ''), null)
   const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
   const flag = (key: 'autoReview' | 'verify' | 'large' | 'backlog' | 'directActions') => (draft[key] === undefined ? v[key] : draft[key] === true)
@@ -53,6 +56,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           unchangedRerequests: unchanged,
           approver: text('approver'),
           doorLabel: text('doorLabel'),
+          reviewSkill: text('reviewSkill'),
           directActions: flag('directActions'),
           hidden: v.hidden,
         }
@@ -77,9 +81,11 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           />
           <SettingsInput label={t('settings.approver')} hint={t('settings.approverHint')} initialValue={v.approver} onChangeText={set('approver')} />
           <SettingsInput label={t('settings.doorLabel')} hint={t('settings.doorLabelHint')} initialValue={v.doorLabel} placeholder="Door:" onChangeText={set('doorLabel')} />
+          <SettingsInput label={t('settings.reviewSkill')} hint={t('settings.reviewSkillHint')} initialValue={v.reviewSkill} placeholder="my-review" onChangeText={set('reviewSkill')} />
           <SettingsSwitch label={t('settings.directActions')} hint={t('settings.directActionsHint')} value={flag('directActions')} onValueChange={set('directActions')} />
         </SettingsCard>
       </SettingsSection>
+      <ButtonsSection />
       <SettingsSection title={t('settings.auto')}>
         <SettingsCard>
           <SettingsSwitch label={t('settings.autoOn')} hint={t('settings.autoHint')} value={flag('autoReview')} onValueChange={set('autoReview')} />
@@ -130,5 +136,30 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
         onPress={() => next && void state.save(next, state.revision).then(ok => ok && setDraft({}))}
       />
     </>
+  )
+}
+
+// The drawer's /review-inbox buttons: where my buttons file is on the daemon machine, what it holds, each entry left out with its reason,
+// and Add a button, which asks the agent on screen to write one with me.
+function ButtonsSection() {
+  const { m, t } = useMessages()
+  const buttons = useButtons()
+  const fill = useFill()
+  if (buttons.data === undefined) {
+    return buttons.isPending ? <Loading /> : <SettingsSection title={t('buttons.title')}><SettingsCard><SettingsRow label={t('buttons.failed', { message: buttons.error instanceof Error ? buttons.error.message : String(buttons.error) })} /></SettingsCard></SettingsSection>
+  }
+  const { path, actions } = buttons.data
+  const isEmpty = actions.buttons.length + actions.groups.length + actions.errors.length === 0
+  const problems = [
+    ...actions.errors.map(error => errorText(error, m)),
+    ...crowdedScopes(mergeById(builtInButtons(m), actions.buttons)).map(([scope, n]) => m.buttons.tooMany(n, m.buttons.scopes[scope])),
+  ]
+  return (
+    <SettingsSection title={t('buttons.title')}>
+      <SettingsCard>
+        <SettingsRow label={m.buttons.file(path)} hint={isEmpty ? m.buttons.none : m.buttons.counts(actions.buttons.length, actions.groups.length)} error={problems.length > 0 ? problems.join('\n') : null} />
+        <SettingsAction label={t('buttons.add')} hint={t('buttons.addHint')} actionLabel={t('buttons.addAction')} onPress={() => fill(d => onNewLine(d, m.prompt.addButton(path, VARIABLES.join(', '))))} />
+      </SettingsCard>
+    </SettingsSection>
   )
 }

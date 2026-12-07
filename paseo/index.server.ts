@@ -3,7 +3,7 @@ import { paseoReviewer, reviewTools } from './server/agent'
 import { gh, ghEnv } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { announce, type Notice } from './server/notify'
-import { LANGUAGE, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen } from './server/store'
+import { actionsPath, LANGUAGE, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen } from './server/store'
 import { createDirect } from './server/direct'
 import { createNotes } from './server/notes'
 import { autoSettings, createAutoReview } from './server/review'
@@ -15,7 +15,8 @@ import { UNDO_MS } from './shared/activity'
 import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { REFRESH_MS } from './shared/inbox'
-import { autoRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc } from './shared/rpc'
+import { parseActions } from './shared/actions'
+import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc } from './shared/rpc'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { toView } from './shared/view'
 
@@ -113,6 +114,7 @@ export default function contribute(server: PluginServerContext) {
     return {}
   })
   server.handle(noteRpc, input => notes.note(input))
+  server.handle(buttonsRpc, async () => ({ path: actionsPath(), actions: parseActions(await loadActions()) }))
   server.handle(refreshRpc, async (_, { paseo }) => (keep(paseo), fetch(true), {}))
 
   // A changed account or scope reads its own file, fetched now; a notice with the same values changes nothing.

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { ACTIONS_FILE } from '../shared/actions'
 import { pickLanguage } from '../shared/i18n'
 import { cacheKey, inboxKey } from '../shared/inbox'
 import type { InboxConfig } from '../shared/settings'
@@ -70,3 +71,14 @@ export const loadNotes = async (config: InboxConfig): Promise<Record<string, Not
   }
 }
 export const saveNotes = (config: InboxConfig, notes: Record<string, Note>) => write(notesPath(config), notes)
+
+// My card buttons, written by me or by the agent Add a button asks; the plugin only reads it. One file for every account and scope.
+export const actionsPath = () => join(dir(), ACTIONS_FILE)
+// Its text, undefined while there is none, and empty when it is there but cannot be read, which then shows as a broken file.
+export const loadActions = async (): Promise<string | undefined> => {
+  try {
+    return await readFile(actionsPath(), 'utf8')
+  } catch (error) {
+    return (error as { code?: string }).code === 'ENOENT' ? undefined : ''
+  }
+}

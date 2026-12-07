@@ -38,6 +38,8 @@ export const inboxSettings = defineSettings({
     unchangedRerequests: z.enum(['show', 'quiet', 'hide']).default('show'),
     // The mod's directActions: cards get buttons that write to GitHub themselves, as the gh account above.
     directActions: z.boolean().default(false),
+    // The mod's reviewSkill: a skill Review with Claude asks Claude to review with; read through parseReviewSkill, so a leading slash is fine.
+    reviewSkill: z.string().default(''),
     // The mod's mergeApprover and mergeDoorLabel: the merge rule in docs/merge-rule.md.
     approver: z.string().default(''),
     doorLabel: z.string().default(''),

@@ -1,6 +1,6 @@
 import { defineRpc } from '@getpaseo/plugin'
 import { z } from 'zod'
-import type { AutoState, Capped, InboxItem, IssueItem, MyPr, Note } from './types'
+import type { Actions, AutoState, Capped, InboxItem, IssueItem, MyPr, Note } from './types'
 
 // The fetched lists as the mod keeps them: the panel draws them with the mod's own rules from ./shared.
 // They come from this plugin's own server, so they are typed here and not checked field by field.
@@ -66,3 +66,7 @@ export const directRpc = defineRpc({
   input: z.object({ key: z.string(), action: z.enum(['approve', 'ready', 'update-branch', 'rerun', 'assign']), sha: z.string().optional(), undo: z.boolean().optional() }),
   output: z.object({ ok: z.boolean(), message: z.string() }),
 })
+
+// My card buttons as actions.json holds them, read at each call so an edit shows without a restart, and where that file is on the daemon
+// machine, for Add a button to name.
+export const buttonsRpc = defineRpc({ name: 'inbox.buttons', input: z.object({}), output: z.object({ path: z.string(), actions: z.custom<Actions>() }) })

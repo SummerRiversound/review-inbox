@@ -1,4 +1,4 @@
-import type { Actions, ButtonError, ButtonScope, CardButton, GroupScope, SearchGroup } from './types'
+import type { Actions, ButtonError, ButtonScope, CardButton, GroupScope, InboxItem, IssueItem, MyPr, SearchGroup } from './types'
 import type { Messages } from './i18n'
 
 export const ACTIONS_FILE = 'actions.json'
@@ -96,6 +96,32 @@ export function mergeById<T extends { id: string; hidden?: boolean }>(builtIn: T
   const byId = new Map(builtIn.map(b => [b.id, b]))
   for (const b of mine) byId.set(b.id, b)
   return [...byId.values()].filter(b => !b.hidden)
+}
+
+// Scopes with more buttons than a row can take in at a glance.
+export const crowdedScopes = (buttons: { scope: ButtonScope }[]) =>
+  (['review', 'pr', 'issue'] as const)
+    .map(scope => [scope, buttons.filter(b => b.scope === scope).length] as const)
+    .filter(([, n]) => n > MAX_PER_SCOPE)
+
+// The buttons a card of this kind offers: the built-in ones with mine merged in by id.
+export const cardButtons = (m: Messages, own: Actions, scope: ButtonScope): CardButton[] => mergeById(builtInButtons(m), own.buttons).filter(b => b.scope === scope)
+
+// What a card's own buttons can fill in, as the drawer reads it off each kind of card.
+export const reviewVars = (i: InboxItem): Vars => ({ RepoName: i.repo, PrNumber: `${i.number}`, PrUrl: i.url, PrTitle: i.title, Author: i.author })
+export const prVars = (pr: MyPr): Vars => ({ RepoName: pr.repo, PrNumber: `${pr.number}`, PrUrl: pr.url, PrTitle: pr.title, HeadRefName: pr.branch, BaseRefName: pr.base })
+export const issueVars = (i: IssueItem): Vars => ({ RepoName: i.repo, IssueNumber: `${i.number}`, IssueTitle: i.title, IssueUrl: i.url })
+
+// What presses add after the draft: one line per request in the order given, on a new line; one the draft already holds is not added twice,
+// as the drawer adds a card's button once.
+export function buttonPrompts(draft: string, presses: { prompt: string; vars: Vars }[]): string {
+  let text = draft
+  for (const { prompt, vars } of presses) {
+    const ask = fillTemplate(prompt, vars)
+    if (text.includes(ask)) continue
+    text += `${text === '' || text.endsWith('\n') ? '' : '\n'}${ask}\n`
+  }
+  return text.slice(draft.length)
 }
 
 export function errorText(error: ButtonError, m: Messages): string {

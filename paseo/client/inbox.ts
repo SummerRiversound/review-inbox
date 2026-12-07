@@ -1,6 +1,6 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { autoRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc } from '../shared/rpc'
+import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -44,4 +44,10 @@ export const useDirect = () => {
   const act = useRpc(directRpc)
   const client = useQueryClient()
   return useMutation({ mutationFn: (input: Parameters<typeof act>[0]) => act(input), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
+}
+
+// My card buttons and where their file is; read as often as the lists, so an edit to the file shows without a reload.
+export const useButtons = () => {
+  const read = useRpc(buttonsRpc)
+  return useQuery({ queryKey: ['review-inbox', 'buttons'], queryFn: () => read({}), refetchInterval: POLL_MS })
 }

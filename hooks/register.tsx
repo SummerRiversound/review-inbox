@@ -96,7 +96,7 @@ import {
   trackHeads,
 } from '../paseo/shared/autoreview'
 import type { AutoSettingKey, AutoSettings, GhComment, GhReview, PrFile, ReviewerTools, RunFacts } from '../paseo/shared/autoreview'
-import { ACTIONS_FILE, MAX_PER_SCOPE, VARIABLES, builtInButtons, errorText, fillTemplate, mergeById, parseActions } from '../paseo/shared/actions'
+import { ACTIONS_FILE, VARIABLES, builtInButtons, crowdedScopes, errorText, fillTemplate, mergeById, parseActions } from '../paseo/shared/actions'
 import type { Vars } from '../paseo/shared/actions'
 import { AUTO_ACTIONS, STALE_ACTIONS, CONFIRM_GUARD_MS, CONFIRM_MS, autoPost, canMerge, checksHead, failedRunsArgs, headArgs, isAutoAction, issueActions, needsConfirm, prActions, rerunArgs, reviewActions, writeArgs } from '../paseo/shared/direct'
 import { ACTIVITY_LIMIT, THREAD_JQ, UNDO_MS, byReason, hasNextPage, isThreadHidden, notificationsPath, pollAfter, shownThreads, splitResponse, threadKey, toThread } from '../paseo/shared/activity'
@@ -1377,12 +1377,6 @@ async function loadActions($: EngineInterface) {
   const text = (await $.fs.exists(actionsPath)) ? await $.fs.read(actionsPath).catch(() => '') : undefined
   await update($, actions, () => parseActions(text))
 }
-
-// Scopes with more buttons than a row can take in at a glance.
-const crowdedScopes = (buttons: { scope: ButtonScope }[]) =>
-  (['review', 'pr', 'issue'] as const)
-    .map(scope => [scope, buttons.filter(b => b.scope === scope).length] as const)
-    .filter(([, n]) => n > MAX_PER_SCOPE)
 
 // What /review-inbox buttons prints: the file, what of mine it holds, and each entry left out with its reason.
 async function buttonsReport($: EngineInterface): Promise<string> {
