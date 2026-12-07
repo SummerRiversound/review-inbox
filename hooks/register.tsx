@@ -1605,7 +1605,8 @@ export const register: Register = (on, options) => {
     if (pane && pane.title !== m.title) await $.ui.open({ id: PANE, title: m.title, closeOnEscape: true })
     $.ui.invalidate('ui.render')
     await $.command.register({ name: 'review-inbox', description: m.command.description, argumentHint: '[buttons | add-button | add-search | auto-review-config | auto-review-here | auto-review-anywhere]' })
-    await Promise.all([
+    // In a Paseo session the plugin gives the agent its own settings tools, for the settings Paseo keeps; these would change /config, which the plugin never reads.
+    if (!isResting) await Promise.all([
       $.tool.register({ name: 'auto_review_settings', description: "Lists the review inbox's auto review settings: what each does, what it takes, its default and its value now." }),
       $.tool.register({
         name: 'set_auto_review_setting',

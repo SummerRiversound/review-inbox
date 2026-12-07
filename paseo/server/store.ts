@@ -8,6 +8,7 @@ import { ACTIONS_FILE } from '../shared/actions'
 import { pickLanguage } from '../shared/i18n'
 import { cacheKey, inboxKey } from '../shared/inbox'
 import type { InboxConfig } from '../shared/settings'
+import type { StyleFile } from '../shared/style'
 import type { AutoReviewFile, InboxFile, Note } from '../shared/types'
 import type { Shown } from '../shared/view'
 
@@ -38,6 +39,8 @@ const shownPath = (config: InboxConfig) => join(dir(), `shown-${cacheKey(config.
 const seenPath = (config: InboxConfig) => join(dir(), `seen-${cacheKey(config.githubUser, config.scope)}.json`)
 // Not keyed by language, as the mod keeps it: a note I wrote stays when the language changes.
 const notesPath = (config: InboxConfig) => join(dir(), `notes-${cacheKey(config.githubUser, config.scope)}.json`)
+// The learned description of how I review, per account, scope and language, as the drawer keeps it.
+const stylePath = (config: InboxConfig) => join(dir(), `style-${cacheKey(config.githubUser, config.scope, LANGUAGE)}.json`)
 
 const read = async <T>(path: string): Promise<T | undefined> => {
   try {
@@ -80,6 +83,14 @@ export const loadNotes = async (config: InboxConfig): Promise<Record<string, Not
     return (error as { code?: string }).code === 'ENOENT' ? {} : undefined
   }
 }
+// Only the fields of their own type: a file of another shape reads as none, so the style is learned afresh.
+export const loadStyle = async (config: InboxConfig): Promise<StyleFile | undefined> => {
+  const file = await read<Record<string, unknown>>(stylePath(config))
+  if (typeof file !== 'object' || file === null || Array.isArray(file)) return undefined
+  const kept = Object.entries({ profile: 'string', rules: 'number', checkedAt: 'number', samples: 'number', retryAt: 'number' }).filter(([key, type]) => typeof file[key] === type)
+  return Object.fromEntries(kept.map(([key]) => [key, file[key]])) as StyleFile
+}
+export const saveStyle = (config: InboxConfig, file: StyleFile) => write(stylePath(config), file)
 export const saveNotes = (config: InboxConfig, notes: Record<string, Note>) => write(notesPath(config), notes)
 
 // My card buttons, written by me or by the agent Add a button asks; the plugin only reads it. One file for every account and scope.

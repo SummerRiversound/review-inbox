@@ -4,10 +4,10 @@ import { isAwayUnchanged, isHidden, isMuted, itemKey, mutedLast, newArrivals, sh
 import { isSnoozed, matches } from './notes'
 import type { InboxView } from './rpc'
 import { awayText, issueAlerts, issueKey, isIssueHidden, isPrHidden, issueHideKey, prAlerts, prAlertText, prHideKey, prSeenKeys } from './tabs'
-import type { AutoState, InboxFile, InboxItem, IssueItem, MyPr, Note } from './types'
+import type { AutoReviewFile, AutoState, InboxFile, InboxItem, IssueItem, MyPr, Note, PostedReview } from './types'
 
 // The fetched file as the panel reads it, with what the server alone knows beside it.
-export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors']; seenAt?: number; folders?: InboxView['folders'] }): InboxView {
+export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors']; seenAt?: number; folders?: InboxView['folders']; posted?: PostedReview[] }): InboxView {
   const status = fetching ? 'loading' : file?.error !== undefined ? 'error' : file?.fetchedAt === undefined ? 'empty' : 'ready'
   return {
     status,
@@ -23,8 +23,23 @@ export function toView(file: InboxFile | undefined, fetching: boolean, extra: { 
     settleErrors: {},
     seenAt: 0,
     folders: {},
+    posted: [],
     ...extra,
   }
+}
+
+const VERDICTS = ['comment', 'approve', 'request-changes']
+// The auto reviews posted by themselves and not checked yet, newest first, as the drawer's Auto review done group lists them; an entry of
+// another shape is left out.
+export function postedOf(file: AutoReviewFile | undefined): PostedReview[] {
+  const list: unknown = file?.posted
+  if (!Array.isArray(list)) return []
+  const ok = (p: Partial<Record<keyof PostedReview, unknown>>) =>
+    typeof p.repo === 'string' && typeof p.number === 'number' && typeof p.title === 'string' && typeof p.url === 'string' && typeof p.at === 'number' && VERDICTS.includes(p.verdict as string)
+  return list
+    .filter((p): p is PostedReview => typeof p === 'object' && p !== null && ok(p))
+    .map(({ repo, number, title, url, verdict, at }) => ({ repo, number, title, url, verdict, at }))
+    .reverse()
 }
 
 // Whether each kind of card is out of view, as the drawer tells: hidden until its news, or snoozed until its day or its news.

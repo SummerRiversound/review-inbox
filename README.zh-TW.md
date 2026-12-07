@@ -289,7 +289,7 @@ GitHub 只向 gh 本身的登入和傳統權杖提供通知。沒有權限時，
 - **讀取環境變數**：讀取 `CLAUDE_CONFIG_DIR`、`HOME` 和 `USERPROFILE` 來找到該資料夾；像 `gh` 一樣讀取 `GH_REPO` 來確定目前工作階段的儲存庫；只有 `language` 為 `auto` 時才讀取 `LC_ALL`、`LC_MESSAGES` 和 `LANG`。不設定任何環境變數。
 - **讀取 Claude Code 設定**：只有 `language` 為 `auto` 時才讀取 `language` 鍵，只有 `motion` 為 `auto` 時才讀取 `prefersReducedMotion` 鍵。
 - **讀取並填入輸入框**：只在收件匣開啟和關閉時進行。開啟時會讀取輸入框中正在撰寫的內容，標示出其中已請求審查的 PR；關閉時會在原有內容之後另起新行，加入你所加入 PR 的審查請求。
-- **修改自己的設定**：只在你要求時進行。在 `設定 ▸` 裡選的值會像 `/config` 一樣用 `$.config.set` 寫入。它會加入兩個 Claude 可以呼叫的工具：讀取自動審查設定的 `auto_review_settings` 和修改其中一項的 `set_auto_review_setting`，後者會拒絕清單裡沒有的設定或值。 在 `/config` 沒有外掛設定列的工作階段裡（`claude -p`、由應用程式或 SDK 啟動的工作階段），`set_auto_review_setting` 改用 `claude plugin configure <id> --values-stdin` 儲存，`<id>` 從 `claude plugin list --json` 找到；新值在重新啟動 Claude Code 後生效。
+- **修改自己的設定**：只在你要求時進行。在 `設定 ▸` 裡選的值會像 `/config` 一樣用 `$.config.set` 寫入。它會加入兩個 Claude 可以呼叫的工具：讀取自動審查設定的 `auto_review_settings` 和修改其中一項的 `set_auto_review_setting`，後者會拒絕清單裡沒有的設定或值。 在 `/config` 沒有外掛設定列的工作階段裡（`claude -p`、由應用程式或 SDK 啟動的工作階段），`set_auto_review_setting` 改用 `claude plugin configure <id> --values-stdin` 儲存，`<id>` 從 `claude plugin list --json` 找到；新值在重新啟動 Claude Code 後生效。 Paseo 開啟的工作階段裡兩個都不加入：在那裡由 Paseo 外掛給代理它自己的兩個工具，處理 Paseo 保存的設定。
 
 ## 運作方式
 

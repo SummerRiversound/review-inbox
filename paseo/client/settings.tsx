@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Text } from 'react-native'
 import { builtInButtons, crowdedScopes, errorText, mergeById, VARIABLES } from '../shared/actions'
 import { type InboxConfig, inboxSettings } from '../shared/settings'
+import { SETTING_TOOLS } from '../shared/setup'
 import { onNewLine, useFill } from './fill'
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
@@ -24,6 +25,7 @@ const TURNS = ['40', '60', '80', '120']
 export function InboxSettings({ theme }: PluginSurfaceProps) {
   const { m, t } = useMessages()
   const state = useSettings(inboxSettings)
+  const fill = useFill()
   const [draft, setDraft] = useState<Partial<Record<keyof InboxConfig, string | boolean>>>({})
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
@@ -154,6 +156,8 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
             ]}
             onValueChange={set('tools')}
           />
+          {/* The drawer's Set up with Claude: the agent on screen goes through these settings with me and saves what I choose. */}
+          <SettingsAction label={m.auto.setupWithClaude} hint={t('auto.setupHint')} actionLabel={t('auto.setupAction')} onPress={() => fill(d => onNewLine(d, m.prompt.autoSetup(SETTING_TOOLS.list, SETTING_TOOLS.set)))} />
         </SettingsCard>
       </SettingsSection>
       <SettingsAction

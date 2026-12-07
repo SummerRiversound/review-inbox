@@ -17,6 +17,8 @@ export type SyncDeps = {
   // The words a saved search or the notifications keep for a GitHub timeout.
   timeout: string
   now: () => number
+  // Run after a fetch that read the lists whole, under the account's environment, as the drawer learns my review style then.
+  after?: (config: InboxConfig, env: Record<string, string>) => Promise<void>
 }
 
 // The mod's fetch without its claim between sessions: one daemon fetches, one fetch at a time.
@@ -44,8 +46,9 @@ export function createSync(deps: SyncDeps) {
     }
 
     let result: InboxFile
+    let env: Record<string, string> | undefined
     try {
-      const env = await deps.env(config.githubUser)
+      env = await deps.env(config.githubUser)
       const [tabs, found, activity, fetched] = await Promise.all([
         fetchTabs(deps.gh, config.scope, env, file.issues ?? [], save, { approver: config.approver, doorLabel: config.doorLabel }),
         fetchGroups(deps.gh, groups, env, deps.timeout).then(async found => (await save({ groups: found }), found)),
@@ -63,6 +66,7 @@ export function createSync(deps: SyncDeps) {
     isDone = true
     await saving
     await deps.save(config, result)
+    if (env !== undefined && result.error === undefined) await deps.after?.(config, env).catch(() => undefined)
   }
 
   return {

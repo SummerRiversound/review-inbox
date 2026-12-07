@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createAutoReview, type Reviewer } from '../server/review'
+import { createAutoReview, type ReviewDeps, type Reviewer } from '../server/review'
 import { autoStates, contentKey, marker, SUBMIT_TOOL } from '../shared/autoreview'
 import type { Gh } from '../shared/fetch'
 import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
@@ -55,12 +55,12 @@ writeFileSync(join(playbook, 'references', 'labels.md'), 'labels')
 // A reviewer during whose read the PR gets the new head `newer`.
 const pushedDuring = (reviewer: Reviewer, heads: Record<number, string>): Reviewer => async run => ((heads[1] = 'newer'), reviewer(run))
 
-function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewer: Reviewer, start?: AutoReviewFile, git: (cwd: string, args: string[]) => Promise<boolean> = async () => false) {
+function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewer: Reviewer, start?: AutoReviewFile, git: (cwd: string, args: string[]) => Promise<boolean> = async () => false, extra: Partial<ReviewDeps> = {}) {
   let now = Date.parse('2026-11-10T09:00:00Z')
   let auto = start
   const told: string[] = []
   const runsDir = mkdtempSync(join(tmpdir(), 'review-inbox-runs-'))
-  const { tick, act } = createAutoReview({
+  const review = createAutoReview({
     gh,
     git,
     env: async () => ({}),
@@ -79,8 +79,9 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
     now: () => now,
     language: 'en',
     announce: async (item, text) => void told.push(`${text} · ${item.repo} #${item.number}`),
+    ...extra,
   })
-  return { tick, act, auto: () => auto!, runsDir, told, later: (ms: number) => (now += ms) }
+  return { ...review, auto: () => auto!, runsDir, told, later: (ms: number) => (now += ms) }
 }
 
 // A reviewer that answers `answer` and keeps what it was handed, with the diff it found in its folder; a second run answers `then`.
@@ -115,6 +116,18 @@ test('a review request whose commits settled is reviewed once, and the answer be
   assert.equal(job.status, 'done')
   assert.equal(job.reviewId, 77)
   assert.equal(job.result?.summary, 'Reads fine')
+})
+
+test('the reviewer is told how I usually sound, as learned from my own review comments, for its tone only', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], {}, gh, reviewer, undefined, undefined, { style: async () => 'Short and direct; asks questions.' })
+  await s.tick()
+  assert.match(runs[0]!.prompt, /How I usually sound \(tone only; the writing rules and my instructions win where they differ\): Short and direct; asks questions\./)
+
+  const none = reviewerSaying()
+  await setup([item(1)], {}, github().gh, none.reviewer).tick()
+  assert.doesNotMatch(none.runs[0]!.prompt, /How I usually sound/)
 })
 
 test('a skill that is not installed is left out of what the reviewer is told to read', async () => {
@@ -758,4 +771,32 @@ test('an answer that comes after its run was stopped is never stored', async () 
   assert.equal(base.created.length, 0)
   assert.deepEqual(s.auto().jobs['o/r#1'], { headSha: 'newer', firstSeenAt: NOW })
   assert.deepEqual(s.told, [])
+})
+
+test('turning auto review off forgets when it was turned on, so on again measures older requests from then', async () => {
+  const { gh } = github()
+  const s = setup([], {}, gh, reviewerSaying().reviewer, { enabledAt: 5, jobs: {} })
+  await s.switched(true)
+  assert.equal(s.auto().enabledAt, 5)
+  await s.switched(false)
+  assert.equal('enabledAt' in s.auto(), false)
+  s.later(60_000)
+  await s.switched(true)
+  assert.equal(s.auto().enabledAt, Date.parse('2026-11-10T09:01:00Z'))
+})
+
+test('the settings open by themselves only the first time the switch turns auto review on', async () => {
+  const s = setup([], {}, github().gh, reviewerSaying().reviewer)
+  assert.equal(await s.setup(), true)
+  assert.equal(await s.setup(), false)
+  assert.equal(s.auto().setupAt, Date.parse('2026-11-10T09:00:00Z'))
+})
+
+test('Check all takes the posted reviews it showed out of Auto review done, and one posted since stays', async () => {
+  const posted = (at: number) => ({ repo: 'o/r', number: at, title: `PR ${at}`, url: `u${at}`, verdict: 'approve' as const, at })
+  const s = setup([], {}, github().gh, reviewerSaying().reviewer, { jobs: {}, posted: [posted(1), posted(2), posted(3)] })
+  await s.check([1, 2])
+  assert.deepEqual(s.auto().posted, [posted(3)])
+  await s.check([3])
+  assert.equal('posted' in s.auto(), false)
 })

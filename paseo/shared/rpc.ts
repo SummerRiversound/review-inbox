@@ -1,6 +1,7 @@
-import { defineRpc } from '@getpaseo/plugin'
+import { defineRpc, defineSubscription } from '@getpaseo/plugin'
 import { z } from 'zod'
-import type { Actions, Activity, AutoState, Capped, GroupResult, InboxItem, IssueItem, MyPr, Note, Settling } from './types'
+import type { InboxConfig } from './settings'
+import type { Actions, Activity, AutoState, Capped, GroupResult, InboxItem, IssueItem, MyPr, Note, PostedReview, Settling } from './types'
 
 // The fetched lists as the mod keeps them: the panel draws them with the mod's own rules from ./shared.
 // They come from this plugin's own server, so they are typed here and not checked field by field.
@@ -24,6 +25,8 @@ export const inboxView = z.object({
   auto: z.custom<Record<string, AutoState>>(),
   // Auto reviews started today, counted against the daily limit.
   autoToday: z.number().optional(),
+  // Auto reviews posted by themselves and not checked yet, newest first: the Auto review done group.
+  posted: z.custom<PostedReview[]>(),
   // What I hid, by hide key, until the card changes.
   hidden: z.record(z.string(), z.string()),
   // My notes and snoozes, by the same key as a hide.
@@ -91,3 +94,18 @@ export const threadRpc = defineRpc({
   input: z.object({ id: z.string(), action: z.enum(['done', 'unsubscribe']), undo: z.boolean().optional() }),
   output: z.object({}),
 })
+
+// Check all on Auto review done: the posted reviews it showed, by when each was posted, leave the group; one posted since stays.
+export const autoCheckRpc = defineRpc({ name: 'inbox.auto-check', input: z.object({ ats: z.array(z.number()) }), output: z.object({}) })
+
+// Auto review was just turned on from the panel: `first` is true the first time ever, when the settings open by themselves.
+export const autoSetupRpc = defineRpc({ name: 'inbox.auto-setup', input: z.object({}), output: z.object({ first: z.boolean() }) })
+
+// A change to the settings the person's agent asked for, which only an app can save: each connected app is sent it to save as the settings
+// screen saves, and answers with settingsAnswerRpc, `error` saying why Paseo refused it.
+export const settingsWantSub = defineSubscription({
+  name: 'inbox.settings-want',
+  input: z.object({}),
+  event: z.object({ id: z.string(), revision: z.string(), values: z.custom<InboxConfig>() }),
+})
+export const settingsAnswerRpc = defineRpc({ name: 'inbox.settings-answer', input: z.object({ id: z.string(), error: z.string().optional() }), output: z.object({}) })

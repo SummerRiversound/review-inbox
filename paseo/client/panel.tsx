@@ -6,7 +6,9 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
 import { buttonPrompts, cardButtons, crowdedScopes, errorText, issueVars, prVars, reviewVars, type Vars } from '../shared/actions'
-import { severityCounts } from '../shared/autoreview'
+import { parseSeverityNames, type SeverityNames } from '../shared/autoreview'
+import { autoLine, focusLine } from '../shared/autoline'
+import { SETTING_TOOLS } from '../shared/setup'
 import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, directOffer, isAutoAction, mergePrompt, needsConfirm } from '../shared/direct'
 import { UNDO_MS } from '../shared/activity'
 import { GH_MISSING } from '../shared/fetch'
@@ -19,10 +21,10 @@ import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
-import type { Actions, AutoState, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, SearchGroup, Thread } from '../shared/types'
+import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup, Thread } from '../shared/types'
 import { awayTests, cardKey, focusTab, isUnread, notifications, search, thisRepoFirst } from '../shared/view'
-import { useFill } from './fill'
-import { useAuto, useButtons, useDirect, useHide, useInbox, useNote, useRefresh, useSeen, useThread } from './inbox'
+import { onNewLine, useFill } from './fill'
+import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
 
@@ -117,35 +119,6 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
   }
 }
 type Styles = ReturnType<typeof styles>
-
-// The auto-review line of a review card, as the mod words it; nothing for a card auto review leaves alone. `note` is the dim line under it.
-function autoLine(state: AutoState | undefined, m: Messages, now: number): { text: string; tone: Tone; note?: string } | undefined {
-  if (state === undefined) return undefined
-  switch (state.kind) {
-    case 'running':
-      return { text: m.auto.running(Math.max(0, Math.floor((now - state.since) / 60_000))), tone: 'warning' }
-    case 'done':
-      if (!state.result) return { text: state.reviewId ? m.auto.pending : m.auto.reviewed, tone: 'subtle' }
-      // The mod's line: the verdict it suggests, the findings by severity, and the tokens it took.
-      const counts = severityCounts(state.result.findings).map(c => `${c.count} ${m.auto.severities[c.severity]}`)
-      const head = [m.auto.suggests(m.auto.verdicts[state.result.verdict]), counts.length > 0 ? counts.join(', ') : m.auto.noFindings, state.tokens ? m.auto.tokens(Math.round(state.tokens / 1000)) : '']
-      const tone = state.result.verdict === 'request-changes' ? 'error' : state.result.verdict === 'approve' ? 'success' : 'suggestion'
-      // A review moved to a new head with the same content, by no model call, says where from.
-      return { text: head.filter(Boolean).join(' · '), tone, ...(state.carriedFrom ? { note: m.auto.carried(state.carriedFrom.slice(0, 7)) } : {}) }
-    case 'stale':
-      return { text: m.auto.stale(state.from.slice(0, 7)), tone: 'warning' }
-    case 'failed':
-      return { text: m.auto.failed(state.error), tone: 'error' }
-    case 'capped':
-      return { text: m.auto.capped, tone: 'subtle' }
-    case 'queued':
-      return { text: m.auto.queued(state.ahead), tone: 'subtle' }
-    case 'settling':
-      return { text: m.auto.settling(Math.max(1, Math.ceil((state.startsAt - now) / 60_000))), tone: 'subtle' }
-    case 'manual':
-      return { text: state.why === 'before' ? m.auto.before : m.auto.tooBig, tone: 'subtle' }
-  }
-}
 
 function Button({ s, label, main = false, icon, onPress, color, expanded }: { s: Styles; label: string; main?: boolean; icon?: string; onPress: () => void; color?: string; expanded?: boolean }) {
   return (
@@ -333,26 +306,37 @@ function Group({ s, c, title, folded, onFold, children }: { s: Styles; c: Plugin
   )
 }
 
-// Whether auto review is on, with which reviewer, how many it started today and what it does now;
-// it folds open to every option it runs with and a way to the settings.
-function AutoBar({ s, c, view, openSettings }: { s: Styles; c: PluginTheme['colors']; view: InboxView; openSettings?: () => void }) {
+// Whether auto review is on, with which reviewer and how many it started today, and the drawer's Auto review switch beside it; under them the
+// drawer band's line: the review running, how long it has run and how many more wait, else the next one to start. It folds open to every
+// option it runs with, the settings and Set up with Claude. Turning it on asks first, as it spends tokens and shows on others' pull
+// requests; the first time ever, the settings open after.
+function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginTheme['colors']; view: InboxView; names: SeverityNames; openSettings?: () => void }) {
   const { m, t } = useMessages()
   const settings = useSettings(inboxSettings)
+  const toast = useToast()
+  const fill = useFill()
+  const setup = useAutoSetup()
   const [open, setOpen] = useState(false)
+  const [asking, setAsking] = useState<number>()
+  useEffect(() => {
+    if (asking === undefined) return
+    const timer = setTimeout(() => setAsking(a => (a === asking ? undefined : a)), CONFIRM_MS)
+    return () => clearTimeout(timer)
+  }, [asking])
   if (settings.status !== 'ready') return null
   const v = settings.values
-  const jobs = Object.entries(view.auto)
-  const running = jobs.find(([, a]) => a.kind === 'running')
-  const waiting = jobs.filter(([, a]) => a.kind === 'queued' || a.kind === 'settling').length
   const today = view.autoToday ?? 0
+  const focus = v.autoReview ? focusLine(view.auto, view.items, m, Date.now(), names) : undefined
   const summary = v.autoReview
-    ? [
-        t('status.on'),
-        v.reviewer.split('/').pop() ?? v.reviewer,
-        v.daily === null ? t('status.todayAll', { count: today }) : t('status.today', { count: today, limit: v.daily }),
-        running ? t('status.reviewing', { target: running[0].replace('#', ' #') }) : waiting > 0 ? t('status.waiting', { count: waiting }) : '',
-      ]
+    ? [t('status.on'), v.reviewer.split('/').pop() ?? v.reviewer, v.daily === null ? t('status.todayAll', { count: today }) : t('status.today', { count: today, limit: v.daily })]
     : [t('status.off')]
+  const turn = (isOn: boolean) =>
+    void settings.save({ ...v, autoReview: isOn }, settings.revision).then(async saved => {
+      if (!saved) return toast.show(m.toast.retry)
+      toast.show(isOn ? m.auto.turnedOn : m.auto.turnedOff)
+      if (isOn && openSettings && (await setup().catch(() => ({ first: false }))).first) openSettings()
+    })
+  const setupWithClaude = () => fill(d => onNewLine(d, m.prompt.autoSetup(SETTING_TOOLS.list, SETTING_TOOLS.set)))
   const post = { pending: t('settings.postPending'), comment: t('settings.postComment'), verdict: t('settings.postVerdict') }[v.post]
   const rows: [string, string][] = [
     [t('settings.reviewer'), v.reviewer],
@@ -366,13 +350,32 @@ function AutoBar({ s, c, view, openSettings }: { s: Styles; c: PluginTheme['colo
     [m.auto.settingNames.autoReviewMaxTurns, String(v.maxTurns)],
     [m.auto.settingNames.autoReviewTools, v.tools === 'all' ? t('settings.toolsAll') : t('settings.toolsRead')],
   ]
+  if (asking !== undefined)
+    return (
+      <View style={[s.autoBar, s.autoBody, { paddingTop: 10 }]}>
+        <Text style={s.warn} accessibilityLiveRegion="polite">{t('auto.ask')}</Text>
+        <Text style={s.details}>{t('auto.askSettings')}</Text>
+        <View style={s.buttons}><View style={s.buttonGroup}>
+          <Button s={s} label={m.direct.cancel} onPress={() => setAsking(undefined)} />
+          <Button s={s} main label={m.auto.turnOn} onPress={() => {
+            if (Date.now() - asking < CONFIRM_GUARD_MS) return
+            setAsking(undefined)
+            turn(true)
+          }} />
+        </View></View>
+      </View>
+    )
   return (
     <View style={s.autoBar}>
-      <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={t('status.details')} onPress={() => setOpen(!open)} scale={0.99} style={({ hovered }) => [s.autoHead, hovered && { backgroundColor: c.surface2 }]}>
-        <Pulse active={running !== undefined} color={!v.autoReview ? c.foregroundMuted : running ? c.statusWarning : c.statusSuccess} />
-        <Text style={s.autoHeadText} numberOfLines={1}>{summary.filter(Boolean).join(' · ')}</Text>
-        <Chevron open={open} color={c.foregroundMuted} />
-      </Press>
+      <View style={s.autoHead}>
+        <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={t('status.details')} onPress={() => setOpen(!open)} scale={0.99} containerStyle={{ flex: 1 }} style={({ hovered }) => [s.autoHead, { paddingHorizontal: 0 }, hovered && { opacity: 0.88 }]}>
+          <Pulse active={focus?.isRunning === true} color={!v.autoReview ? c.foregroundMuted : focus?.isRunning ? c.statusWarning : c.statusSuccess} />
+          <Text style={s.autoHeadText} numberOfLines={1}>{summary.join(' · ')}</Text>
+          <Chevron open={open} color={c.foregroundMuted} />
+        </Press>
+        <Button s={s} main={v.autoReview} label={v.autoReview ? m.auto.switchOn : m.auto.switchOff} onPress={() => (v.autoReview ? turn(false) : setAsking(Date.now()))} />
+      </View>
+      {focus ? <Text style={[s.details, { paddingHorizontal: 10, paddingBottom: 8, marginTop: 0, color: focus.isRunning ? c.statusWarning : c.foregroundMuted }]} numberOfLines={2}>{focus.text}</Text> : null}
       <Collapse open={open}>
         <View style={s.autoBody}>
           {v.autoReview ? rows.map(([key, value]) => (
@@ -381,7 +384,10 @@ function AutoBar({ s, c, view, openSettings }: { s: Styles; c: PluginTheme['colo
               <Text style={s.kvValue} numberOfLines={1}>{value}</Text>
             </View>
           )) : null}
-          {openSettings ? <View style={{ flexDirection: 'row', marginTop: 6 }}><Button s={s} label={t('status.openSettings')} onPress={openSettings} /></View> : null}
+          <View style={s.buttons}><View style={s.buttonGroup}>
+            {openSettings ? <Button s={s} label={t('status.openSettings')} onPress={openSettings} /> : null}
+            <Button s={s} label={m.auto.setupWithClaude} onPress={setupWithClaude} />
+          </View></View>
         </View>
       </Collapse>
     </View>
@@ -402,6 +408,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   const buttons = useButtons()
   const settings = useSettings(inboxSettings)
   const markSeen = useSeen()
+  const checkAuto = useAutoCheck()
   // When the inbox was last closed, as it read on opening: a card stays marked until the inbox closes again.
   const seenAt = useRef<number | undefined>(undefined)
   useEffect(() => markSeen, [])
@@ -447,6 +454,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   const shows = (part: DisplayPart) => !hiddenParts.includes(part)
   // Direct GitHub actions are off until the settings say otherwise; an auto review's writes show either way.
   const directOn = settings.status === 'ready' && settings.values.directActions
+  // What the four severities are called, wherever a review's findings show: my names when I set all four, else the language's.
+  const names = parseSeverityNames(settings.status === 'ready' ? settings.values.severityNames : '', m.auto.severities)
   const setDisplay = (next: DisplayPart[]) => {
     if (settings.status === 'ready') void settings.save({ ...settings.values, hidden: next }, settings.revision)
   }
@@ -543,7 +552,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
   const reviewCard = (item: InboxItem): Card => {
     const key = cardKey(item)
     const days = waitingDays(item.requestedAt, now)
-    const auto = autoLine(view.auto[key], m, now)
+    const auto = autoLine(view.auto[key], m, now, names)
     const done = view.auto[key]
     const offer = autoOffer(done)
     const since = item.sinceLastReview ? `${m.card.sinceMyReview}: ${item.sinceLastReview}` : undefined
@@ -568,6 +577,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
           </View>
           {auto ? <View style={s.auto}><View style={s.dot(toneColor(c, auto.tone))} /><Text style={s.autoText(auto.tone === 'subtle' ? c.foregroundMuted : toneColor(c, auto.tone))}>{auto.text}</Text></View> : null}
           {auto?.note ? <Text style={s.details}>{auto.note}</Text> : null}
+          {auto?.findings?.map((f, n) => <Text key={n} style={s.details} numberOfLines={1}>{f}</Text>)}
           <View style={s.buttons}><View style={s.buttonGroup}>
             {/* With my pending review on the PR, the request works on that review rather than starting one. */}
             <Button s={s} main label={offer.refine ? m.auto.refine : m.card.review} onPress={() => fill(d => reviewPrompt(d, item, m, pendingOf(item), skill))} />
@@ -775,7 +785,19 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
       {view.status === 'error' && view.error !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : m.status.error(view.error)}</Text> : null}
     </View>
   )
-  const autoBar = <AutoBar s={s} c={c} view={view} openSettings={openSettings} />
+  const autoBar = <AutoBar s={s} c={c} view={view} names={names} openSettings={openSettings} />
+  // The drawer's Auto review done: reviews posted by themselves under my name, with their verdict, kept after their request leaves the
+  // list so none is missed, atop To review until Check all; one posted after the press stays.
+  const postedCard = (p: PostedReview): Card => ({
+    key: `posted:${p.repo}#${p.number}@${p.at}`, where: `${p.repo} #${p.number}`, tag: m.auto.verdicts[p.verdict], tagColor: c.foregroundMuted, strong: false, name: p.title,
+    label: `${p.title}, ${p.repo} #${p.number}, ${m.auto.verdicts[p.verdict]}`,
+    detail: <View style={s.buttons}><View style={s.buttonGroup}><Button s={s} main label={t('github')} onPress={() => void openExternalUrl(p.url)} /></View></View>,
+  })
+  const checkAll = (
+    <View key="check-all" style={[s.buttons, { marginTop: 0, padding: 10 }]}><View style={s.buttonGroup}>
+      <Button s={s} label={m.auto.checkAll} onPress={() => checkAuto.mutate(view.posted.map(p => p.at), { onError: () => toast.show(m.toast.retry) })} />
+    </View></View>
+  )
   // The drawer's This repo N and All N above the tabs, while the tabs mix this workspace's repository with others; Browse has none.
   const tabCounts = state.tab === 'review' ? scoped.counts.review : scoped.counts.work
   const scopeRow =
@@ -822,6 +844,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
     // Each tab's sections in blocks, a gap between them on the left; a block with a heading names it there, as Browse names its two lists.
     const tabs: Record<(typeof TABS)[number], { heading?: string; sections: Section[] }[]> = {
       review: [{ sections: [
+        { id: 'auto', title: t('auto.done'), head: m.sections.autoDone(view.posted.length), cards: view.posted.map(postedCard), ...(view.posted.length > 0 ? { notes: [checkAll] } : {}) },
         reviewSection('session', review.session),
         reviewSection('direct', review.direct),
         reviewSection('team', review.team),
@@ -966,6 +989,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '',
       <ScrollView><Appear id={state.tab}>
         {state.tab === 'review' ? (
           <>
+            <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...view.posted.map((p, n) => row(postedCard(p), n === 0)), checkAll] : []}</Group>
             {allActions(readyRequests, m.buttons.all)}
             <Group s={s} c={c} folded={state.folded.includes('session')} onFold={() => foldGroup('session')} title={m.sections.session(review.session.length)}>{review.session.map((i, n) => row(reviewCard(i), n === 0))}</Group>
             <Group s={s} c={c} folded={state.folded.includes('direct')} onFold={() => foldGroup('direct')} title={m.sections.direct(review.direct.length)}>{review.direct.map((i, n) => row(reviewCard(i), n === 0))}</Group>

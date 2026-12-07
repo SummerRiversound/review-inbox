@@ -41,7 +41,7 @@ function fakeGh(fail = false) {
 // The summaries a fetch writes are the titles, so the lists are checked without a model.
 const titleOnly: Summarizer = { summary: async hit => ({ summary: hit.title, why: '', impact: [] }), since: async () => undefined }
 
-function setup(gh: Gh, config: InboxConfig = DEFAULT_CONFIG) {
+function setup(gh: Gh, config: InboxConfig = DEFAULT_CONFIG, after?: (config: InboxConfig, env: Record<string, string>) => Promise<void>) {
   let now = 1_000_000
   const files = new Map<string, InboxFile>()
   const key = (c: InboxConfig) => `${c.githubUser}|${c.scope}`
@@ -55,6 +55,7 @@ function setup(gh: Gh, config: InboxConfig = DEFAULT_CONFIG) {
     groups: async () => [],
     timeout: 'timed out',
     now: () => now,
+    ...(after ? { after } : {}),
   })
   return { ...sync, file: () => files.get(key(config)), tick: (ms: number) => (now += ms) }
 }
@@ -177,4 +178,18 @@ test('a first fetch that fails shows why, never empty lists as if GitHub had non
   assert.equal(view.status, 'error')
   assert.equal(view.error, 'offline')
   assert.equal(view.fetchedAt, null)
+})
+
+test('what runs after a fetch, as learning my review style, runs only after one that read the lists whole', async () => {
+  let fail = false
+  const { gh } = fakeGh()
+  const ran: Record<string, string>[] = []
+  const s = setup((args, env) => (fail ? fakeGh(true).gh(args, env) : gh(args, env)), { ...DEFAULT_CONFIG, githubUser: 'ann' }, async (_, env) => void ran.push(env))
+  await s.sync()
+  assert.deepEqual(ran, [{ GH_TOKEN: 'tok' }])
+  await s.sync()
+  assert.equal(ran.length, 1)
+  fail = true
+  await s.sync(true)
+  assert.equal(ran.length, 1)
 })

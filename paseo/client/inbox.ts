@@ -1,7 +1,7 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxView } from '../shared/rpc'
-import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, seenRpc, threadRpc } from '../shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, seenRpc, threadRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -68,4 +68,17 @@ export const useSeen = () => {
     client.setQueryData<InboxView>(KEY, view => view && { ...view, seenAt: Date.now() })
     void mark({}).catch(() => undefined)
   }
+}
+
+// Check all on Auto review done; the lists are read again at once, so the group goes.
+export const useAutoCheck = () => {
+  const check = useRpc(autoCheckRpc)
+  const client = useQueryClient()
+  return useMutation({ mutationFn: (ats: number[]) => check({ ats }), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
+}
+
+// Whether the switch just turned auto review on for the first time ever, when the settings open by themselves.
+export const useAutoSetup = () => {
+  const setup = useRpc(autoSetupRpc)
+  return () => setup({})
 }
