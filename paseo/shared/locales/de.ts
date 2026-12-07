@@ -345,6 +345,7 @@ export const de: Messages = {
     failed: (reason: string) => `Automatisches Review fehlgeschlagen: ${reason}`,
     unreadable: 'die Antwort des Reviewers war nicht lesbar',
     turnLimit: (turns: number) => `der Reviewer hat alle ${turns} Runden verbraucht, bevor er antwortete; autoReviewMaxTurns in /config erlaubt mehr`,
+    turnLimitSettings: (turns: number) => `der Reviewer hat alle ${turns} Runden verbraucht, bevor er antwortete; Züge in den Einstellungen des automatischen Reviews erlaubt mehr`,
     carried: (sha: string) => `Von ${sha} übernommen, gleicher Inhalt`,
     stale: (sha: string) => `Neue Commits seit Ihrem ausstehenden Review auf ${sha}: Posten würde Code reviewen, den es nicht mehr gibt`,
     refine: "In der Sitzung überarbeiten",

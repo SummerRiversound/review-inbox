@@ -353,6 +353,7 @@ const en = {
     failed: (reason: string) => `Auto review failed: ${reason}`,
     unreadable: "the reviewer's answer could not be read",
     turnLimit: (turns: number) => `the reviewer used all ${turns} turns before it answered; autoReviewMaxTurns in /config allows more`,
+    turnLimitSettings: (turns: number) => `the reviewer used all ${turns} turns before it answered; Turns in the auto review settings allows more`,
     carried: (sha: string) => `Carried from ${sha}, same content`,
     stale: (sha: string) => `New commits since your pending review on ${sha}: posting it would review code that is gone`,
     refine: "Refine in session",

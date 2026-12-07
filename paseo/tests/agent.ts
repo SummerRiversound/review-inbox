@@ -47,7 +47,7 @@ function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { i
   return { paseo: () => api as never, created, answered }
 }
 
-const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5' }
+const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', tools: 'read' as const, maxTurns: 40 }
 const call = (input: unknown, cwd: string) => submitTool.execute(input as never, { agent: { cwd } as never, paseo: undefined as never, signal: new AbortController().signal })
 
 test('the answer is what the reviewer submits through the tool, after the run check refuses a verdict its findings do not bear out', async () => {
@@ -80,8 +80,28 @@ test('a Claude reviewer starts locked whatever the person set up: none of their 
     settings: '{"permissions":{"blockFileToolReadsOutsideWorkingDirectories":true}}',
     'strict-mcp-config': null,
     tools: 'Read,Grep,Glob',
+    'max-turns': '40',
   })
-  assert.deepEqual(created[0]!.config.options?.extraArgs, LOCKED.options.extraArgs)
+  assert.deepEqual(created[0]!.config.options?.extraArgs, { ...LOCKED.options.extraArgs, 'max-turns': '40' })
+})
+
+test('with all tools the reviewer starts as an ordinary agent of the person: their mode, settings, tools and MCP servers, still held to its turns, helpers hidden', async () => {
+  const { paseo, created } = fakePaseo(() => undefined)
+  await paseoReviewer(paseo)({ ...RUN, tools: 'all', maxTurns: 80, check: () => undefined })
+  assert.equal(created[0]!.config.modeId, undefined)
+  assert.deepEqual(created[0]!.config.options, { disallowedTools: ['Agent', 'Task', 'ReportFindings'], extraArgs: { 'max-turns': '80' } })
+})
+
+test('a reviewer stopped by its turn limit says so, apart from other failures', async () => {
+  const failing = (error: string) => {
+    const { paseo } = fakePaseo(() => undefined)
+    const api = paseo() as unknown as { agents: { create: (o: unknown) => Promise<{ waitForFinish: () => Promise<unknown> }> } }
+    const create = api.agents.create
+    api.agents.create = async o => ({ ...(await create(o)), waitForFinish: async () => ({ status: 'error', error, lastMessage: null, final: null }) })
+    return paseoReviewer(() => api as never)({ ...RUN, check: () => undefined })
+  }
+  assert.deepEqual(await failing('Reached maximum number of turns (40)'), { error: 'Reached maximum number of turns (40)', outOfTurns: true })
+  assert.deepEqual(await failing('Claude run failed'), { error: 'Claude run failed' })
 })
 
 test('a reviewer that never submits falls back to its last message', async () => {

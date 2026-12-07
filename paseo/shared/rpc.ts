@@ -23,6 +23,8 @@ export const inboxView = z.object({
   unchanged: z.enum(['show', 'quiet', 'hide']),
   // The server sends a device notification for each new request; without it the app shows a toast.
   notifies: z.boolean(),
+  // The gh login a card's write goes out as, named on its confirm row; absent until read, or while no card has a write to offer.
+  login: z.string().optional(),
 })
 
 export type InboxView = z.infer<typeof inboxView>
@@ -34,3 +36,11 @@ export const refreshRpc = defineRpc({ name: 'inbox.refresh', input: z.object({})
 
 // Hides one card under its hide key and value (the mod's rule for its kind); no key shows every hidden card again.
 export const hideRpc = defineRpc({ name: 'inbox.hide', input: z.object({ key: z.string().optional(), value: z.string().optional() }), output: z.object({}) })
+
+// A press on a review card's auto review: a post, Discard or Review again of my pending review, or `run` for Try again and a start by hand.
+// `sha` is the head the card showed; the server refuses the press when the PR or the job has moved on since. `message` says how it went.
+export const autoRpc = defineRpc({
+  name: 'inbox.auto',
+  input: z.object({ key: z.string(), action: z.enum(['post-comment', 'post-approve', 'post-changes', 'discard', 'review-again', 'run']), sha: z.string() }),
+  output: z.object({ ok: z.boolean(), message: z.string() }),
+})

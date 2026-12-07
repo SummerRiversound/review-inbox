@@ -1,6 +1,6 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { hideRpc, inboxRpc, refreshRpc } from '../shared/rpc'
+import { autoRpc, hideRpc, inboxRpc, refreshRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -23,4 +23,11 @@ export const useHide = () => {
   const hide = useRpc(hideRpc)
   const client = useQueryClient()
   return useMutation({ mutationFn: (input: { key?: string; value?: string }) => hide(input), onSuccess: () => client.invalidateQueries({ queryKey: KEY }) })
+}
+
+// A press on a card's auto review; the lists are read again at once, so the card shows the job's new state.
+export const useAuto = () => {
+  const act = useRpc(autoRpc)
+  const client = useQueryClient()
+  return useMutation({ mutationFn: (input: Parameters<typeof act>[0]) => act(input), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
 }
