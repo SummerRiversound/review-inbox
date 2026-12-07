@@ -221,6 +221,7 @@ const activity = atom({ plugin: 'review-inbox', key: 'activity' } as const, { th
 const settling = atom({ plugin: 'review-inbox', key: 'settling' } as const, {} as Record<string, Settling>)
 const settleErrors = atom({ plugin: 'review-inbox', key: 'settleErrors' } as const, {} as Record<string, string>)
 const more = atom({ plugin: 'review-inbox', key: 'more' } as const, '')
+const opened = atom({ plugin: 'review-inbox', key: 'opened' } as const, '')
 const seenAt = atom({ plugin: 'review-inbox', key: 'seenAt' } as const, 0)
 const confirming = atom({ plugin: 'review-inbox', key: 'confirming' } as const, null as Confirming | null)
 const directs = atom({ plugin: 'review-inbox', key: 'directs' } as const, {} as Record<string, DirectResult>)
@@ -2220,12 +2221,132 @@ export const register: Register = (on, options) => {
       const suggested = s.result ? (`post-${s.result.verdict === 'request-changes' ? 'changes' : s.result.verdict}` as const) : undefined
       return directRow(key, { ...target, reviewId: s.reviewId }, AUTO_ACTIONS, open, suggested)
     }
+    // Off the terminal each card folds to a row, as in the Paseo panel: where and its state, then the title and one line; a press opens the rest, one card at a time.
+    const isDesk = e.surface !== 'terminal'
+    const openKey = await read($, opened)
+    const deskRow = (key: string, head: RenderChildren, tag: RenderChildren, name: string, line: string | undefined, body: () => RenderChildren, url: string) => {
+      const isOpen = openKey === key
+      return (
+        <Box key={`row-${key}`} flexDirection="column" paddingX={1} paddingY="xs">
+          <Button key={`open-${key}`} plain onPress={() => void update($, opened, k => (k === key ? '' : key))}>
+            <Box flexDirection="column">
+              <Box flexDirection="row" justifyContent="space-between" gap={1}>
+                <Box flexShrink={1} minWidth={0}>
+                  <Text dimColor wrap="truncate-end">
+                    {head}
+                  </Text>
+                </Box>
+                <Box flexShrink={0}>{tag}</Box>
+              </Box>
+              <Text bold wrap={isOpen ? 'wrap' : 'truncate-end'}>
+                {name}
+              </Text>
+              {line && !isOpen && (
+                <Text dimColor wrap="truncate-end">
+                  {line}
+                </Text>
+              )}
+            </Box>
+          </Button>
+          {isOpen && (
+            <Box flexDirection="column" marginTop={1} minWidth={0}>
+              <Text>
+                <Link href={url}>GitHub ↗</Link>
+              </Text>
+              {body()}
+            </Box>
+          )}
+        </Box>
+      )
+    }
     const card = (item: InboxItem) => {
       const days = waitingDays(item.requestedAt, now)
       const isAdded = addedKeys.includes(itemKey(item))
       // With my pending review on the PR, the request works on that review rather than starting one.
       const auto = autoMap[itemKey(item)]
       const isPending = auto?.kind === 'done' && !!auto.reviewId
+      const key = itemKey(item)
+      const tone = item.isDraft ? 'inactive' : days >= 3 ? ageColor(days) : undefined
+      const rerequest = item.isRerequest && <Text color="suggestion"> {isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : m.card.rerequest}</Text>
+      // Everything under the title, the same on every surface.
+      const rest = () => [
+        detailsLine(item),
+        autoLine(item),
+        item.isRerequest && !!item.repliesSince && <Text color="suggestion">{m.card.repliesSince(item.repliesSince)}</Text>,
+        shows('summary') && item.sinceLastReview && (
+          <Box flexDirection="column" marginTop={1}>
+            <Text color="suggestion">{m.card.sinceMyReview}</Text>
+            <Text>{item.sinceLastReview}</Text>
+          </Box>
+        ),
+        shows('summary') && (
+          <Box flexDirection="column" marginTop={1}>
+            <Text dimColor>{m.card.summary}</Text>
+            <Text bold>{item.summary}</Text>
+          </Box>
+        ),
+        shows('why') && item.why && (
+          <Box flexDirection="column" marginTop={1}>
+            <Text dimColor>{m.card.why}</Text>
+            <Text>{item.why}</Text>
+          </Box>
+        ),
+        shows('why') && item.impact.length > 0 && (
+          <Box flexDirection="column" marginTop={1}>
+            <Text dimColor>{m.card.impact}</Text>
+            {item.impact.map(i =>
+              i.warn ? (
+                <Text color="warning">⚠️ {i.text}</Text>
+              ) : (
+                <Text>· {i.text}</Text>
+              ),
+            )}
+          </Box>
+        ),
+        <Box flexDirection="row" justifyContent="space-between" flexWrap="wrap" columnGap={1} marginTop={1}>
+          <Text dimColor>
+            {shows('author') && `${item.author} · ${m.card.size(item.files, item.additions.toLocaleString(), item.deletions.toLocaleString())}`}
+          </Text>
+          <Box flexDirection="row" gap={1} flexShrink={0}>
+            {moreButton(key)}
+            <Button
+              key={`review-${key}`}
+              label={isAdded ? m.card.added : isPending ? m.auto.refine : m.card.review}
+              {...(isAdded ? { dimColor: true } : { variant: 'primary' as const })}
+              onPress={() => void addCard($, key)}
+            />
+          </Box>
+        </Box>,
+        reviewRow(item),
+        moreRow(
+          key,
+          'review',
+          <Button
+            key={`hide-${item.repo}-${item.number}`}
+            label={m.card.hide}
+            dimColor
+            onPress={() => void setHidden($, hideMap => ({ ...hideMap, [key]: item.headSha }))}
+          />,
+        ),
+        noteEditor(key, () => item.headSha),
+      ]
+      if (isDesk)
+        return deskRow(
+          key,
+          <Text>
+            {newDot(item.updatedAt)}
+            {item.repo} #{item.number}
+            {hereTag(item.repo)}
+            {rerequest}
+          </Text>,
+          <Text color={tone} bold={days >= 3 && !item.isDraft}>
+            {m.card.waiting(days)}
+          </Text>,
+          item.title,
+          shows('summary') ? item.summary : undefined,
+          () => [sessionLine(item), noteLine(key), ...rest()],
+          item.url,
+        )
       return (
         <Box key={`card-${item.repo}-${item.number}`} flexDirection="row" marginBottom={1}>
           <Box width={1} flexShrink={0} backgroundColor={item.isDraft ? 'inactive' : ageColor(days)} />
@@ -2235,10 +2356,10 @@ export const register: Register = (on, options) => {
                 {newDot(item.updatedAt)}
                 {item.repo} #{item.number}
                 {hereTag(item.repo)}
-                {item.isRerequest && <Text color="suggestion"> {isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : m.card.rerequest}</Text>}
+                {rerequest}
               </Text>
               <Text dimColor>
-                <Text color={item.isDraft ? 'inactive' : days >= 3 ? ageColor(days) : undefined}>
+                <Text color={tone}>
                   {m.card.waiting(days)}
                 </Text>
                 {' · '}
@@ -2246,71 +2367,11 @@ export const register: Register = (on, options) => {
               </Text>
             </Box>
             {sessionLine(item)}
-            {noteLine(itemKey(item))}
+            {noteLine(key)}
             <Text dimColor wrap="truncate-end">
               <Link href={item.url}>{item.title} ↗</Link>
             </Text>
-            {detailsLine(item)}
-            {autoLine(item)}
-            {item.isRerequest && !!item.repliesSince && <Text color="suggestion">{m.card.repliesSince(item.repliesSince)}</Text>}
-
-            {shows('summary') && item.sinceLastReview && (
-              <Box flexDirection="column" marginTop={1}>
-                <Text color="suggestion">{m.card.sinceMyReview}</Text>
-                <Text>{item.sinceLastReview}</Text>
-              </Box>
-            )}
-            {shows('summary') && (
-              <Box flexDirection="column" marginTop={1}>
-                <Text dimColor>{m.card.summary}</Text>
-                <Text bold>{item.summary}</Text>
-              </Box>
-            )}
-            {shows('why') && item.why && (
-              <Box flexDirection="column" marginTop={1}>
-                <Text dimColor>{m.card.why}</Text>
-                <Text>{item.why}</Text>
-              </Box>
-            )}
-            {shows('why') && item.impact.length > 0 && (
-              <Box flexDirection="column" marginTop={1}>
-                <Text dimColor>{m.card.impact}</Text>
-                {item.impact.map(i =>
-                  i.warn ? (
-                    <Text color="warning">⚠️ {i.text}</Text>
-                  ) : (
-                    <Text>· {i.text}</Text>
-                  ),
-                )}
-              </Box>
-            )}
-
-            <Box flexDirection="row" justifyContent="space-between" flexWrap="wrap" columnGap={1} marginTop={1}>
-              <Text dimColor>
-                {shows('author') && `${item.author} · ${m.card.size(item.files, item.additions.toLocaleString(), item.deletions.toLocaleString())}`}
-              </Text>
-              <Box flexDirection="row" gap={1} flexShrink={0}>
-                {moreButton(itemKey(item))}
-                <Button
-                  key={`review-${itemKey(item)}`}
-                  label={isAdded ? m.card.added : isPending ? m.auto.refine : m.card.review}
-                  {...(isAdded ? { dimColor: true } : { variant: 'primary' as const })}
-                  onPress={() => void addCard($, itemKey(item))}
-                />
-              </Box>
-            </Box>
-            {reviewRow(item)}
-            {moreRow(
-              itemKey(item),
-              'review',
-              <Button
-                key={`hide-${item.repo}-${item.number}`}
-                label={m.card.hide}
-                dimColor
-                onPress={() => void setHidden($, hideMap => ({ ...hideMap, [itemKey(item)]: item.headSha }))}
-              />,
-            )}
-            {noteEditor(itemKey(item), () => item.headSha)}
+            {rest()}
           </Box>
         </Box>
       )
@@ -2333,6 +2394,67 @@ export const register: Register = (on, options) => {
     const prCard = (pr: MyPr) => {
       const tone = TONE_COLOR[nextTone(pr)]
       const chips = prChips(pr, m, hiddenParts)
+      const key = prHideKey(pr)
+      const chipLine = chips.length > 0 && (
+        <Text wrap="wrap">
+          {chips.map((chip, n) => (
+            <Text key={chip.text} color={chip.tone === 'text' ? undefined : TONE_COLOR[chip.tone]} bold={chip.tone === 'error'}>
+              {n > 0 ? '  ' : ''}
+              {chip.text}
+            </Text>
+          ))}
+        </Text>
+      )
+      // Everything under the chips, the same on every surface.
+      const rest = () => [
+        detailsLine(pr),
+        pr.newReviews.length > 0 && (
+          <Text color="suggestion" wrap="truncate-end">
+            {m.card.newReview(reviewers(pr))}
+          </Text>
+        ),
+        taskRow(pr, key),
+        directRow(key, { repo: pr.repo, number: pr.number, title: pr.title, sha: pr.headSha }, prActions(pr), canMerge(pr) && mergeButton(key)),
+        // The chips only count approvals; who stands where shows with the card's actions.
+        moreKey === key && pr.axes && pr.axes.reviewers.length > 0 && (
+          <Box flexDirection="column" marginTop={1}>
+            <Text dimColor>{m.myPr.detail.reviewers}</Text>
+            {reviewerLines(pr.axes, m).map(r => (
+              <Text key={`reviewer-${pr.url}-${r.login}`} wrap="truncate-end">
+                <Text color={r.tone === 'text' ? undefined : TONE_COLOR[r.tone]}>{r.mark}</Text> {r.login} · {r.text}
+              </Text>
+            ))}
+          </Box>
+        ),
+        moreRow(
+          key,
+          'pr',
+          <Button
+            key={`hide-${pr.url}`}
+            label={m.card.hide}
+            dimColor
+            onPress={() => void setHidden($, hideMap => ({ ...hideMap, ...Object.fromEntries([prHide(pr, Date.now())]) }))}
+          />,
+        ),
+        noteEditor(key, () => prHide(pr, Date.now())[1]),
+      ]
+      if (isDesk)
+        return deskRow(
+          key,
+          <Text>
+            {newDot(pr.updatedAt)}
+            {pr.repo} #{pr.number}
+            {hereTag(pr.repo)}
+            {` · ${m.card.waiting(waitingDays(pr.createdAt, now))}`}
+          </Text>,
+          <Text color={tone} bold={tone !== 'subtle'}>
+            {nextText(pr, m)}
+          </Text>,
+          pr.title,
+          chips.map(c => c.text).join(' · ') || undefined,
+          () => [sessionLine(pr), noteLine(key), chipLine, <Box flexDirection="row" justifyContent="flex-end">{moreButton(key)}</Box>, ...rest()],
+          pr.url,
+        )
       return (
       <Box key={`pr-${pr.url}`} flexDirection="row" marginBottom={1}>
         <Box width={1} flexShrink={0} backgroundColor={tone} />
@@ -2351,96 +2473,76 @@ export const register: Register = (on, options) => {
             </Text>
           </Box>
           {sessionLine(pr)}
-          {noteLine(prHideKey(pr))}
-          {titleRow(pr.url, pr.title, moreButton(prHideKey(pr)))}
-          {chips.length > 0 && (
-            <Text wrap="wrap">
-              {chips.map((chip, n) => (
-                <Text key={chip.text} color={chip.tone === 'text' ? undefined : TONE_COLOR[chip.tone]} bold={chip.tone === 'error'}>
-                  {n > 0 ? '  ' : ''}
-                  {chip.text}
-                </Text>
-              ))}
-            </Text>
-          )}
-          {detailsLine(pr)}
-          {pr.newReviews.length > 0 && (
-            <Text color="suggestion" wrap="truncate-end">
-              {m.card.newReview(reviewers(pr))}
-            </Text>
-          )}
-          {taskRow(pr, prHideKey(pr))}
-          {directRow(
-            prHideKey(pr),
-            { repo: pr.repo, number: pr.number, title: pr.title, sha: pr.headSha },
-            prActions(pr),
-            canMerge(pr) && mergeButton(prHideKey(pr)),
-          )}
-          {/* The chips only count approvals; who stands where shows with the card's actions. */}
-          {moreKey === prHideKey(pr) && pr.axes && pr.axes.reviewers.length > 0 && (
-            <Box flexDirection="column" marginTop={1}>
-              <Text dimColor>{m.myPr.detail.reviewers}</Text>
-              {reviewerLines(pr.axes, m).map(r => (
-                <Text key={`reviewer-${pr.url}-${r.login}`} wrap="truncate-end">
-                  <Text color={r.tone === 'text' ? undefined : TONE_COLOR[r.tone]}>{r.mark}</Text> {r.login} · {r.text}
-                </Text>
-              ))}
-            </Box>
-          )}
-          {moreRow(
-            prHideKey(pr),
-            'pr',
-            <Button
-              key={`hide-${pr.url}`}
-              label={m.card.hide}
-              dimColor
-              onPress={() => void setHidden($, hideMap => ({ ...hideMap, ...Object.fromEntries([prHide(pr, Date.now())]) }))}
-            />,
-          )}
-          {noteEditor(prHideKey(pr), () => prHide(pr, Date.now())[1])}
+          {noteLine(key)}
+          {titleRow(pr.url, pr.title, moreButton(key))}
+          {chipLine}
+          {rest()}
         </Box>
       </Box>
       )
     }
 
-    const issueCard = (issue: IssueItem) => (
-      <Box key={`issue-${issueKey(issue)}`} flexDirection="row" marginBottom={1}>
-        <Box width={1} flexShrink={0} backgroundColor={issue.kind === 'reference' ? 'inactive' : 'suggestion'} />
-        <Box flexDirection="column" paddingLeft={1} flexGrow={1} minWidth={0}>
-          <Box flexDirection="row" justifyContent="space-between" flexWrap="wrap" columnGap={1}>
-            <Text bold>
-              {newDot(issue.at)}
-              {issue.repo} #{issue.number}
-              {hereTag(issue.repo)}
-            </Text>
-            <Text dimColor>
-              {m.issueKind[issue.kind]} · {m.card.ago(waitingDays(issue.at, now))}
-            </Text>
+    const issueCard = (issue: IssueItem) => {
+      const key = issueHideKey(issue)
+      // Everything under the title, the same on every surface.
+      const rest = () => [
+        detailsLine(issue),
+        issue.kind === 'reference' && (
+          <Text dimColor>
+            {m.card.referenced(issue.by ?? '', issue.target ?? '')}
+          </Text>
+        ),
+        taskRow(issue, key),
+        directRow(key, { repo: issue.repo, number: issue.number, title: issue.title }, issueActions(issue)),
+        moreRow(
+          key,
+          'issue',
+          <Button
+            key={`hide-${issueKey(issue)}`}
+            label={m.card.hide}
+            dimColor
+            onPress={() => void setHidden($, hideMap => ({ ...hideMap, ...Object.fromEntries([issueHide(issue)]) }))}
+          />,
+        ),
+        noteEditor(key, () => issueHide(issue)[1]),
+      ]
+      if (isDesk)
+        return deskRow(
+          key,
+          <Text>
+            {newDot(issue.at)}
+            {issue.repo} #{issue.number}
+            {hereTag(issue.repo)}
+          </Text>,
+          <Text dimColor>
+            {m.issueKind[issue.kind]} · {m.card.ago(waitingDays(issue.at, now))}
+          </Text>,
+          issue.title,
+          undefined,
+          () => [noteLine(key), <Box flexDirection="row" justifyContent="flex-end">{moreButton(key)}</Box>, ...rest()],
+          issue.url,
+        )
+      return (
+        <Box key={`issue-${issueKey(issue)}`} flexDirection="row" marginBottom={1}>
+          <Box width={1} flexShrink={0} backgroundColor={issue.kind === 'reference' ? 'inactive' : 'suggestion'} />
+          <Box flexDirection="column" paddingLeft={1} flexGrow={1} minWidth={0}>
+            <Box flexDirection="row" justifyContent="space-between" flexWrap="wrap" columnGap={1}>
+              <Text bold>
+                {newDot(issue.at)}
+                {issue.repo} #{issue.number}
+                {hereTag(issue.repo)}
+              </Text>
+              <Text dimColor>
+                {m.issueKind[issue.kind]} · {m.card.ago(waitingDays(issue.at, now))}
+              </Text>
+            </Box>
+            {noteLine(key)}
+            {titleRow(issue.url, issue.title, moreButton(key))}
+            {rest()}
           </Box>
-          {noteLine(issueHideKey(issue))}
-          {titleRow(issue.url, issue.title, moreButton(issueHideKey(issue)))}
-          {detailsLine(issue)}
-          {issue.kind === 'reference' && (
-            <Text dimColor>
-              {m.card.referenced(issue.by ?? '', issue.target ?? '')}
-            </Text>
-          )}
-          {taskRow(issue, issueHideKey(issue))}
-          {directRow(issueHideKey(issue), { repo: issue.repo, number: issue.number, title: issue.title }, issueActions(issue))}
-          {moreRow(
-            issueHideKey(issue),
-            'issue',
-            <Button
-              key={`hide-${issueKey(issue)}`}
-              label={m.card.hide}
-              dimColor
-              onPress={() => void setHidden($, hideMap => ({ ...hideMap, ...Object.fromEntries([issueHide(issue)]) }))}
-            />,
-          )}
-          {noteEditor(issueHideKey(issue), () => issueHide(issue)[1])}
         </Box>
-      </Box>
-    )
+      )
+    }
 
     const minutes = minutesSince(state.updatedAt, now)
     const statusLine =
@@ -2486,15 +2588,32 @@ export const register: Register = (on, options) => {
       const from = (pageStarts[id] ?? 0) < list.length ? (pageStarts[id] ?? 0) : 0
       const shown = isShut ? [] : fit(list.slice(from).map(render))
       const to = from + shown.length
+      const fold = () => void update($, collapsed, ids => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]))
+      // Off the terminal a list is a framed group, its name and fold at the top, as in the Paseo panel.
+      if (isDesk)
+        return (
+          <Box key={`section-${id}`} flexDirection="column" borderStyle="round" borderColor="promptBorder" marginBottom={1}>
+            <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={1} paddingX={1} paddingY="xs">
+              <Box flexGrow={1} minWidth={0}>
+                <Button key={`fold-${id}`} label={label} plain onPress={fold}>
+                  <Box flexDirection="row" justifyContent="space-between" gap={1}>
+                    <Text bold wrap="truncate-end">
+                      {label}
+                    </Text>
+                    <Text dimColor>{isShut ? '▸' : '▾'}</Text>
+                  </Box>
+                </Button>
+              </Box>
+              {action}
+            </Box>
+            {shown}
+            {!isShut && (from > 0 || to < list.length) && <Box paddingX={1}>{pager(id, from, to, list.length)}</Box>}
+          </Box>
+        )
       return (
         <Box key={`section-${id}`} flexDirection="column">
           <Box marginBottom={1} flexDirection="row" justifyContent="space-between">
-            <Button
-              key={`fold-${id}`}
-              label={`${isShut ? '▸' : '▾'} ${label}`}
-              dimColor
-              onPress={() => void update($, collapsed, ids => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]))}
-            />
+            <Button key={`fold-${id}`} label={`${isShut ? '▸' : '▾'} ${label}`} dimColor onPress={fold} />
             {action}
           </Box>
           {shown}

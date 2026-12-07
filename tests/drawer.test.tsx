@@ -408,7 +408,8 @@ test('on the desktop cards with long titles page before the engine cuts text pas
   const strings = (node: unknown): string[] =>
     typeof node === 'string' ? [node] : Array.isArray(node) ? node.flatMap(strings) : node !== null && typeof node === 'object' ? strings((node as { children?: unknown }).children) : []
   const titles = strings(await ui.drawn()).filter(s => s.startsWith('x'.repeat(100)))
-  expect(titles.length).toBeGreaterThan(10)
+  // A folded row's button also carries its text as its label, so each title counts twice.
+  expect(titles.length).toBeGreaterThan(5)
   expect(titles.every(t => /^x{6000} \d+$/.test(t))).toBe(true)
   expect(await shown(ui, new RegExp(`^1–${titles.length} of 60$`))).toBe(true)
   await ui.unmount()
@@ -419,6 +420,47 @@ test('on the desktop a drawing that fits shows every card, with no pages', async
 
   expect(await shown(ui, /#20\b/)).toBe(true)
   expect(await ui.find({ key: 'pager-issues:assigned' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('on the desktop a review request is one row of its repository, wait and title, and a press opens its summary and buttons', async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [described], surface: 'desktop' })
+
+  expect(await shown(ui, /^r1$/)).toBe(true)
+  expect(await ui.find({ key: 'review-o/r#1' })).toBeUndefined()
+  expect(await shown(ui, /^Timeouts lost jobs$/)).toBe(false)
+
+  await ui.press({ key: 'open-o/r#1' })
+  expect(await ui.find({ key: 'review-o/r#1' })).toBeDefined()
+  expect(await shown(ui, /^Timeouts lost jobs$/)).toBe(true)
+
+  await ui.press({ key: 'open-o/r#1' })
+  expect(await ui.find({ key: 'review-o/r#1' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('on the desktop one card is open at a time, my PRs and issues too', async ($, on) => {
+  const ui = await opened($, on, [pr(1, 'changes')], [issue(2, 'assigned')], 'mine', { surface: 'desktop' })
+  const prKey = 'u1'
+
+  await ui.press({ key: `open-pr:${prKey}` })
+  expect(await ui.find({ key: `more-pr:${prKey}` })).toBeDefined()
+  await ui.press({ key: 'open-issue:assigned:i2:' })
+  expect(await ui.find({ key: 'more-issue:assigned:i2:' })).toBeDefined()
+  expect(await ui.find({ key: `more-pr:${prKey}` })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('on the desktop each list is a framed group', async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [item(1)], surface: 'desktop' })
+  expect((await ui.find({ key: 'section-review:direct' }))?.props).toMatchObject({ borderStyle: 'round' })
+  await ui.unmount()
+})
+
+test('the terminal keeps plain lists with every card open', async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [item(1)] })
+  expect((await ui.find({ key: 'section-review:direct' }))?.props).not.toHaveProperty('borderStyle')
+  expect(await ui.find({ key: 'review-o/r#1' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -680,6 +722,7 @@ test('on the desktop Display hides the same parts', async ($, on) => {
   const ui = await opened($, on, [], [], 'review', { items: [described], surface: 'desktop' })
   await ui.press({ key: 'display-open' })
   await ui.press({ key: 'display-simple' })
+  await ui.press({ key: 'open-o/r#1' })
   expect(await shown(ui, /^Adds a retry$/)).toBe(false)
   expect(await ui.find({ key: 'review-o/r#1' })).toBeDefined()
   await ui.unmount()
