@@ -76,6 +76,8 @@ export const en = {
     toolsAll: 'All tools',
     reviewSkill: 'Review skill',
     reviewSkillHint: 'A skill Review with Claude asks Claude to review with, such as my-review; empty asks for a plain review. A PR with my pending review is still refined as before',
+    defaultSearch: 'Default search',
+    defaultSearchHint: 'Text put into the desk’s search box each time the inbox’s screen opens, such as acme/api or a word from the titles; empty it to see the tabs until the next open. The Explorer panel and phones have no search box, so it is left out there',
   },
   buttons: {
     title: 'Card buttons',
@@ -85,6 +87,13 @@ export const en = {
     command: 'Review inbox: add a card button',
     hint: 'More under Card buttons in the review inbox settings',
     failed: 'Could not read the card buttons: {{message}}',
+    addSearch: 'Add a saved search',
+    addSearchHint: 'Puts a request into the prompt of the agent on screen, so Claude writes a saved search for Browse into this file with you. The Command Center has it too, as Add a saved search',
+    searchCommand: 'Review inbox: add a saved search',
+  },
+  browse: {
+    unread: 'unread',
+    noSearches: 'No saved searches. Add one with Add a saved search under Card buttons in the review inbox settings.',
   },
 }
 
@@ -165,6 +174,8 @@ export const ko: PluginWords = {
     toolsAll: '모든 도구',
     reviewSkill: '리뷰 스킬',
     reviewSkillHint: 'Claude에게 리뷰가 리뷰에 쓰게 할 스킬이에요. 예: my-review. 비워 두면 스킬 없이 요청해요. 내 보류 리뷰가 있는 PR은 지금처럼 그 리뷰를 다듬어요',
+    defaultSearch: '기본 검색어',
+    defaultSearchHint: '인박스 화면을 열 때마다 데스크 검색창에 미리 넣는 검색어예요. 예: acme/api나 제목에 자주 나오는 단어. 비우면 다음에 열 때까지 탭이 보여요. 탐색기 패널과 휴대폰에는 검색창이 없어서 적용하지 않아요',
   },
   buttons: {
     title: '카드 버튼',
@@ -174,6 +185,13 @@ export const ko: PluginWords = {
     command: '리뷰 인박스: 카드 버튼 추가',
     hint: '자세히 보기: 리뷰 인박스 설정의 카드 버튼',
     failed: '카드 버튼을 읽지 못했어요: {{message}}',
+    addSearch: '저장한 검색 추가',
+    addSearchHint: '화면에 있는 에이전트의 입력창에 요청을 넣어서, Claude가 이 파일에 둘러보기용 저장한 검색을 함께 써요. 명령 센터에서도 저장한 검색 추가로 할 수 있어요',
+    searchCommand: '리뷰 인박스: 저장한 검색 추가',
+  },
+  browse: {
+    unread: '안 읽음',
+    noSearches: '저장한 검색이 없어요. 리뷰 인박스 설정의 카드 버튼에서 저장한 검색 추가로 만들어 보세요.',
   },
 }
 
@@ -248,6 +266,8 @@ export const ja: PluginWords = {
     toolsAll: 'すべてのツール',
     reviewSkill: 'レビュー用スキル',
     reviewSkillHint: '「Claude にレビューを依頼」がレビューに使うスキル（my-review など）。空の場合はスキルを指定せずに依頼します。自分の保留中レビューがある PR は、これまでどおりそのレビューを手直しします',
+    defaultSearch: '既定の検索語',
+    defaultSearchHint: '受信トレイの画面を開くたびにデスクの検索欄へ入れておく検索語です（例: acme/api やタイトルによく出る語）。空にすると次に開くまでタブ表示になります。エクスプローラーのパネルとスマートフォンには検索欄がないため適用しません',
   },
   buttons: {
     title: 'カードのボタン',
@@ -257,6 +277,13 @@ export const ja: PluginWords = {
     command: 'レビュー受信トレイ: カードのボタンを追加',
     hint: '詳しくはレビュー受信トレイの設定の「カードのボタン」',
     failed: 'カードのボタンを読み込めませんでした: {{message}}',
+    addSearch: '保存した検索を追加',
+    addSearchHint: '画面上のエージェントの入力欄に依頼を入れ、Claude が「閲覧」用の保存した検索をこのファイルに一緒に書きます。コマンドセンターの「保存した検索を追加」でも同じです',
+    searchCommand: 'レビュー受信トレイ: 保存した検索を追加',
+  },
+  browse: {
+    unread: '未読',
+    noSearches: '保存した検索はありません。レビュー受信トレイの設定の「カードのボタン」にある「保存した検索を追加」で作れます。',
   },
 }
 
@@ -328,6 +355,8 @@ export const zhCN: PluginWords = {
     toolsAll: '全部工具',
     reviewSkill: '审查技能',
     reviewSkillHint: '“让 Claude 审查”审查时使用的技能，例如 my-review；为空表示不指定技能。有你待提交审查的 PR 仍像以前一样完善那条审查',
+    defaultSearch: '默认搜索',
+    defaultSearchHint: '每次打开收件箱页面时预先填入工作台搜索框的内容，例如 acme/api 或标题里常见的词；清空后到下次打开前都显示标签页。资源管理器面板和手机上没有搜索框，因此不适用',
   },
   buttons: {
     title: '卡片按钮',
@@ -337,6 +366,13 @@ export const zhCN: PluginWords = {
     command: '审查收件箱：添加卡片按钮',
     hint: '详情：审查收件箱设置中的“卡片按钮”',
     failed: '无法读取卡片按钮：{{message}}',
+    addSearch: '添加已保存的搜索',
+    addSearchHint: '把请求放进屏幕上代理的输入框，由 Claude 和你一起把“浏览”用的已保存搜索写进这个文件。命令中心里的“添加已保存的搜索”也一样',
+    searchCommand: '审查收件箱：添加已保存的搜索',
+  },
+  browse: {
+    unread: '未读',
+    noSearches: '没有已保存的搜索。可在审查收件箱设置的卡片按钮中用“添加已保存的搜索”添加。',
   },
 }
 
@@ -408,6 +444,8 @@ export const zhTW: PluginWords = {
     toolsAll: '全部工具',
     reviewSkill: '審查技能',
     reviewSkillHint: '「請 Claude 審查」審查時使用的技能，例如 my-review；空白表示不指定技能。有你待送出審查的 PR 仍像以前一樣修改那則審查',
+    defaultSearch: '預設搜尋',
+    defaultSearchHint: '每次打開收件匣頁面時預先填入工作台搜尋框的內容，例如 acme/api 或標題裡常見的詞；清空後到下次打開前都顯示分頁。檔案總管面板和手機上沒有搜尋框，因此不適用',
   },
   buttons: {
     title: '卡片按鈕',
@@ -417,6 +455,13 @@ export const zhTW: PluginWords = {
     command: '審查收件匣：新增卡片按鈕',
     hint: '詳情：審查收件匣設定中的「卡片按鈕」',
     failed: '無法讀取卡片按鈕：{{message}}',
+    addSearch: '新增已儲存的搜尋',
+    addSearchHint: '把請求放進畫面上代理的輸入框，由 Claude 和你一起把「瀏覽」用的已儲存搜尋寫進這個檔案。命令中心裡的「新增已儲存的搜尋」也一樣',
+    searchCommand: '審查收件匣：新增已儲存的搜尋',
+  },
+  browse: {
+    unread: '未讀',
+    noSearches: '沒有已儲存的搜尋。可在審查收件匣設定的卡片按鈕中用「新增已儲存的搜尋」新增。',
   },
 }
 
@@ -488,6 +533,8 @@ export const es: PluginWords = {
     toolsAll: 'Todas las herramientas',
     reviewSkill: 'Skill de revisión',
     reviewSkillHint: 'Una skill con la que Revisar con Claude pide a Claude que revise, como my-review; vacío pide una revisión sin skill. Un PR con tu revisión pendiente se sigue refinando como antes',
+    defaultSearch: 'Búsqueda predeterminada',
+    defaultSearchHint: 'Texto que se pone en el campo de búsqueda del escritorio cada vez que se abre la pantalla de la bandeja, como acme/api o una palabra de los títulos; vacíalo para ver las pestañas hasta la próxima vez. El panel del Explorador y los teléfonos no tienen campo de búsqueda, así que allí no se aplica',
   },
   buttons: {
     title: 'Botones de tarjeta',
@@ -497,6 +544,13 @@ export const es: PluginWords = {
     command: 'Bandeja de revisiones: añadir un botón de tarjeta',
     hint: 'Más en Botones de tarjeta, en los ajustes de la bandeja de revisiones',
     failed: 'No se pudieron leer los botones de tarjeta: {{message}}',
+    addSearch: 'Añadir una búsqueda guardada',
+    addSearchHint: 'Pone una petición en el prompt del agente en pantalla, para que Claude escriba contigo una búsqueda guardada para Explorar en este archivo. El Centro de comandos también la tiene, como Añadir una búsqueda guardada',
+    searchCommand: 'Bandeja de revisiones: añadir una búsqueda guardada',
+  },
+  browse: {
+    unread: 'sin leer',
+    noSearches: 'No hay búsquedas guardadas. Añade una con Añadir una búsqueda guardada, en Botones de tarjeta de los ajustes de la bandeja.',
   },
 }
 
@@ -568,6 +622,8 @@ export const ptBR: PluginWords = {
     toolsAll: 'Todas as ferramentas',
     reviewSkill: 'Skill de revisão',
     reviewSkillHint: 'Uma skill com a qual Revisar com o Claude pede ao Claude para revisar, como my-review; vazio pede uma revisão sem skill. Um PR com a sua revisão pendente continua sendo refinado como antes',
+    defaultSearch: 'Busca padrão',
+    defaultSearchHint: 'Texto colocado no campo de busca da mesa toda vez que a tela da caixa abre, como acme/api ou uma palavra dos títulos; esvazie para ver as abas até a próxima abertura. O painel do Explorer e os celulares não têm campo de busca, então ali ela não se aplica',
   },
   buttons: {
     title: 'Botões do cartão',
@@ -577,6 +633,13 @@ export const ptBR: PluginWords = {
     command: 'Caixa de revisões: adicionar um botão do cartão',
     hint: 'Mais em Botões do cartão, nas configurações da caixa de revisões',
     failed: 'Não foi possível ler os botões do cartão: {{message}}',
+    addSearch: 'Adicionar uma busca salva',
+    addSearchHint: 'Coloca um pedido no prompt do agente na tela, para o Claude escrever com você uma busca salva para Explorar neste arquivo. A Central de comandos também tem, como Adicionar uma busca salva',
+    searchCommand: 'Caixa de revisões: adicionar uma busca salva',
+  },
+  browse: {
+    unread: 'não lida',
+    noSearches: 'Nenhuma busca salva. Adicione uma com Adicionar uma busca salva, em Botões do cartão nas configurações da caixa.',
   },
 }
 
@@ -648,6 +711,8 @@ export const de: PluginWords = {
     toolsAll: 'Alle Werkzeuge',
     reviewSkill: 'Review-Skill',
     reviewSkillHint: 'Ein Skill, mit dem Mit Claude reviewen Claude reviewen lässt, etwa my-review; leer bittet um ein Review ohne Skill. Ein PR mit meinem ausstehenden Review wird weiter wie bisher überarbeitet',
+    defaultSearch: 'Standardsuche',
+    defaultSearchHint: 'Text, der bei jedem Öffnen des Posteingang-Bildschirms ins Suchfeld des Schreibtischs kommt, etwa acme/api oder ein Wort aus den Titeln; geleert zeigt es bis zum nächsten Öffnen die Tabs. Das Explorer-Panel und Telefone haben kein Suchfeld, dort gilt es nicht',
   },
   buttons: {
     title: 'Kartenschaltflächen',
@@ -657,6 +722,13 @@ export const de: PluginWords = {
     command: 'Review-Posteingang: Kartenschaltfläche hinzufügen',
     hint: 'Mehr unter Kartenschaltflächen in den Einstellungen des Review-Posteingangs',
     failed: 'Die Kartenschaltflächen konnten nicht gelesen werden: {{message}}',
+    addSearch: 'Gespeicherte Suche hinzufügen',
+    addSearchHint: 'Legt eine Bitte in den Prompt des Agenten auf dem Bildschirm, damit Claude mit dir eine gespeicherte Suche für Stöbern in diese Datei schreibt. Das Befehlszentrum hat das auch, als Gespeicherte Suche hinzufügen',
+    searchCommand: 'Review-Posteingang: gespeicherte Suche hinzufügen',
+  },
+  browse: {
+    unread: 'ungelesen',
+    noSearches: 'Keine gespeicherten Suchen. Mit Gespeicherte Suche hinzufügen unter Kartenschaltflächen in den Einstellungen des Review-Posteingangs eine anlegen.',
   },
 }
 
@@ -728,6 +800,8 @@ export const fr: PluginWords = {
     toolsAll: 'Tous les outils',
     reviewSkill: 'Skill de revue',
     reviewSkillHint: 'Un skill avec lequel Revue par Claude demande à Claude de relire, comme my-review ; vide, la demande ne nomme aucun skill. Une PR avec votre revue en attente est toujours affinée comme avant',
+    defaultSearch: 'Recherche par défaut',
+    defaultSearchHint: 'Texte placé dans le champ de recherche du bureau à chaque ouverture de l’écran de la boîte, comme acme/api ou un mot des titres ; videz-le pour voir les onglets jusqu’à la prochaine ouverture. Le panneau de l’Explorateur et les téléphones n’ont pas de champ de recherche, il n’y est donc pas appliqué',
   },
   buttons: {
     title: 'Boutons de carte',
@@ -737,5 +811,12 @@ export const fr: PluginWords = {
     command: 'Boîte de réception des revues : ajouter un bouton de carte',
     hint: 'Plus dans Boutons de carte, dans les réglages de la boîte de réception des revues',
     failed: 'Impossible de lire les boutons de carte : {{message}}',
+    addSearch: 'Ajouter une recherche enregistrée',
+    addSearchHint: 'Place une demande dans le prompt de l’agent à l’écran, pour que Claude écrive avec vous une recherche enregistrée pour Parcourir dans ce fichier. Le centre de commandes l’a aussi, sous Ajouter une recherche enregistrée',
+    searchCommand: 'Boîte de réception des revues : ajouter une recherche enregistrée',
+  },
+  browse: {
+    unread: 'non lu',
+    noSearches: 'Aucune recherche enregistrée. Ajoutez-en une avec Ajouter une recherche enregistrée, dans Boutons de carte des réglages de la boîte.',
   },
 }

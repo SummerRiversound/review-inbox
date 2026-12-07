@@ -99,10 +99,8 @@ import type { AutoSettingKey, AutoSettings, GhComment, GhReview, PrFile, Reviewe
 import { ACTIONS_FILE, VARIABLES, builtInButtons, crowdedScopes, errorText, fillTemplate, mergeById, parseActions } from '../paseo/shared/actions'
 import type { Vars } from '../paseo/shared/actions'
 import { AUTO_ACTIONS, STALE_ACTIONS, CONFIRM_GUARD_MS, CONFIRM_MS, autoPost, canMerge, checksHead, failedRunsArgs, headArgs, isAutoAction, issueActions, needsConfirm, prActions, rerunArgs, reviewActions, writeArgs } from '../paseo/shared/direct'
-import { ACTIVITY_LIMIT, THREAD_JQ, UNDO_MS, byReason, hasNextPage, isThreadHidden, notificationsPath, pollAfter, shownThreads, splitResponse, threadKey, toThread } from '../paseo/shared/activity'
-import type { RawThread } from '../paseo/shared/activity'
-import { GROUP_HITS, GROUP_QUERY, bandSearchCount, groupQuery, resultOf, searchGroups, searchUrl, toHits } from '../paseo/shared/searches'
-import type { GqlHit } from '../paseo/shared/searches'
+import { UNDO_MS, byReason, isThreadHidden, shownThreads, threadKey } from '../paseo/shared/activity'
+import { bandSearchCount, resultOf, searchGroups, searchUrl } from '../paseo/shared/searches'
 import {
   CLAIM_MS,
   cacheKey,
@@ -179,7 +177,7 @@ import {
 } from '../paseo/shared/tabs'
 import type { BandCounts, Task, Tone } from '../paseo/shared/tabs'
 import { type MergeConfig, NO_RULE } from '../paseo/shared/axes'
-import { fetchInbox, fetchTabs, searchAll } from '../paseo/shared/fetch'
+import { fetchActivity, fetchGroups, fetchInbox, fetchTabs, searchAll } from '../paseo/shared/fetch'
 import type { Gh, Save, Summarizer } from '../paseo/shared/fetch'
 const PANE = 'review-inbox'
 // Reading the shared file is a local disk read, so every session can afford it often.
@@ -479,55 +477,6 @@ const summarizerOf = ($: EngineInterface, env: Record<string, string>): Summariz
   summary: (hit, detail, prev) => summarize($, hit, detail, prev),
   since: (repo, from, to) => summarizeSince($, repo, from, to, env),
 })
-
-// Each group is its own paged search, three at a time; one that fails keeps its error and leaves the others.
-async function fetchGroups($: EngineInterface, env: Record<string, string>): Promise<Record<string, GroupResult>> {
-  // Read here too: the fetching session may have opened no drawer since the file changed.
-  await loadActions($)
-  const { groups } = searchGroups(m, (await read($, actions)).groups)
-  const results: Record<string, GroupResult> = {}
-  for (let i = 0; i < groups.length; i += 3) {
-    await Promise.all(
-      groups.slice(i, i + 3).map(async group => {
-        const q = groupQuery(group)
-        try {
-          const found: Pages<GqlHit> = await searchAll(ghOf($), GROUP_QUERY, { q }, env, GROUP_HITS)
-          results[group.id] = { query: q, count: found.count ?? found.nodes.length, hits: toHits(found.nodes) }
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          results[group.id] = { query: q, count: 0, hits: [], error: isGatewayTimeout(message) ? m.status.timeout : message }
-        }
-      }),
-    )
-  }
-  return results
-}
-
-// The notifications, newest first; GitHub's poll interval or an unchanged list (a 304) keeps the last ones.
-async function fetchActivity($: EngineInterface, env: Record<string, string>, prev: Activity | undefined): Promise<Activity> {
-  const now = Date.now()
-  if (prev?.pollAfter !== undefined && now < prev.pollAfter) return prev
-  const threads: Thread[] = []
-  let first: Record<string, string> = {}
-  const unchanged = prev?.lastModified && !prev.error && !prev.noAccess ? ['-H', `If-Modified-Since: ${prev.lastModified}`] : []
-  try {
-    for (let page = 1; threads.length < ACTIVITY_LIMIT; page++) {
-      const { headers, body } = splitResponse(await gh($, ['api', '-i', ...(page === 1 ? unchanged : []), notificationsPath(page, now), '--jq', THREAD_JQ], env))
-      if (page === 1) first = headers
-      threads.push(...(JSON.parse(body || '[]') as RawThread[]).map(toThread))
-      if (!hasNextPage(headers)) break
-    }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    // A 304 has no body, so gh's --jq fails on it before gh reports the status.
-    if (prev && unchanged.length > 0 && /HTTP 304|unexpected end of JSON input/.test(message)) return prev
-    if (/HTTP 40[34]/.test(message)) return { threads: [], noAccess: true }
-    return { threads: prev?.threads ?? [], error: isGatewayTimeout(message) ? m.status.timeout : message }
-  }
-  const lastModified = first['last-modified']
-  const after = pollAfter(first, now)
-  return { threads: threads.slice(0, ACTIVITY_LIMIT), ...(lastModified ? { lastModified } : {}), ...(after ? { pollAfter: after } : {}) }
-}
 
 const without = <T,>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
 
@@ -1167,11 +1116,16 @@ async function sync($: EngineInterface, force = false) {
     let result: InboxFile
     let env: Record<string, string> | undefined
     try {
-      env = await ghEnv($)
+      // A const as well, which the callbacks below can read.
+      const signedIn = (env = await ghEnv($))
       const [tabs, groups, notifications, fetched] = await Promise.all([
         fetchTabs(ghOf($), config.scope, env, file.issues ?? [], save, config.rule),
-        fetchGroups($, env).then(async found => (await save({ groups: found }), found)),
-        fetchActivity($, env, file.activity).then(async found => (await save({ activity: found }), found)),
+        // The buttons file is read here too: the fetching session may have opened no drawer since it changed.
+        loadActions($)
+          .then(() => read($, actions))
+          .then(own => fetchGroups(ghOf($), searchGroups(m, own.groups).groups, signedIn, m.status.timeout))
+          .then(async found => (await save({ groups: found }), found)),
+        fetchActivity(ghOf($), env, file.activity, Date.now(), m.status.timeout).then(async found => (await save({ activity: found }), found)),
         fetchInbox(ghOf($), [config.scope, config.reviewScope], env, file.items, summarizerOf($, env), () => save({})).then(async found => (await save({ items: found.items }), found)),
       ])
       result = { items: fetched.items, ...tabs, groups, activity: notifications, capped: { ...tabs.capped, review: fetched.capped }, fetchedAt: Date.now() }

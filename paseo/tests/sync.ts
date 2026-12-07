@@ -52,6 +52,8 @@ function setup(gh: Gh, config: InboxConfig = DEFAULT_CONFIG) {
     config: async () => config,
     load: async c => files.get(key(c)),
     save: async (c, f) => void files.set(key(c), f),
+    groups: async () => [],
+    timeout: 'timed out',
     now: () => now,
     refreshMs: 600_000,
   })

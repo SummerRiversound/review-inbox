@@ -6,6 +6,7 @@ import { announce, type Notice } from './server/notify'
 import { actionsPath, LANGUAGE, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen } from './server/store'
 import { createDirect } from './server/direct'
 import { createNotes } from './server/notes'
+import { createThreads } from './server/threads'
 import { autoSettings, createAutoReview } from './server/review'
 import { findSkill } from './server/skills'
 import { summarizer } from './server/summarize'
@@ -16,7 +17,8 @@ import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { REFRESH_MS } from './shared/inbox'
 import { parseActions } from './shared/actions'
-import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc } from './shared/rpc'
+import { searchGroups } from './shared/searches'
+import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, threadRpc } from './shared/rpc'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { toView } from './shared/view'
 
@@ -29,10 +31,12 @@ export default function contribute(server: PluginServerContext) {
     const read = await settings.read()
     return read.status === 'ready' ? read.values : DEFAULT_CONFIG
   }
-  const { sync, isFetching } = createSync({ gh, env: user => ghEnv(gh, user), summarizer: env => summarizer(claudeAsk, gh, env, LANGUAGE), config, load: loadInbox, save: saveInbox, now: Date.now, refreshMs: REFRESH_MS })
+  const m = MESSAGES[LANGUAGE]
+  // The saved searches from actions.json after the built-in ones, as the drawer runs them.
+  const groups = async () => searchGroups(m, parseActions(await loadActions()).groups).groups
+  const { sync, isFetching } = createSync({ gh, env: user => ghEnv(gh, user), summarizer: env => summarizer(claudeAsk, gh, env, LANGUAGE), config, load: loadInbox, save: saveInbox, groups, timeout: m.status.timeout, now: Date.now, refreshMs: REFRESH_MS })
   // Paseo 0.18 sends device notifications; on an older host the app shows a toast instead.
   const notifications = (server as { notifications?: { send(notice: Notice): Promise<unknown> } }).notifications
-  const m = MESSAGES[LANGUAGE]
   const fetch = (force: boolean) =>
     void sync(force)
       .then(async () => {
@@ -65,6 +69,7 @@ export default function contribute(server: PluginServerContext) {
   }
   const direct = createDirect({ gh, env: user => ghEnv(gh, user), config, loadInbox, login: loginOf, language: LANGUAGE })
   const notes = createNotes({ config, loadInbox, loadNotes, saveNotes, loadHidden, saveHidden, now: Date.now })
+  const threads = createThreads({ gh, env: user => ghEnv(gh, user), config, loadInbox, hide: notes.hide, after: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer) } })
   let isStopped = false
 
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
@@ -84,7 +89,7 @@ export default function contribute(server: PluginServerContext) {
     const now = Date.now()
     const jobs = (await loadAuto(c)) ?? { jobs: {} }
     const auto = autoStates(jobs, file?.items ?? [], autoSettings(c), now)
-    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined })
+    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, ...threads.state() })
     const hasWrite = c.directActions || Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
     const login = hasWrite ? await loginOf(c).catch(() => undefined) : undefined
     return login === undefined ? view : { ...view, login }
@@ -114,6 +119,7 @@ export default function contribute(server: PluginServerContext) {
     return {}
   })
   server.handle(noteRpc, input => notes.note(input))
+  server.handle(threadRpc, async ({ id, action, undo }) => (undo ? threads.undo(id) : threads.press(id, action), {}))
   server.handle(buttonsRpc, async () => ({ path: actionsPath(), actions: parseActions(await loadActions()) }))
   server.handle(refreshRpc, async (_, { paseo }) => (keep(paseo), fetch(true), {}))
 
@@ -133,5 +139,6 @@ export default function contribute(server: PluginServerContext) {
     clearInterval(timer)
     isStopped = true
     stopSettings()
+    void threads.flush()
   }
 }

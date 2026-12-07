@@ -1,3 +1,4 @@
+import { byReason, isThreadHidden, shownThreads } from './activity'
 import { isAwayUnchanged, isHidden, isMuted, itemKey, mutedLast } from './inbox'
 import { isSnoozed, matches } from './notes'
 import type { InboxView } from './rpc'
@@ -5,7 +6,7 @@ import { isIssueHidden, isPrHidden, issueHideKey, prHideKey } from './tabs'
 import type { AutoState, InboxFile, InboxItem, IssueItem, MyPr, Note } from './types'
 
 // The fetched file as the panel reads it, with what the server alone knows beside it.
-export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean }): InboxView {
+export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors'] }): InboxView {
   const status = fetching ? 'loading' : file?.error !== undefined ? 'error' : file?.fetchedAt === undefined ? 'empty' : 'ready'
   return {
     status,
@@ -15,6 +16,10 @@ export function toView(file: InboxFile | undefined, fetching: boolean, extra: { 
     mine: file?.mine ?? [],
     issues: file?.issues ?? [],
     capped: file?.capped ?? {},
+    groups: file?.groups ?? {},
+    activity: file?.activity ?? { threads: [] },
+    settling: {},
+    settleErrors: {},
     ...extra,
   }
 }
@@ -64,6 +69,14 @@ export const counted = (view: ReviewView, now = Date.now()): InboxItem[] => {
 }
 
 export const sidebarCount = (view: ReviewView, now = Date.now()): number => counted(view, now).length
+
+// The Notifications on Browse, as the drawer shows them: none that is a card on another tab (hidden ones too) or of a reason left out, none
+// marked done until it has news, in sections by reason. `unread` is the tab's number: the unread ones not on their way to Done.
+export function notifications(view: Pick<InboxView, 'items' | 'mine' | 'issues' | 'activity' | 'hidden' | 'settling'>) {
+  const cardUrls = new Set([...view.items, ...view.mine, ...view.issues].map(c => c.url))
+  const threads = shownThreads(view.activity.threads, cardUrls).filter(t => !isThreadHidden(view.hidden, t))
+  return { sections: byReason(threads), unread: threads.filter(t => t.unread && view.settling[t.id] === undefined).length }
+}
 
 type Lists = Pick<InboxView, 'items' | 'mine' | 'issues' | 'notes'>
 

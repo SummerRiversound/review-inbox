@@ -39,6 +39,19 @@ export default function contribute(client: PluginClientContext) {
         fillComposer(composers({ agentId: agent.id })[0], d => onNewLine(d, m.prompt.addButton(path, VARIABLES.join(', '))))
       },
     }),
+    // The drawer's /review-inbox add-search: the same request for a saved search on Browse.
+    client.addCommandCenterItem({
+      id: 'add-search',
+      title: messages.message('buttons.searchCommand'),
+      icon: 'Search',
+      keywords: ['review inbox', 'saved search', 'actions.json'],
+      context: 'agent',
+      async onSelect({ agent, composers, rpc }) {
+        const { path } = await rpc(buttonsRpc, {})
+        const m = MESSAGES[pickLanguage(undefined, undefined, client.i18n.locale)]
+        fillComposer(composers({ agentId: agent.id })[0], d => onNewLine(d, m.prompt.addGroup(path)))
+      },
+    }),
     client.addSettingsScreen({ id: 'inbox', title, icon: 'Inbox', Component: InboxSettings }),
     client.addWorkspaceRowBadgeItem({ id: 'reviews', title: messages.message('link.badge'), icon: 'MessageSquare', Component: reviewBadgeItem(client) }),
   ]

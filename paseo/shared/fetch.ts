@@ -1,12 +1,14 @@
+import { ACTIVITY_LIMIT, hasNextPage, notificationsPath, pollAfter, type RawThread, splitResponse, THREAD_JQ, toThread } from './activity'
 import { BODY_CHARS } from './notes'
 import { headCommittedAt, INBOX_QUERY, itemKey, lastReviewedSha, repliesSince, requestedAt, requestedTeam, reusableSummary, searchQuery, sortItems, toDetail } from './inbox'
 import type { GqlPr, PrDetail, SearchHit, Summary } from './inbox'
 import { type MergeConfig, NO_RULE } from './axes'
-import { readPages, SEARCH_LIMIT } from './pages'
+import { isGatewayTimeout, readPages, SEARCH_LIMIT } from './pages'
 import type { Page, Pages } from './pages'
 import { AUTHORED_DAYS, REFERENCE_DAYS, REFERENCE_PAGE, REFERENCES_QUERY, referencesQuery, TAB_QUERIES, tabQueries, toIssues, toMyPrs, toReferences } from './tabs'
 import type { GqlMyPr, GqlReferenced, GqlTouched } from './tabs'
-import type { Capped, InboxFile, InboxItem, IssueItem, MyPr } from './types'
+import { type GqlHit, GROUP_HITS, GROUP_QUERY, groupQuery, toHits } from './searches'
+import type { Activity, Capped, GroupResult, InboxFile, InboxItem, IssueItem, MyPr, SearchGroup, Thread } from './types'
 
 // How the inbox is read from GitHub, the same for the mod and the Paseo plugin: each passes in how it
 // runs `gh` (and, for the review list, how it asks a model), so only the running differs.
@@ -144,4 +146,50 @@ export async function fetchInbox(
     await heartbeat()
   }
   return { items: sortItems(next), capped: found.capped }
+}
+
+// Each saved search is its own paged search, three at a time; one that fails keeps its error and leaves the others.
+// `timeout` is the words for a GitHub timeout.
+export async function fetchGroups(gh: Gh, groups: SearchGroup[], env: Record<string, string>, timeout: string): Promise<Record<string, GroupResult>> {
+  const results: Record<string, GroupResult> = {}
+  for (let i = 0; i < groups.length; i += 3) {
+    await Promise.all(
+      groups.slice(i, i + 3).map(async group => {
+        const q = groupQuery(group)
+        try {
+          const found: Pages<GqlHit> = await searchAll(gh, GROUP_QUERY, { q }, env, GROUP_HITS)
+          results[group.id] = { query: q, count: found.count ?? found.nodes.length, hits: toHits(found.nodes) }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          results[group.id] = { query: q, count: 0, hits: [], error: isGatewayTimeout(message) ? timeout : message }
+        }
+      }),
+    )
+  }
+  return results
+}
+
+// The notifications, newest first; GitHub's poll interval or an unchanged list (a 304) keeps the last ones.
+export async function fetchActivity(gh: Gh, env: Record<string, string>, prev: Activity | undefined, now: number, timeout: string): Promise<Activity> {
+  if (prev?.pollAfter !== undefined && now < prev.pollAfter) return prev
+  const threads: Thread[] = []
+  let first: Record<string, string> = {}
+  const unchanged = prev?.lastModified && !prev.error && !prev.noAccess ? ['-H', `If-Modified-Since: ${prev.lastModified}`] : []
+  try {
+    for (let page = 1; threads.length < ACTIVITY_LIMIT; page++) {
+      const { headers, body } = splitResponse(await gh(['api', '-i', ...(page === 1 ? unchanged : []), notificationsPath(page, now), '--jq', THREAD_JQ], env))
+      if (page === 1) first = headers
+      threads.push(...(JSON.parse(body || '[]') as RawThread[]).map(toThread))
+      if (!hasNextPage(headers)) break
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    // A 304 has no body, so gh's --jq fails on it before gh reports the status.
+    if (prev && unchanged.length > 0 && /HTTP 304|unexpected end of JSON input/.test(message)) return prev
+    if (/HTTP 40[34]/.test(message)) return { threads: [], noAccess: true }
+    return { threads: prev?.threads ?? [], error: isGatewayTimeout(message) ? timeout : message }
+  }
+  const lastModified = first['last-modified']
+  const after = pollAfter(first, now)
+  return { threads: threads.slice(0, ACTIVITY_LIMIT), ...(lastModified ? { lastModified } : {}), ...(after ? { pollAfter: after } : {}) }
 }

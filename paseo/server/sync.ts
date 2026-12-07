@@ -1,7 +1,8 @@
-import { fetchInbox, fetchTabs, type Gh, type Save, type Summarizer } from '../shared/fetch'
+import { fetchActivity, fetchGroups, fetchInbox, fetchTabs, type Gh, type Save, type Summarizer } from '../shared/fetch'
 import { RETRY_MS, shouldFetch } from '../shared/inbox'
+import { resultOf } from '../shared/searches'
 import type { InboxConfig } from '../shared/settings'
-import type { InboxFile } from '../shared/types'
+import type { InboxFile, SearchGroup } from '../shared/types'
 
 export type SyncDeps = {
   gh: Gh
@@ -11,6 +12,10 @@ export type SyncDeps = {
   config: () => Promise<InboxConfig>
   load: (config: InboxConfig) => Promise<InboxFile | undefined>
   save: (config: InboxConfig, file: InboxFile) => Promise<void>
+  // The saved searches to run, built-in and mine, read at each fetch so an edit to actions.json counts.
+  groups: () => Promise<SearchGroup[]>
+  // The words a saved search or the notifications keep for a GitHub timeout.
+  timeout: string
   now: () => number
   refreshMs: number
 }
@@ -22,7 +27,10 @@ export function createSync(deps: SyncDeps) {
   const run = async (force: boolean) => {
     const config = await deps.config()
     const file = (await deps.load(config)) ?? { items: [] }
-    if (!shouldFetch(file, deps.now(), force, deps.refreshMs)) return
+    const groups = await deps.groups()
+    // A saved search added or edited since the last fetch has nothing to show yet, so it is fetched now, as the drawer does when it opens.
+    const isNewGroup = file.fetchedAt !== undefined && file.retryAt === undefined && groups.some(g => !resultOf(g, file.groups ?? {}))
+    if (!shouldFetch(file, deps.now(), force, deps.refreshMs) && !isNewGroup) return
 
     // Each list is written as it arrives; writes go in order, and none after the fetch ends.
     let partial: InboxFile = file
@@ -39,11 +47,13 @@ export function createSync(deps: SyncDeps) {
     let result: InboxFile
     try {
       const env = await deps.env(config.githubUser)
-      const [tabs, fetched] = await Promise.all([
+      const [tabs, found, activity, fetched] = await Promise.all([
         fetchTabs(deps.gh, config.scope, env, file.issues ?? [], save, { approver: config.approver, doorLabel: config.doorLabel }),
+        fetchGroups(deps.gh, groups, env, deps.timeout).then(async found => (await save({ groups: found }), found)),
+        fetchActivity(deps.gh, env, file.activity, deps.now(), deps.timeout).then(async found => (await save({ activity: found }), found)),
         fetchInbox(deps.gh, [config.scope, config.reviewScope], env, file.items, deps.summarizer(env), () => save({})).then(async found => (await save({ items: found.items }), found)),
       ])
-      result = { ...file, items: fetched.items, ...tabs, capped: { ...tabs.capped, review: fetched.capped }, fetchedAt: deps.now() }
+      result = { ...file, items: fetched.items, ...tabs, groups: found, activity, capped: { ...tabs.capped, review: fetched.capped }, fetchedAt: deps.now() }
       delete result.retryAt
       delete result.error
     } catch (error) {
