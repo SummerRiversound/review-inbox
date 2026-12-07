@@ -11,7 +11,8 @@ export type StyleDeps = {
   load: (config: InboxConfig) => Promise<StyleFile | undefined>
   save: (config: InboxConfig, file: StyleFile) => Promise<void>
   now: () => number
-  language: Language
+  // The language setting as read on this machine, which the description is written in.
+  language: (config: InboxConfig) => Language
 }
 
 // The drawer's refreshStyle, run after a fetch that read the lists whole: once a week it reads my own comments on the PRs I recently
@@ -27,7 +28,7 @@ export const createStyle = (deps: StyleDeps) => async (config: InboxConfig, env:
     const samples = styleSamples(reviewed.nodes, reviewed.login ?? '')
     const prompt = stylePrompt(samples)
     if (prompt === undefined) return await deps.save(config, { rules: STYLE_RULES, checkedAt: deps.now(), samples: samples.length })
-    const reply = await deps.ask(styleRules(deps.language), prompt)
+    const reply = await deps.ask(styleRules(deps.language(config)), prompt)
     const profile = reply === null ? undefined : parseStyle(reply)
     if (profile === undefined) throw new Error(reply === null ? 'no answer' : 'empty reply')
     await deps.save(config, { profile, rules: STYLE_RULES, checkedAt: deps.now(), samples: samples.length })

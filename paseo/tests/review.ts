@@ -77,7 +77,7 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
     reviewer,
     skill: async name => (name === 'review-playbook' ? playbook : undefined),
     now: () => now,
-    language: 'en',
+    language: () => 'en',
     announce: async (item, text) => void told.push(`${text} · ${item.repo} #${item.number}`),
     ...extra,
   })

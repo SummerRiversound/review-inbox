@@ -84,3 +84,21 @@ test('the last close of the inbox is kept per account and scope, and reads as 0 
     await rm(home, { recursive: true, force: true })
   }
 })
+
+test('the language setting picks what summaries and reviews are written in, and each language keeps its own lists', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'review-inbox-store-'))
+  const before = process.env.PASEO_HOME
+  process.env.PASEO_HOME = home
+  try {
+    const { languageOf, loadInbox, saveInbox } = await import('../server/store')
+    assert.equal(languageOf({ language: 'ja' }), 'ja')
+    assert.equal(languageOf({ language: 'pt-BR' }), 'pt-BR')
+    await saveInbox({ ...DEFAULT_CONFIG, language: 'ko' }, { items: [], fetchedAt: 1 })
+    assert.equal((await loadInbox({ ...DEFAULT_CONFIG, language: 'ko' }))?.fetchedAt, 1)
+    assert.equal(await loadInbox({ ...DEFAULT_CONFIG, language: 'de' }), undefined)
+  } finally {
+    if (before === undefined) delete process.env.PASEO_HOME
+    else process.env.PASEO_HOME = before
+    await rm(home, { recursive: true, force: true })
+  }
+})

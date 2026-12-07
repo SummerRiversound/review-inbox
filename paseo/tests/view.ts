@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { issueHide, prHide } from '../shared/tabs'
 import type { InboxItem, IssueItem, MyPr } from '../shared/types'
-import { postedOf, reviewGroups, sidebarCount, workGroups } from '../shared/view'
+import { postedOf, reviewGroups, counted, workGroups } from '../shared/view'
 import { bandFocus, parseSeverityNames, topFindings } from '../shared/autoreview'
 import { MESSAGES } from '../shared/i18n'
 import { autoLine, focusLine } from '../shared/autoline'
@@ -21,7 +21,7 @@ test('review requests group as the mod groups them, and a hidden one stays out u
   const g = reviewGroups({ items, hidden, notes: {}, unchanged: 'show' })
   assert.deepEqual([g.direct, g.team, g.drafts].map(list => list.map(i => i.number)), [[1], [2], [3]])
   assert.deepEqual(g.hidden, ['o/r#4'])
-  assert.equal(sidebarCount({ items, hidden, notes: {}, unchanged: 'show' }), 2)
+  assert.equal(counted({ items, hidden, notes: {}, unchanged: 'show' }).length, 2)
   assert.deepEqual(reviewGroups({ items: [item(4, { headSha: 'new' })], hidden, notes: {}, unchanged: 'show' }).direct.map(i => i.number), [4])
 })
 
@@ -30,13 +30,13 @@ test('a request again on the commit I reviewed is counted under show, listed las
   const items = [unchanged, item(2)]
   const at = (unchanged: 'show' | 'quiet' | 'hide') => ({ items, hidden: {}, notes: {}, unchanged })
   assert.deepEqual(reviewGroups(at('show')).direct.map(i => i.number), [1, 2])
-  assert.equal(sidebarCount(at('show')), 2)
+  assert.equal(counted(at('show')).length, 2)
   assert.deepEqual(reviewGroups(at('quiet')).direct.map(i => i.number), [2, 1])
-  assert.equal(sidebarCount(at('quiet')), 1)
+  assert.equal(counted(at('quiet')).length, 1)
   // Away until a new commit, and not among the cards Show hidden brings back, since that clears my own hides only.
   assert.deepEqual(reviewGroups(at('hide')).direct.map(i => i.number), [2])
   assert.deepEqual(reviewGroups(at('hide')).hidden, [])
-  assert.equal(sidebarCount(at('hide')), 1)
+  assert.equal(counted(at('hide')).length, 1)
   assert.deepEqual(reviewGroups({ ...at('hide'), items: [{ ...unchanged, headSha: 'h9' }] }).direct.map(i => i.number), [1])
 })
 

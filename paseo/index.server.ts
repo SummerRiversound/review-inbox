@@ -6,7 +6,7 @@ import { paseoReviewer } from './server/agent'
 import { gh, ghEnv, git } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { createAnnouncer, type Notice } from './server/notify'
-import { actionsPath, LANGUAGE, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, loadStyle, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown, saveStyle } from './server/store'
+import { actionsPath, languageOf, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, loadStyle, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown, saveStyle } from './server/store'
 import { createDirect } from './server/direct'
 import { createNotes } from './server/notes'
 import { createThreads } from './server/threads'
@@ -38,15 +38,16 @@ export default function contribute(server: PluginServerContext) {
     const read = await settings.read()
     return read.status === 'ready' ? read.values : DEFAULT_CONFIG
   }
-  const m = MESSAGES[LANGUAGE]
-  // The saved searches from actions.json after the built-in ones, as the drawer runs them.
-  const groups = async () => searchGroups(m, parseActions(await loadActions()).groups).groups
+  // The words the server writes, in the language setting's language, as the drawer has one language for everything.
+  const mOf = (c: InboxConfig) => MESSAGES[languageOf(c)]
+  // The saved searches from actions.json after the built-in ones, as the drawer runs them; their names are the panel's to draw.
+  const groups = async () => searchGroups(MESSAGES.en, parseActions(await loadActions()).groups).groups
   // Once a week, after a fetch that read the lists whole, my own review comments teach the auto reviewer how I sound, as the drawer learns it.
-  const learnStyle = createStyle({ gh, ask: claudeAsk, load: loadStyle, save: saveStyle, now: Date.now, language: LANGUAGE })
-  const { sync, isFetching } = createSync({ gh, env: user => ghEnv(gh, user), summarizer: env => summarizer(claudeAsk, gh, env, LANGUAGE), config, load: loadInbox, save: saveInbox, groups, timeout: m.status.timeout, now: Date.now, after: learnStyle })
+  const learnStyle = createStyle({ gh, ask: claudeAsk, load: loadStyle, save: saveStyle, now: Date.now, language: languageOf })
+  const { sync, isFetching } = createSync({ gh, env: user => ghEnv(gh, user), summarizer: (env, c) => summarizer(claudeAsk, gh, env, languageOf(c)), config, load: loadInbox, save: saveInbox, groups, timeout: c => mOf(c).status.timeout, now: Date.now, after: learnStyle })
   // Paseo 0.18 sends device notifications; on an older host the app shows a toast instead.
   const notifications = (server as { notifications?: { send(notice: Notice): Promise<unknown> } }).notifications
-  const announcer = notifications && createAnnouncer({ shown: { load: loadShown, save: saveShown }, notes: loadNotes, send: n => notifications.send(n), m, now: Date.now })
+  const announcer = notifications && createAnnouncer({ shown: { load: loadShown, save: saveShown }, notes: loadNotes, send: n => notifications.send(n), m: mOf, now: Date.now })
   const fetch = (force: boolean) =>
     void sync(force)
       .then(async () => {
@@ -60,7 +61,7 @@ export default function contribute(server: PluginServerContext) {
   // shortcut: auto review waits for the first RPC or hook after the plugin starts; Paseo in use always sends one.
   let api: PluginHandlerContext['paseo'] | undefined
   const keep = (paseo: PluginHandlerContext['paseo']) => void (api ??= paseo)
-  const review = createAutoReview({ gh, git, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE, style: async c => learnedStyle(await loadStyle(c)), ...(announcer ? { announce: announcer.reviewed } : {}) })
+  const review = createAutoReview({ gh, git, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: languageOf, style: async c => learnedStyle(await loadStyle(c)), ...(announcer ? { announce: announcer.reviewed } : {}) })
   const startReview = () => void review.tick().catch(error => console.error('[review-inbox] auto review failed:', error))
   const tick = () => {
     fetch(false)
@@ -77,7 +78,7 @@ export default function contribute(server: PluginServerContext) {
     }
     return login
   }
-  const direct = createDirect({ gh, env: user => ghEnv(gh, user), config, loadInbox, login: loginOf, language: LANGUAGE })
+  const direct = createDirect({ gh, env: user => ghEnv(gh, user), config, loadInbox, login: loginOf, language: languageOf })
   const notes = createNotes({ config, loadInbox, loadNotes, saveNotes, loadHidden, saveHidden, now: Date.now })
   const threads = createThreads({ gh, env: user => ghEnv(gh, user), config, loadInbox, hide: notes.hide, after: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer) } })
   let isStopped = false
@@ -112,7 +113,7 @@ export default function contribute(server: PluginServerContext) {
     // The repoPaths setting read where the folders are: on the daemon machine, with its home for ~.
     const repos = [...new Set([...(file?.items ?? []), ...(file?.mine ?? []), ...(file?.issues ?? [])].map(card => card.repo))]
     const folders = repoFolders(repos, c.repoPaths, homedir(), existsSync)
-    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), posted: postedOf(jobs), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, seenAt: await loadSeen(c), folders, ...threads.state() })
+    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), posted: postedOf(jobs), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, seenAt: await loadSeen(c), folders, home: homedir(), ...threads.state() })
     const hasWrite = c.directActions || Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
     const login = hasWrite ? await loginOf(c).catch(() => undefined) : undefined
     return login === undefined ? view : { ...view, login }

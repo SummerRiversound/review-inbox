@@ -3,75 +3,37 @@ import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsRow, Sett
 import { useState } from 'react'
 import { Text } from 'react-native'
 import { builtInButtons, crowdedScopes, errorText, mergeById, VARIABLES } from '../shared/actions'
-import { type InboxConfig, inboxSettings } from '../shared/settings'
+import type { Language } from '../shared/i18n'
+import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, REVIEWERS, SETTLE_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
 import { onNewLine, useFill } from './fill'
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
 
-// A whole number of 0 or more; empty is `empty`, anything else undefined.
-const wholeOr = <T,>(text: string, empty: T): number | T | undefined => {
-  if (text.trim() === '') return empty
-  const n = Number(text)
-  return Number.isInteger(n) && n >= 0 ? n : undefined
-}
+// The languages by their own names, as the panel's language list reads.
+const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ko: '한국어', ja: '日本語', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français' }
+type TextKey = 'scope' | 'reviewScope' | 'defaultSearch' | 'githubUser' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel' | 'reviewSkill' | 'repoPaths'
 
-// The mod's refreshMinutes choices.
-const REFRESH = ['5', '10', '15', '30', '60']
-
-// The mod's autoReviewMaxTurns choices.
-const TURNS = ['40', '60', '80', '120']
-
+// As the drawer's /config: a choice or a switch applies at once. A text field waits for Save, as Paseo's field reports each keystroke and
+// a half-typed scope or account would start a fetch of its own.
 export function InboxSettings({ theme }: PluginSurfaceProps) {
   const { m, t } = useMessages()
   const state = useSettings(inboxSettings)
   const fill = useFill()
-  const [draft, setDraft] = useState<Partial<Record<keyof InboxConfig, string | boolean>>>({})
+  const [draft, setDraft] = useState<Partial<Record<TextKey, string>>>({})
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
   const v = state.values
-  const text = (key: 'scope' | 'reviewScope' | 'defaultSearch' | 'githubUser' | 'reviewer' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel' | 'reviewSkill' | 'repoPaths') => String(draft[key] ?? v[key]).trim()
-  const daily = wholeOr(String(draft.daily ?? v.daily ?? ''), null)
-  const settle = wholeOr(String(draft.settleMinutes ?? v.settleMinutes), 0)
-  const flag = (key: 'autoReview' | 'verify' | 'large' | 'backlog' | 'directActions') => (draft[key] === undefined ? v[key] : draft[key] === true)
-  const post = (draft.post ?? v.post) as InboxConfig['post']
-  const unchanged = (draft.unchangedRerequests ?? v.unchangedRerequests) as InboxConfig['unchangedRerequests']
-  const turns = String(draft.maxTurns ?? v.maxTurns)
-  const tools = (draft.tools ?? v.tools) as InboxConfig['tools']
-  const refresh = String(draft.refreshMinutes ?? v.refreshMinutes)
-  const motion = (draft.motion ?? v.motion) as InboxConfig['motion']
-  const next: InboxConfig | undefined =
-    daily === undefined || settle === undefined
-      ? undefined
-      : {
-          scope: text('scope'),
-          reviewScope: text('reviewScope'),
-          defaultSearch: text('defaultSearch'),
-          githubUser: text('githubUser'),
-          autoReview: flag('autoReview'),
-          reviewer: text('reviewer') || v.reviewer,
-          daily,
-          settleMinutes: settle,
-          skills: text('skills'),
-          post,
-          verify: flag('verify'),
-          instructions: text('instructions'),
-          severityNames: text('severityNames'),
-          large: flag('large'),
-          backlog: flag('backlog'),
-          maxTurns: Number(turns),
-          tools,
-          unchangedRerequests: unchanged,
-          approver: text('approver'),
-          doorLabel: text('doorLabel'),
-          reviewSkill: text('reviewSkill'),
-          directActions: flag('directActions'),
-          refreshMinutes: Number(refresh),
-          repoPaths: text('repoPaths'),
-          motion,
-          hidden: v.hidden,
-        }
-  const set = (key: keyof InboxConfig) => (value: string | boolean) => setDraft(d => ({ ...d, [key]: value }))
+  const text = (key: TextKey) => (draft[key] ?? v[key]).trim()
+  const next: InboxConfig = { ...v, ...Object.fromEntries((Object.keys(draft) as TextKey[]).map(key => [key, text(key)])) }
+  const set = (key: TextKey) => (value: string) => setDraft(d => ({ ...d, [key]: value }))
+  const apply = <K extends keyof InboxConfig>(key: K) => (value: InboxConfig[K]) => void state.save({ ...v, [key]: value }, state.revision)
+  // A choice as the drawer's select shows it: the default marked so.
+  const options = <T,>(choices: readonly T[], fallback: T, label: (value: T) => string = String) =>
+    choices.map(value => ({ value: String(value), label: value === fallback ? m.auto.byDefault(label(value)) : label(value) }))
+  const number = (key: 'refreshMinutes' | 'settleMinutes' | 'maxTurns') => (value: string) => apply(key)(Number(value))
+  const flag = (key: 'autoReview' | 'verify' | 'large' | 'backlog' | 'directActions') => (value: boolean) => apply(key)(value)
+  const reviewerName = (path: string) => Object.entries(REVIEWERS).find(([, p]) => p === path)?.[0] ?? path
   return (
     <>
       <SettingsSection title={t('settings.title')}>
@@ -83,78 +45,91 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
           <SettingsSelect
             label={t('settings.refreshMinutes')}
             hint={t('settings.refreshMinutesHint')}
-            value={refresh}
-            options={[...new Set([...REFRESH, String(v.refreshMinutes)])].map(value => ({ value, label: value }))}
-            onValueChange={set('refreshMinutes')}
+            value={String(v.refreshMinutes)}
+            options={options(REFRESH_CHOICES, DEFAULT_CONFIG.refreshMinutes)}
+            onValueChange={number('refreshMinutes')}
           />
           <SettingsInput label={t('settings.repoPaths')} hint={t('settings.repoPathsHint')} initialValue={v.repoPaths} placeholder="my-org/*=~/code/*" onChangeText={set('repoPaths')} />
           <SettingsSelect
             label={t('settings.unchanged')}
             hint={t('settings.unchangedHint')}
-            value={unchanged}
+            value={v.unchangedRerequests}
             options={[
               { value: 'show', label: t('settings.unchangedShow') },
               { value: 'quiet', label: t('settings.unchangedQuiet') },
               { value: 'hide', label: t('settings.unchangedHide') },
             ]}
-            onValueChange={set('unchangedRerequests')}
+            onValueChange={apply('unchangedRerequests')}
           />
           <SettingsInput label={t('settings.approver')} hint={t('settings.approverHint')} initialValue={v.approver} onChangeText={set('approver')} />
           <SettingsInput label={t('settings.doorLabel')} hint={t('settings.doorLabelHint')} initialValue={v.doorLabel} placeholder="Door:" onChangeText={set('doorLabel')} />
           <SettingsInput label={t('settings.reviewSkill')} hint={t('settings.reviewSkillHint')} initialValue={v.reviewSkill} placeholder="my-review" onChangeText={set('reviewSkill')} />
-          <SettingsSwitch label={t('settings.directActions')} hint={t('settings.directActionsHint')} value={flag('directActions')} onValueChange={set('directActions')} />
+          <SettingsSwitch label={t('settings.directActions')} hint={t('settings.directActionsHint')} value={v.directActions} onValueChange={flag('directActions')} />
+          <SettingsSelect
+            label={t('settings.language')}
+            hint={t('settings.languageHint')}
+            value={v.language}
+            options={options(LANGUAGE_CHOICES, DEFAULT_CONFIG.language, value => (value === 'auto' ? value : LANGUAGE_NAMES[value]))}
+            onValueChange={apply('language')}
+          />
           <SettingsSelect
             label={t('settings.motion')}
             hint={t('settings.motionHint')}
-            value={motion}
+            value={v.motion}
             options={[
               { value: 'auto', label: t('settings.motionAuto') },
               { value: 'off', label: t('settings.motionOff') },
             ]}
-            onValueChange={set('motion')}
+            onValueChange={apply('motion')}
           />
         </SettingsCard>
       </SettingsSection>
       <ButtonsSection />
       <SettingsSection title={t('settings.auto')}>
         <SettingsCard>
-          <SettingsSwitch label={t('settings.autoOn')} hint={t('settings.autoHint')} value={flag('autoReview')} onValueChange={set('autoReview')} />
-          <SettingsInput label={t('settings.reviewer')} hint={t('settings.reviewerHint')} initialValue={v.reviewer} onChangeText={set('reviewer')} />
-          <SettingsInput label={t('settings.daily')} hint={t('settings.dailyHint')} error={daily === undefined ? t('settings.invalidNumber') : null} initialValue={v.daily === null ? '' : String(v.daily)} onChangeText={set('daily')} />
-          <SettingsInput label={t('settings.settle')} hint={t('settings.settleHint')} error={settle === undefined ? t('settings.invalidNumber') : null} initialValue={String(v.settleMinutes)} onChangeText={set('settleMinutes')} />
+          <SettingsSwitch label={t('settings.autoOn')} hint={t('settings.autoHint')} value={v.autoReview} onValueChange={flag('autoReview')} />
+          <SettingsSelect label={t('settings.reviewer')} hint={m.auto.settingHelp.autoReviewModel} value={v.reviewer} options={options(Object.values(REVIEWERS), DEFAULT_CONFIG.reviewer, reviewerName)} onValueChange={apply('reviewer')} />
+          <SettingsSelect
+            label={t('settings.daily')}
+            hint={m.auto.settingHelp.autoReviewDaily}
+            value={String(v.daily)}
+            options={options(DAILY_CHOICES, DEFAULT_CONFIG.daily, value => (value === null ? t('status.noLimit') : String(value)))}
+            onValueChange={value => apply('daily')(value === 'null' ? null : Number(value))}
+          />
+          <SettingsSelect label={t('settings.settle')} hint={t('settings.settleHint')} value={String(v.settleMinutes)} options={options(SETTLE_CHOICES, DEFAULT_CONFIG.settleMinutes)} onValueChange={number('settleMinutes')} />
           <SettingsInput label={t('settings.skills')} hint={t('settings.skillsHint')} initialValue={v.skills} onChangeText={set('skills')} />
           <SettingsSelect
             label={t('settings.post')}
             hint={t('settings.postHint')}
-            value={post}
+            value={v.post}
             options={[
               { value: 'pending', label: t('settings.postPending') },
               { value: 'comment', label: t('settings.postComment') },
               { value: 'verdict', label: t('settings.postVerdict') },
             ]}
-            onValueChange={set('post')}
+            onValueChange={apply('post')}
           />
-          <SettingsSwitch label={t('settings.verify')} hint={t('settings.verifyHint')} value={flag('verify')} onValueChange={set('verify')} />
+          <SettingsSwitch label={t('settings.verify')} hint={t('settings.verifyHint')} value={v.verify} onValueChange={flag('verify')} />
           <SettingsInput label={t('settings.instructions')} hint={t('settings.instructionsHint')} initialValue={v.instructions} onChangeText={set('instructions')} />
           <SettingsInput label={t('settings.severityNames')} hint={t('settings.severityNamesHint')} initialValue={v.severityNames} onChangeText={set('severityNames')} />
-          <SettingsSwitch label={m.auto.settingNames.autoReviewLarge} hint={m.auto.settingHelp.autoReviewLarge} value={flag('large')} onValueChange={set('large')} />
-          <SettingsSwitch label={m.auto.settingNames.autoReviewBacklog} hint={m.auto.settingHelp.autoReviewBacklog} value={flag('backlog')} onValueChange={set('backlog')} />
+          <SettingsSwitch label={m.auto.settingNames.autoReviewLarge} hint={m.auto.settingHelp.autoReviewLarge} value={v.large} onValueChange={flag('large')} />
+          <SettingsSwitch label={m.auto.settingNames.autoReviewBacklog} hint={m.auto.settingHelp.autoReviewBacklog} value={v.backlog} onValueChange={flag('backlog')} />
           <SettingsSelect
             label={m.auto.settingNames.autoReviewMaxTurns}
             hint={m.auto.settingHelp.autoReviewMaxTurns}
-            value={turns}
-            options={[...new Set([...TURNS, String(v.maxTurns)])].map(value => ({ value, label: value }))}
-            onValueChange={set('maxTurns')}
+            value={String(v.maxTurns)}
+            options={options(TURN_CHOICES, DEFAULT_CONFIG.maxTurns)}
+            onValueChange={number('maxTurns')}
           />
           <SettingsSelect
             label={m.auto.settingNames.autoReviewTools}
             hint={t('settings.toolsHint')}
-            value={tools}
+            value={v.tools}
             options={[
               { value: 'read', label: t('settings.toolsRead') },
               { value: 'all', label: t('settings.toolsAll') },
             ]}
-            onValueChange={set('tools')}
+            onValueChange={apply('tools')}
           />
           {/* The drawer's Set up with Claude: the agent on screen goes through these settings with me and saves what I choose. */}
           <SettingsAction label={m.auto.setupWithClaude} hint={t('auto.setupHint')} actionLabel={t('auto.setupAction')} onPress={() => fill(d => onNewLine(d, m.prompt.autoSetup(SETTING_TOOLS.list, SETTING_TOOLS.set)))} />
@@ -162,10 +137,11 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
       </SettingsSection>
       <SettingsAction
         label=""
+        hint={t('settings.saveHint')}
         actionLabel={t('settings.save')}
         error={state.saveError}
-        disabled={state.saving || next === undefined || JSON.stringify(next) === JSON.stringify(v)}
-        onPress={() => next && void state.save(next, state.revision).then(ok => ok && setDraft({}))}
+        disabled={state.saving || JSON.stringify(next) === JSON.stringify(v)}
+        onPress={() => void state.save(next, state.revision).then(ok => ok && setDraft({}))}
       />
     </>
   )

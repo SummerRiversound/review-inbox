@@ -24,7 +24,7 @@ function setup(over: { file?: StyleFile; comments?: number; reply?: string | nul
     load: async () => file,
     save: async (_, next) => void (file = next),
     now: () => NOW,
-    language: 'en',
+    language: () => 'en',
   })
   return { run: () => learn({ ...DEFAULT_CONFIG, autoReview: true, scope: 'org:acme', ...over.config }, {}), searches, asked, file: () => file }
 }

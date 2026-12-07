@@ -39,6 +39,8 @@ export const inboxView = z.object({
   seenAt: z.number(),
   // Each listed repository's folder on the daemon machine by the repoPaths setting, null when the folder named is not there.
   folders: z.record(z.string(), z.string().nullable()),
+  // The daemon machine's home folder, which a folder beside a card's button is named from as ~.
+  home: z.string(),
   // The gh login a card's write goes out as, named on its confirm row; absent until read, or while no card has a write to offer.
   login: z.string().optional(),
 })
