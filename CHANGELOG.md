@@ -2,6 +2,13 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.40.0 — 2026-12-07
+
+### Changed
+
+- In the desktop app and VS Code each list is a framed group and each card a row of its repository, state and title, as in the Paseo panel. A press on the row opens the rest of the card, one card at a time. The terminal draws as before.
+- The number beside the My work tab counts your open PRs only. Issues assigned to you or mentioning you no longer add to it, and the Paseo panel no longer counts the issues that reference your work, so both show the same number.
+
 ## 0.39.2 — 2026-12-04
 
 ### Fixed
