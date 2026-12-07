@@ -1,6 +1,6 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { autoRpc, directRpc, hideRpc, inboxRpc, refreshRpc } from '../shared/rpc'
+import { autoRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -18,11 +18,18 @@ export const useRefresh = () => {
   return useMutation({ mutationFn: () => refresh({}), onSuccess: () => client.invalidateQueries({ queryKey: KEY }) })
 }
 
-// Hides one card, or with no key shows every hidden card again; the lists are read again at once.
+// Hides one card, or with `show` brings back the cards named; the lists are read again at once.
 export const useHide = () => {
   const hide = useRpc(hideRpc)
   const client = useQueryClient()
-  return useMutation({ mutationFn: (input: { key?: string; value?: string }) => hide(input), onSuccess: () => client.invalidateQueries({ queryKey: KEY }) })
+  return useMutation({ mutationFn: (input: Parameters<typeof hide>[0]) => hide(input), onSuccess: () => client.invalidateQueries({ queryKey: KEY }) })
+}
+
+// Saves, snoozes or clears a card's note; the lists are read again at once, so the card shows it or goes away.
+export const useNote = () => {
+  const note = useRpc(noteRpc)
+  const client = useQueryClient()
+  return useMutation({ mutationFn: (input: Parameters<typeof note>[0]) => note(input), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
 }
 
 // A press on a card's auto review; the lists are read again at once, so the card shows the job's new state.

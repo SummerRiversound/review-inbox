@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
 import type { InboxFile } from '../shared/types'
 import { reviewGroups, toView, workGroups } from '../shared/view'
 
-const NONE = { auto: {}, hidden: {}, unchanged: 'show' as const, notifies: false }
+const NONE = { auto: {}, hidden: {}, notes: {}, unchanged: 'show' as const, notifies: false }
 import { ghEnv } from '../server/gh'
 import { createSync } from '../server/sync'
 

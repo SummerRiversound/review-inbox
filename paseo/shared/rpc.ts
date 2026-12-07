@@ -1,6 +1,6 @@
 import { defineRpc } from '@getpaseo/plugin'
 import { z } from 'zod'
-import type { AutoState, Capped, InboxItem, IssueItem, MyPr } from './types'
+import type { AutoState, Capped, InboxItem, IssueItem, MyPr, Note } from './types'
 
 // The fetched lists as the mod keeps them: the panel draws them with the mod's own rules from ./shared.
 // They come from this plugin's own server, so they are typed here and not checked field by field.
@@ -19,6 +19,8 @@ export const inboxView = z.object({
   autoToday: z.number().optional(),
   // What I hid, by hide key, until the card changes.
   hidden: z.record(z.string(), z.string()),
+  // My notes and snoozes, by the same key as a hide.
+  notes: z.custom<Record<string, Note>>(),
   // The unchangedRerequests setting: what a request again on the very commit I reviewed does.
   unchanged: z.enum(['show', 'quiet', 'hide']),
   // The server sends a device notification for each new request; without it the app shows a toast.
@@ -34,8 +36,20 @@ export const inboxRpc = defineRpc({ name: 'inbox.read', input: z.object({}), out
 // Fetch now instead of at the next interval; returns at once, the panel sees the fetch through inbox.read.
 export const refreshRpc = defineRpc({ name: 'inbox.refresh', input: z.object({}), output: z.object({}) })
 
-// Hides one card under its hide key and value (the mod's rule for its kind); no key shows every hidden card again.
-export const hideRpc = defineRpc({ name: 'inbox.hide', input: z.object({ key: z.string().optional(), value: z.string().optional() }), output: z.object({}) })
+// Hides one card under its hide key and value (the mod's rule for its kind); `show` instead brings back those cards, ending their hides and snoozes.
+export const hideRpc = defineRpc({
+  name: 'inbox.hide',
+  input: z.object({ key: z.string().optional(), value: z.string().optional(), show: z.array(z.string()).optional() }),
+  output: z.object({}),
+})
+
+// A card's note, by its hide key: `text` saved, keeping a snooze already set; `until` snoozes the card to that time or its news; `clear` drops
+// note and snooze. `ok` is false when the notes cannot be read, or the card to snooze has left the lists.
+export const noteRpc = defineRpc({
+  name: 'inbox.note',
+  input: z.object({ key: z.string(), text: z.string().optional(), until: z.number().int().positive().optional(), clear: z.boolean().optional() }),
+  output: z.object({ ok: z.boolean() }),
+})
 
 // A press on a review card's auto review: a post, Discard or Review again of my pending review, or `run` for Try again and a start by hand.
 // `sha` is the head the card showed; the server refuses the press when the PR or the job has moved on since. `message` says how it went.
