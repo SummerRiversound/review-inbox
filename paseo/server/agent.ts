@@ -60,13 +60,19 @@ export function allows(request: { name: string; input?: Record<string, unknown> 
   return false
 }
 
-// How a Claude reviewer is started, so its limits hold before any tool runs: Claude Code's restricted mode drops
-// the person's settings files (their allow rules, hooks and plugins), refuses bypass and keeps file tools in the
-// working folder; only Read, Grep and Glob exist, no MCP server but Paseo's own carries the submit tool, and the
-// mode is Always Ask whatever the person's default is.
+// How a Claude reviewer is started, so its limits hold before any tool runs: no setting source drops the person's
+// settings files (their allow rules, hooks and plugins), file tools refuse reads outside the working folder, only
+// Read, Grep and Glob exist, no MCP server but Paseo's own carries the submit tool, and the mode is Always Ask
+// whatever the person's default is. Not Claude Code's --restricted: Paseo always launches Claude with bypass allowed,
+// and restricted mode exits at once on that.
 export const LOCKED = {
   modeId: 'default',
-  options: { disallowedTools: HIDDEN, extraArgs: { restricted: null, 'strict-mcp-config': null, tools: 'Read,Grep,Glob' } },
+  options: {
+    disallowedTools: HIDDEN,
+    settingSources: [],
+    settings: { permissions: { blockFileToolReadsOutsideWorkingDirectories: true } },
+    extraArgs: { 'strict-mcp-config': null, tools: 'Read,Grep,Glob' },
+  },
 } as const
 // Another provider cannot be held to the run folder before its tools run, so auto review refuses it.
 export const ONLY_CLAUDE = 'auto review runs only on a Claude model in Paseo, where its tools can be held to the run folder; pick one in the auto review settings'
@@ -84,7 +90,7 @@ export const paseoReviewer =
     waiting.set(name, slot)
     try {
       const agent = await api.agents.create({
-        config: { provider: run.provider, systemPrompt: run.system, modeId: LOCKED.modeId, options: { disallowedTools: [...LOCKED.options.disallowedTools], extraArgs: { ...LOCKED.options.extraArgs } } },
+        config: { provider: run.provider, systemPrompt: run.system, modeId: LOCKED.modeId, options: { disallowedTools: [...LOCKED.options.disallowedTools], settingSources: [...LOCKED.options.settingSources], settings: { permissions: { ...LOCKED.options.settings.permissions } }, extraArgs: { ...LOCKED.options.extraArgs } } },
         cwd: run.folder,
         title: run.title,
         prompt: run.prompt,
