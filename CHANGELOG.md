@@ -2,6 +2,16 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.41.0 — 2026-12-07
+
+### Changed
+
+- In a Claude Code session that Paseo opened, the mod no longer offers its `auto_review_settings` and `set_auto_review_setting` tools. The Paseo plugin gives that agent its own two, which change the settings Paseo's auto review reads; the mod's would have changed `/config`, which Paseo never reads. Everywhere else they work as before.
+
+### Fixed
+
+- Review request cards show their labels and comment count under `Labels and comments`. The fetch asked GitHub for both and then dropped them.
+
 ## 0.40.1 — 2026-12-07
 
 ### Fixed
