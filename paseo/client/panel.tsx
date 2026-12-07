@@ -1,5 +1,5 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useSettings, useTabState } from '@getpaseo/plugin/client'
+import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
 import { Icon, Loading, useToast } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
@@ -10,24 +10,27 @@ import { severityCounts } from '../shared/autoreview'
 import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, directOffer, isAutoAction, mergePrompt, needsConfirm } from '../shared/direct'
 import { UNDO_MS } from '../shared/activity'
 import { GH_MISSING } from '../shared/fetch'
-import { ageColor, isUnchangedRerequest, itemKey, parseReviewSkill, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
+import { ageColor, detailsText, isUnchangedRerequest, itemKey, parseReviewSkill, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
+import { isRepoAt, type Workspace, workspacesOn } from '../shared/link'
+import { placeIn } from '../shared/sessions'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
-import type { Actions, AutoState, ButtonScope, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, SearchGroup, Thread } from '../shared/types'
-import { awayTests, cardKey, focusTab, notifications, reviewGroups, search, workGroups } from '../shared/view'
+import type { Actions, AutoState, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, SearchGroup, Thread } from '../shared/types'
+import { awayTests, cardKey, focusTab, isUnread, notifications, search, thisRepoFirst } from '../shared/view'
 import { useFill } from './fill'
-import { useAuto, useButtons, useDirect, useHide, useInbox, useNote, useRefresh, useThread } from './inbox'
+import { useAuto, useButtons, useDirect, useHide, useInbox, useNote, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
-import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
+import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
 
 const TABS = ['review', 'work', 'browse'] as const
-const tabState = z.object({ tab: z.enum(TABS), open: z.array(z.string()), folded: z.array(z.string()).default([]) })
+// `here`: This repo is chosen over All, while the tabs mix repositories.
+const tabState = z.object({ tab: z.enum(TABS), open: z.array(z.string()), folded: z.array(z.string()).default([]), here: z.boolean().default(false) })
 type TabState = z.infer<typeof tabState>
-const START: TabState = { tab: 'review', open: [], folded: [] }
+const START: TabState = { tab: 'review', open: [], folded: [], here: false }
 
 type Tone = 'error' | 'warning' | 'success' | 'suggestion' | 'subtle' | 'inactive'
 const toneColor = (c: PluginTheme['colors'], tone: Tone) =>
@@ -102,6 +105,10 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     kvValue: { flex: 1, color: c.foreground, fontSize: 12 },
     search: { flex: 1, minHeight: 32, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface1 },
     noteLine: { color: c.accent, fontSize: 12, marginTop: 2 },
+    // The open row's first lines: the workspaces working on it, then its labels, comments and unusual base.
+    sessionLine: { color: c.accent, fontSize: 12, marginTop: 2 },
+    details: { color: c.foregroundMuted, fontSize: 12, marginTop: 2 },
+    unread: { color: c.accent, fontSize: 10 },
     // A list's name inside Browse: Saved searches, then Notifications.
     heading: { color: c.foreground, fontSize: 13, fontWeight: '600' as const, paddingHorizontal: pad, paddingTop: 6, paddingBottom: 8 },
     // A saved search's loading, failed or empty line, or its link to the rest on GitHub, inside its group.
@@ -255,11 +262,13 @@ function NoteEditor({ s, c, noteKey, text, onDone }: { s: Styles; c: PluginTheme
   )
 }
 
-// Where a card is from, after a dot in its tag's colour when it needs me soon, and the re-requested flag.
-function Where({ s, where, flag, dot }: { s: Styles; where: string; flag?: string; dot?: string }) {
+// Where a card is from, after a dot in its tag's colour when it needs me soon and the drawer's ● when it changed since the inbox was last
+// closed, and the re-requested flag.
+function Where({ s, where, flag, dot, unread }: { s: Styles; where: string; flag?: string; dot?: string; unread?: boolean }) {
   return (
     <View style={s.whereRow}>
       {dot ? <View style={s.dot(dot)} /> : null}
+      {unread ? <Text style={s.unread}>●</Text> : null}
       <Text style={s.where} numberOfLines={1}>{where}</Text>
       {flag ? <Text style={s.flag}>{flag}</Text> : null}
     </View>
@@ -267,8 +276,8 @@ function Where({ s, where, flag, dot }: { s: Styles; where: string; flag?: strin
 }
 
 // One card: its top line, name and first line always; the rest only while it is open.
-function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, strong, name, line, lead, chips, note, children, label, flash }: {
-  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; children: ReactNode; label: string
+function Row({ s, c, first, open, onToggle, where, flag, dot, unread, tag, tagColor, strong, name, line, lead, chips, note, children, label, flash }: {
+  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; unread?: boolean; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; children: ReactNode; label: string
 }) {
   const [hovered, setHovered] = useState(false)
   return (
@@ -276,7 +285,7 @@ function Row({ s, c, first, open, onToggle, where, flag, dot, tag, tagColor, str
       <Flash trigger={flash} color={c.accent} />
       <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={label} onPress={onToggle} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} scale={0.99}>
         <View style={s.top}>
-          <Where s={s} where={where} flag={flag} dot={dot} />
+          <Where s={s} where={where} flag={flag} dot={dot} unread={unread} />
           <View style={s.right}>
             <Text style={s.tag(tagColor, strong)}>{tag}</Text>
             <Chevron open={open} color={c.foregroundMuted} />
@@ -304,8 +313,8 @@ function Chips({ s, chips }: { s: Styles; chips?: Card['chips'] }) {
 type Card = {
   key: string; where: string; flag?: string; tag: string; tagColor: string; strong: boolean; name: string; line?: string; label: string; detail: ReactNode
   lead?: { text: string; color: string }; chips?: { text: string; color: string; border: string }[]; dot?: string
-  // My note and its snooze day, above the name; `away` marks a search result I hid or snoozed.
-  note?: string; away?: boolean
+  // My note and its snooze day, above the name; `away` marks a search result I hid or snoozed; `unread` changed since the inbox was last closed.
+  note?: string; away?: boolean; unread?: boolean
 }
 
 // A group of cards under a header that folds it away; the header keeps its count while folded.
@@ -378,7 +387,8 @@ function AutoBar({ s, c, view, openSettings }: { s: Styles; c: PluginTheme['colo
 }
 
 // The inbox as one surface: the Explorer panel keeps what is open in its tab, the full screen for as long as it is shown.
-function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' }: { theme: PluginTheme; layout: { compact: boolean }; state: TabState; setState: (next: TabState) => void; desk?: DeskProps; openSettings?: () => void; flash?: string }) {
+// `hostId` is the daemon whose workspaces may be working on a card; `workspace` the Explorer panel's own, whose repository is This repo.
+function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '', hostId, workspace }: { theme: PluginTheme; layout: { compact: boolean }; state: TabState; setState: (next: TabState) => void; desk?: DeskProps; openSettings?: () => void; flash?: string; hostId: string; workspace?: { root: string; directory: string } }) {
   const { m, t } = useMessages()
   const q = useInbox()
   const refresh = useRefresh()
@@ -389,6 +399,16 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const fill = useFill()
   const buttons = useButtons()
   const settings = useSettings(inboxSettings)
+  const markSeen = useSeen()
+  // When the inbox was last closed, as it read on opening: a card stays marked until the inbox closes again.
+  const seenAt = useRef<number | undefined>(undefined)
+  useEffect(() => markSeen, [])
+  // The daemon's workspaces with a branch checked out, each a group keyed by what the inbox reads of it.
+  const workspaceGroups = useWorkspaces({
+    hosts: [hostId],
+    where: w => !w.background && w.archivingAt === null && w.branch !== null,
+    groupBy: w => JSON.stringify([w.title ?? w.name, w.branch, w.projectRootPath]),
+  })
   const [displayOpen, setDisplayOpen] = useState(false)
   // The card whose note is being written, one at a time as in the drawer.
   const [editing, setEditing] = useState('')
@@ -419,6 +439,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   if (view === undefined) return <Text style={s.empty}>{m.status.error(q.error instanceof Error ? q.error.message : String(q.error))}</Text>
 
   const now = Date.now()
+  seenAt.current ??= view.seenAt
+  const workspaces = workspaceGroups.map(g => JSON.parse(g.key) as [string, string, string]).map(([name, branch, root]): Workspace => ({ name, branch, root }))
   const hiddenParts = settings.status === 'ready' ? parseHidden(settings.values.hidden) : []
   const shows = (part: DisplayPart) => !hiddenParts.includes(part)
   // Direct GitHub actions are off until the settings say otherwise; an auto review's writes show either way.
@@ -429,7 +451,19 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const isOpen = (key: string) => state.open.includes(key)
   const toggle = (key: string) => setState({ ...state, open: isOpen(key) ? state.open.filter(k => k !== key) : [...state.open, key] })
   const foldGroup = (id: string) => setState({ ...state, folded: state.folded.includes(id) ? state.folded.filter(k => k !== id) : [...state.folded, id] })
-  const here = { kind: 'here' as const }
+  // This repo: the panel's workspace's repository, which none of the screen's cards is.
+  const isHere = (repo: string) => workspace !== undefined && isRepoAt(repo, workspace.root, view.folders)
+  // Where a card's work happens: the folder repoPaths names, else the agent's own.
+  const placeOf = (repo: string) => placeIn(repo, view.folders)
+  // A button's {{.RepoPath}}: that folder, or this workspace's when the card is from its repository.
+  const pathOf = (repo: string) => {
+    const place = placeOf(repo)
+    return place.kind === 'folder' ? place.path : place.kind === 'here' && workspace && isHere(repo) ? workspace.directory : ''
+  }
+  // The workspaces working on each review request and PR of mine, by card key: In progress in a session.
+  const working = workspacesOn([...view.items.map(i => ({ key: cardKey(i), repo: i.repo, branch: i.headRef })), ...view.mine.map(pr => ({ key: cardKey(pr), repo: pr.repo, branch: pr.branch }))], workspaces)
+  const busy = (card: InboxItem | MyPr) => working[cardKey(card)] !== undefined
+  const scoped = thisRepoFirst(view, isHere, state.here, now, { review: busy, pr: busy })
   // The reviewSkill setting, which every Review with Claude names.
   const skill = settings.status === 'ready' ? parseReviewSkill(settings.values.reviewSkill) : ''
   // My buttons from actions.json; until they are read, and when they cannot be, the built-in ones.
@@ -438,7 +472,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
   const pendingOf = (item: InboxItem): PendingReview | undefined => {
     const job = view.auto[cardKey(item)]
     const id = job?.kind === 'done' || job?.kind === 'stale' ? job.reviewId : undefined
-    return id === undefined ? undefined : { id, where: workWhere(here, item.repo, true, m) }
+    return id === undefined ? undefined : { id, where: workWhere(placeOf(item.repo), item.repo, true, m) }
   }
   // A card's Actions: the buttons of its kind, each filling its request for this card. None of its kind, no Actions.
   const actionsButton = (key: string, scope: ButtonScope) =>
@@ -457,7 +491,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
         {[
           <View key="all" style={{ paddingHorizontal: 10, paddingBottom: 10 }}><View style={s.buttonGroup}>
             <Button s={s} main label={m.card.review} onPress={() => fill(d => reviewPrompts(d, cards, m, Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] })), skill))} />
-            {cardButtons(m, own, 'review').map(b => <Button key={b.id} s={s} label={b.name} onPress={() => fill(d => buttonPrompts(d, cards.map(i => ({ prompt: b.prompt, vars: reviewVars(i) }))))} />)}
+            {cardButtons(m, own, 'review').map(b => <Button key={b.id} s={s} label={b.name} onPress={() => fill(d => buttonPrompts(d, cards.map(i => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } }))))} />)}
           </View></View>,
         ]}
       </Group>
@@ -475,16 +509,32 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       </View>
     ) : null
 
-  const review = reviewGroups(view, now)
-  const work = workGroups(view, now)
+  const { review, work } = scoped
+  // The workspaces working on the card, then its labels, comments and unusual base, as the drawer opens a card.
+  const topLines = (key: string, card: CardDetails) => {
+    const names = working[key]
+    const details = shows('details') ? detailsText(card, m) : ''
+    return (
+      <>
+        {names ? <Text style={s.sessionLine}>{m.session.at(names.join(', '))}</Text> : null}
+        {details ? <Text style={s.details}>{details}</Text> : null}
+      </>
+    )
+  }
+  // `· this repo` after where a card is from, only while the tabs mix repositories.
+  const hereTag = (repo: string) => (scoped.isMixed && isHere(repo) ? ` · ${m.card.thisRepo}` : '')
+  // Review with Claude and the review buttons over every ready request, in progress ones first, as the drawer lists them.
+  const readyRequests = [...review.session.filter(i => !i.isDraft), ...review.direct, ...review.team]
   // Note and, once there is a note, Clear, beside Hide; the editor opens under the card's buttons.
   const noteButtons = (key: string) => [
     <Button key="note" s={s} label={m.note.edit} onPress={() => setEditing(editing === key ? '' : key)} />,
     ...(view.notes[key] ? [<Button key="clear" s={s} label={m.note.clear} onPress={() => note.mutate({ key, clear: true }, { onSuccess: out => out.ok || toast.show(m.toast.retry), onError: () => toast.show(m.toast.retry) })} />] : []),
   ]
   const noteEditor = (key: string) => (editing === key ? <NoteEditor s={s} c={c} noteKey={key} text={view.notes[key]?.text ?? ''} onDone={() => setEditing('')} /> : null)
-  const reviewCount = review.direct.length + review.team.length
+  const reviewCount = readyRequests.length
   const workCount = work.prs.length + work.issues.length + work.references.length
+  // My PRs by whose turn it is, without those in progress in a session, which have their own group above.
+  const turns = byTurn(work.prs.filter(pr => !busy(pr)))
   const running = Object.values(view.auto).filter(a => a.kind === 'running').length
   const updated = view.fetchedAt === null ? (view.status === 'error' ? '' : m.status.firstFetch) : view.status === 'loading' ? m.status.loading : m.status.updated(Math.floor((now - view.fetchedAt) / 60_000))
 
@@ -495,15 +545,16 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const done = view.auto[key]
     const offer = autoOffer(done)
     const since = item.sinceLastReview ? `${m.card.sinceMyReview}: ${item.sinceLastReview}` : undefined
-    const where = [`${item.repo} #${item.number}`, item.team ?? ''].filter(Boolean).join(' · ')
+    const where = [`${item.repo} #${item.number}${hereTag(item.repo)}`, item.team ?? ''].filter(Boolean).join(' · ')
     const flag = isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : item.isRerequest ? m.card.rerequest : undefined
     const replies = item.isRerequest && item.repliesSince ? m.card.repliesSince(item.repliesSince) : undefined
     const noteKey = itemKey(item)
     return {
-      key, where, flag, note: noteText(view.notes[noteKey], m), tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
+      key, where, flag, unread: isUnread(item.updatedAt, seenAt.current ?? 0), note: noteText(view.notes[noteKey], m), tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
       name: item.title, line: shows('summary') ? since ?? (item.summary !== item.title ? item.summary : undefined) : undefined, label: [item.title, where, flag, m.card.waiting(days)].filter(Boolean).join(', '),
       detail: (
         <>
+          {topLines(key, item)}
           {replies ? <Text style={s.line}>{replies}</Text> : null}
           {shows('summary') && since ? <><Text style={s.label}>{m.card.summary}</Text><Text style={s.line}>{item.summary}</Text></> : null}
           {shows('why') && item.why ? <><Text style={s.label}>{m.card.why}</Text><Text style={s.line}>{item.why}</Text></> : null}
@@ -522,7 +573,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
             <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
             {actionsButton(key, 'review')}
           </View></View>
-          {actionsRow(key, 'review', reviewVars(item))}
+          {actionsRow(key, 'review', { ...reviewVars(item), RepoPath: pathOf(item.repo) })}
           {noteEditor(noteKey)}
           <WriteRow s={s} c={c} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} />
         </>
@@ -541,12 +592,13 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       <View key={`${mark}${text}`} style={s.fact}><Text style={s.factMark(markColor)}>{mark}</Text><Text style={s.factText}>{text}</Text></View>
     )
     return {
-      key: cardKey(pr), where: `${pr.repo} #${pr.number}`, note: noteText(view.notes[prHideKey(pr)], m), tag: days, tagColor: c.foregroundMuted, strong: false,
+      key: cardKey(pr), where: `${pr.repo} #${pr.number}${hereTag(pr.repo)}`, unread: isUnread(pr.updatedAt, seenAt.current ?? 0), note: noteText(view.notes[prHideKey(pr)], m), tag: days, tagColor: c.foregroundMuted, strong: false,
       lead: { text: next, color }, dot: a?.turn === 'me' ? (tone === 'text' ? c.accent : color) : undefined,
       chips: prChips(pr, m, hiddenParts).map(chip => ({ text: chip.text, color: factColor(c, chip.tone), border: chip.tone === 'error' ? c.statusDanger : c.border })),
       name: pr.title, label: `${pr.title}, ${pr.repo} #${pr.number}, ${next}, ${days}`,
       detail: (
         <>
+        {topLines(cardKey(pr), pr)}
         {a && a.reviewers.length > 0 ? <><Text style={s.label}>{m.myPr.detail.reviewers}</Text>{reviewerLines(a, m).map(r => fact(r.mark, factColor(c, r.tone), `${r.login} · ${r.text}`))}</> : null}
         {a ? <><Text style={s.label}>{m.myPr.detail.rule}</Text>{ruleLines(a, m).map(r => fact(r.ok ? '✓' : '✗', r.ok ? c.statusSuccess : c.foregroundMuted, r.text))}</> : null}
         {a ? <><Text style={s.label}>{m.myPr.detail.checks}</Text>{fact(a.ci === 'fail' || a.merge === 'conflict' ? '✗' : '✓', a.ci === 'fail' || a.merge === 'conflict' ? c.statusDanger : c.statusSuccess, checkLine(a, m))}</> : null}
@@ -560,7 +612,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
         ))}
         <View style={s.buttons}>
           <View style={s.buttonGroup}>
-            {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: pr.repo, url: pr.url, ...(pr.base ? { base: pr.base } : {}) }, place: here }], m))} /> : null}
+            {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: pr.repo, url: pr.url, ...(pr.base ? { base: pr.base } : {}) }, place: placeOf(pr.repo) }], m))} /> : null}
             {/* Nothing merges directly: Merge asks the agent to check the merge methods and run gh pr merge, which the person sends. */}
             {canMerge(pr) ? <Button s={s} main label={m.direct.merge} onPress={() => fill(d => mergePrompt(d, pr, m))} /> : null}
             {noteButtons(prHideKey(pr))}
@@ -569,7 +621,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
           </View>
           <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(pr.url)} />
         </View>
-        {actionsRow(cardKey(pr), 'pr', prVars(pr))}
+        {actionsRow(cardKey(pr), 'pr', { ...prVars(pr), RepoPath: pathOf(pr.repo) })}
         {noteEditor(prHideKey(pr))}
         <WriteRow s={s} c={c} card={{ key: cardKey(pr), repo: pr.repo, number: pr.number, title: pr.title, ...(pr.headSha ? { sha: pr.headSha } : {}) }} offer={{ actions: directOn ? directOffer(pr) : [] }} login={view.login} />
         </>
@@ -581,20 +633,21 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const task = taskOf(issue)
     const tag = `${m.issueKind[issue.kind]} · ${m.card.ago(waitingDays(issue.at, now))}`
     return {
-      key: cardKey(issue), where: `${issue.repo} #${issue.number}`, note: noteText(view.notes[issueHideKey(issue)], m), tag, tagColor: c.foregroundMuted, strong: false,
+      key: cardKey(issue), where: `${issue.repo} #${issue.number}${hereTag(issue.repo)}`, unread: isUnread(issue.at, seenAt.current ?? 0), note: noteText(view.notes[issueHideKey(issue)], m), tag, tagColor: c.foregroundMuted, strong: false,
       name: issue.title, line: issue.by && issue.target ? m.card.referenced(issue.by, issue.target) : undefined, label: `${issue.title}, ${issue.repo} #${issue.number}, ${tag}`,
       detail: (
         <>
+          {topLines(cardKey(issue), issue)}
           <View style={s.buttons}>
             <View style={s.buttonGroup}>
-              {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: issue.repo, url: issue.url }, place: here }], m))} /> : null}
+              {task ? <Button s={s} main label={m.card.task[task]} onPress={() => fill(d => taskPrompts(d, [{ task: { kind: task, repo: issue.repo, url: issue.url }, place: placeOf(issue.repo) }], m))} /> : null}
               {noteButtons(issueHideKey(issue))}
               <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }} />
               {actionsButton(cardKey(issue), 'issue')}
             </View>
             <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(issue.url)} />
           </View>
-          {actionsRow(cardKey(issue), 'issue', issueVars(issue))}
+          {actionsRow(cardKey(issue), 'issue', { ...issueVars(issue), RepoPath: pathOf(issue.repo) })}
           {noteEditor(issueHideKey(issue))}
           <WriteRow s={s} c={c} card={{ key: cardKey(issue), repo: issue.repo, number: issue.number, title: issue.title }} offer={{ actions: directOn ? directOffer(issue) : [] }} login={view.login} />
         </>
@@ -671,11 +724,12 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
 
   // A card that needs me soon, by its wait or its state, keeps the colour its tag already has.
   const urgent = (card: Card) => card.dot ?? (card.strong && card.tagColor !== c.foregroundMuted ? card.tagColor : undefined)
+  const labelOf = (card: Card) => (card.unread ? `${card.label}, ${t('browse.unread')}` : card.label)
   // The flash names a card key and when it was asked for, so the same card can be flashed again.
   const flashOf = (key: string) => (flash.startsWith(`${key}@`) ? flash : '')
   const row = (card: Card, first: boolean) => (
-    <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key)} onToggle={() => toggle(card.key)} label={card.label}
-      where={card.where} flag={card.flag} dot={urgent(card)} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips} note={card.note}>
+    <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key)} onToggle={() => toggle(card.key)} label={labelOf(card)}
+      where={card.where} flag={card.flag} dot={urgent(card)} unread={card.unread} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips} note={card.note}>
       {card.detail}
     </Row>
   )
@@ -710,8 +764,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
         <View style={s.buttons}><View style={s.buttonGroup}>
           <Button s={s} main={hiddenParts.length === DISPLAY_PARTS.length} label={m.display.simple} onPress={() => setDisplay([...DISPLAY_PARTS])} />
           <Button s={s} main={hiddenParts.length === 0} label={m.display.full} onPress={() => setDisplay([])} />
-          {/* The panel draws no labels or comment counts, so that switch is the mod's alone. */}
-          {DISPLAY_PARTS.filter(part => part !== 'details').map(part => (
+          {DISPLAY_PARTS.map(part => (
             <Button key={part} s={s} label={`${shows(part) ? '✓ ' : ''}${m.display.parts[part]}`} onPress={() => setDisplay(toggled(hiddenParts, part))} />
           ))}
         </View></View>
@@ -720,6 +773,15 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     </View>
   )
   const autoBar = <AutoBar s={s} c={c} view={view} openSettings={openSettings} />
+  // The drawer's This repo N and All N above the tabs, while the tabs mix this workspace's repository with others; Browse has none.
+  const tabCounts = state.tab === 'review' ? scoped.counts.review : scoped.counts.work
+  const scopeRow =
+    scoped.isMixed && state.tab !== 'browse' ? (
+      <View style={[s.buttons, { marginTop: 0, paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 10 }]}><View style={s.buttonGroup}>
+        <Button s={s} main={state.here} label={m.sections.here(tabCounts[0] ?? 0)} onPress={() => setState({ ...state, here: true })} />
+        <Button s={s} main={!state.here} label={m.sections.all(tabCounts[1] ?? 0)} onPress={() => setState({ ...state, here: false })} />
+      </View></View>
+    ) : null
 
   // The panel's two tabs, on the desk as well: each tab's sections are all in its list at once.
   const known = view.fetchedAt !== null
@@ -750,22 +812,26 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     type Section = { id: string; title: string; head: string; cards: Card[]; tone?: string; count?: string; notes?: ReactNode[] }
     // A section's count takes the colour of its most urgent card.
     const worst = (cards: Card[]) => [c.statusDanger, c.statusWarning].find(color => cards.some(card => urgent(card) === color))
-    const reviewSection = (id: 'direct' | 'team' | 'drafts', items: InboxItem[]): Section => {
+    const reviewSection = (id: 'session' | 'direct' | 'team' | 'drafts', items: InboxItem[]): Section => {
       const cards = items.map(reviewCard)
       return { id, title: t(`desk.${id}`), head: m.sections[id](items.length), cards, tone: worst(cards) }
     }
     // Each tab's sections in blocks, a gap between them on the left; a block with a heading names it there, as Browse names its two lists.
     const tabs: Record<(typeof TABS)[number], { heading?: string; sections: Section[] }[]> = {
       review: [{ sections: [
+        reviewSection('session', review.session),
         reviewSection('direct', review.direct),
         reviewSection('team', review.team),
         reviewSection('drafts', review.drafts),
       ] }],
       work: [
-        { sections: byTurn(work.prs).map(({ turn, prs }) => {
-          const cards = prs.map(prCard)
-          return { id: `pr:${turn}`, title: m.myPr.turn[turn], head: `${m.myPr.turn[turn]} ${cards.length}`, cards, tone: worst(cards) }
-        }) },
+        { sections: [
+          (cards => ({ id: 'pr:session', title: t('desk.session'), head: m.sections.session(cards.length), cards, tone: worst(cards) }))(work.session.map(prCard)),
+          ...turns.map(({ turn, prs }) => {
+            const cards = prs.map(prCard)
+            return { id: `pr:${turn}`, title: m.myPr.turn[turn], head: `${m.myPr.turn[turn]} ${cards.length}`, cards, tone: worst(cards) }
+          }),
+        ] },
         { sections: [
           { id: 'issues', title: t('desk.issues'), head: m.tabs.issues(`${work.issues.length}`), cards: work.issues.map(issueCard) },
           { id: 'references', title: t('desk.references'), head: m.sections.references(REFERENCE_DAYS, work.references.length), cards: work.references.map(issueCard) },
@@ -786,7 +852,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const away = awayTests(view, now)
     const hits = query ? search(view, query) : undefined
     // All actions over the results: the matching ready requests, without drafts or cards put away; on the review tab, its ready requests.
-    const ready = hits ? hits.review.filter(i => !i.isDraft && !away.review(i)) : state.tab === 'review' ? [...review.direct, ...review.team] : []
+    const ready = hits ? hits.review.filter(i => !i.isDraft && !away.review(i)) : state.tab === 'review' ? readyRequests : []
     const found = hits && [
       ...hits.review.map(i => ({ ...reviewCard(i), away: away.review(i) })),
       ...hits.mine.map(pr => ({ ...prCard(pr), away: away.pr(pr) })),
@@ -800,11 +866,11 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     const wide = desk.width === 0 || desk.width >= DESK_WIDE
     const open = cards.find(card => card.key === desk.open) ?? (wide ? cards[0] : undefined)
     const rowOf = (card: Card, first: boolean, section?: string) => (
-      <Press key={card.key} onLayout={section ? e => { rowAt.current[card.key] = { section, y: e.nativeEvent.layout.y } } : undefined} accessibilityRole="button" accessibilityState={{ selected: card.key === open?.key }} accessibilityLabel={card.label} onPress={() => desk.show(card.key)} scale={0.99} style={({ hovered }) => s.row(card.key === open?.key, first, hovered)}>
+      <Press key={card.key} onLayout={section ? e => { rowAt.current[card.key] = { section, y: e.nativeEvent.layout.y } } : undefined} accessibilityRole="button" accessibilityState={{ selected: card.key === open?.key }} accessibilityLabel={labelOf(card)} onPress={() => desk.show(card.key)} scale={0.99} style={({ hovered }) => s.row(card.key === open?.key, first, hovered)}>
         <Flash trigger={flashOf(card.key)} color={c.accent} />
         {card.away ? <Text style={s.where}>{m.search.hidden}</Text> : null}
         <View style={s.top}>
-          <Where s={s} where={card.where} flag={card.flag} dot={urgent(card)} />
+          <Where s={s} where={card.where} flag={card.flag} dot={urgent(card)} unread={card.unread} />
           <Text style={s.tag(card.tagColor, card.strong)}>{card.tag}</Text>
         </View>
         {card.lead ? <Text style={s.lead(card.lead.color)} numberOfLines={1}>{card.lead.text}</Text> : null}
@@ -824,6 +890,7 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
       <View style={s.screen}>
         {head}
         {autoBar}
+        {scopeRow}
         {tabBar}
         <View style={s.desk} onLayout={e => desk.measure(e.nativeEvent.layout.width)}>
           <View style={s.sections}><ScrollView>
@@ -891,15 +958,17 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
     <View style={s.screen}>
       {head}
       {autoBar}
+      {scopeRow}
       {tabBar}
       <ScrollView><Appear id={state.tab}>
         {state.tab === 'review' ? (
           <>
-            {allActions([...review.direct, ...review.team], m.buttons.all)}
+            {allActions(readyRequests, m.buttons.all)}
+            <Group s={s} c={c} folded={state.folded.includes('session')} onFold={() => foldGroup('session')} title={m.sections.session(review.session.length)}>{review.session.map((i, n) => row(reviewCard(i), n === 0))}</Group>
             <Group s={s} c={c} folded={state.folded.includes('direct')} onFold={() => foldGroup('direct')} title={m.sections.direct(review.direct.length)}>{review.direct.map((i, n) => row(reviewCard(i), n === 0))}</Group>
             <Group s={s} c={c} folded={state.folded.includes('team')} onFold={() => foldGroup('team')} title={m.sections.team(review.team.length)}>{review.team.map((i, n) => row(reviewCard(i), n === 0))}</Group>
             <Group s={s} c={c} folded={state.folded.includes('drafts')} onFold={() => foldGroup('drafts')} title={m.sections.drafts(review.drafts.length)}>{review.drafts.map((i, n) => row(reviewCard(i), n === 0))}</Group>
-            {view.fetchedAt !== null && review.direct.length + review.team.length + review.drafts.length === 0 ? <Text style={s.empty}>{m.empty.review}</Text> : null}
+            {view.fetchedAt !== null && review.session.length + review.direct.length + review.team.length + review.drafts.length === 0 ? <Text style={s.empty}>{m.empty.review}</Text> : null}
           </>
         ) : state.tab === 'browse' ? (
           <>
@@ -921,7 +990,8 @@ function Inbox({ theme, layout, state, setState, desk, openSettings, flash = '' 
           </>
         ) : (
           <>
-            {byTurn(work.prs).map(({ turn, prs }: { turn: Turn; prs: MyPr[] }) => (
+            <Group s={s} c={c} folded={state.folded.includes('pr:session')} onFold={() => foldGroup('pr:session')} title={m.sections.session(work.session.length)}>{work.session.map((pr, n) => row(prCard(pr), n === 0))}</Group>
+            {turns.map(({ turn, prs }: { turn: Turn; prs: MyPr[] }) => (
               <Group key={turn} s={s} c={c} folded={state.folded.includes(`pr:${turn}`)} onFold={() => foldGroup(`pr:${turn}`)} title={`${m.myPr.turn[turn]} ${prs.length}`}>{prs.map((pr, n) => row(prCard(pr), n === 0))}</Group>
             ))}
             <Group s={s} c={c} folded={state.folded.includes('issues')} onFold={() => foldGroup('issues')} title={m.tabs.issues(`${work.issues.length}`)}>{work.issues.map((i, n) => row(issueCard(i), n === 0))}</Group>
@@ -941,13 +1011,20 @@ type DeskProps = { section: string; open: string; query: string; width: number; 
 // Sections, list and a readable detail side by side need about this much room.
 const DESK_WIDE = 960
 
-export function InboxPanel({ theme, layout, tab, openSettings }: PluginWorkspacePanelProps & { openSettings?: () => void }) {
+export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId }: PluginWorkspacePanelProps & { openSettings?: () => void }) {
   const [state, setState] = useTabState(tab, tabState, START)
-  return <Inbox theme={theme} layout={layout} state={state} setState={setState} openSettings={openSettings} />
+  const settings = useSettings(inboxSettings)
+  const place = useWorkspace(workspaceId, w => `${w.projectRootPath}\n${w.directory}`)
+  const [root = '', directory = ''] = place?.split('\n') ?? []
+  return (
+    <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
+      <Inbox theme={theme} layout={layout} state={state} setState={setState} openSettings={openSettings} hostId={host.id} {...(place === null ? {} : { workspace: { root, directory } })} />
+    </MotionOff.Provider>
+  )
 }
 
 // The left menu's full screen: the desk on a wide window, the panel's folding list on a phone or a narrow one.
-export function InboxScreen({ theme, layout, params, openSettings }: PluginScreenProps & { openSettings?: () => void }) {
+export function InboxScreen({ theme, layout, params, openSettings, host }: PluginScreenProps & { openSettings?: () => void }) {
   const [state, setState] = useState<TabState>(START)
   const [flash, setFlash] = useState('')
   const settings = useSettings(inboxSettings)
@@ -956,7 +1033,7 @@ export function InboxScreen({ theme, layout, params, openSettings }: PluginScree
   useEffect(() => {
     if (!focus) return
     const { tab, holds } = focusTab(focus)
-    setState(s => ({ tab, open: s.open.includes(focus) ? s.open : [...s.open, focus], folded: s.folded.filter(id => !holds(id)) }))
+    setState(s => ({ ...s, tab, open: s.open.includes(focus) ? s.open : [...s.open, focus], folded: s.folded.filter(id => !holds(id)) }))
     setDesk(d => ({ ...d, open: focus, query: '', folded: d.folded.filter(id => !holds(id)) }))
     setFlash(`${focus}@${Date.now()}`)
     const timer = setTimeout(() => setFlash(''), 2500)
@@ -980,5 +1057,9 @@ export function InboxScreen({ theme, layout, params, openSettings }: PluginScree
     measure: width => setDesk(d => (d.width === width ? d : { ...d, width })),
     fold: section => setDesk(d => ({ ...d, folded: d.folded.includes(section) ? d.folded.filter(x => x !== section) : [...d.folded, section] })),
   }
-  return <Inbox theme={theme} layout={layout} state={state} setState={setState} openSettings={openSettings} flash={flash} {...(layout.compact ? {} : { desk: props })} />
+  return (
+    <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
+      <Inbox theme={theme} layout={layout} state={state} setState={setState} openSettings={openSettings} flash={flash} hostId={host.id} {...(layout.compact ? {} : { desk: props })} />
+    </MotionOff.Provider>
+  )
 }

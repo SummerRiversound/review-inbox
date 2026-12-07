@@ -40,7 +40,6 @@ function daemon(config: InboxConfig = DEFAULT_CONFIG, start?: Shown) {
       send: async n => void sent.push(n),
       m,
       now: () => now,
-      refreshMs: REFRESH,
     })
   let a = make()
   const lists = (over: Partial<InboxFile>): InboxFile => ({ items: [], mine: [], issues: [], fetchedAt: now, ...over })
@@ -143,6 +142,15 @@ test('a list older than the refresh at the first look after a restart is not tak
   assert.equal(d.sent.length, 0)
   assert.equal(d.writes.length, writes)
   await d.run({ items: [item(1), item(2)] })
+  assert.deepEqual(d.titles(), ['While you were away · New review request 1'])
+})
+
+test('the refresh interval setting decides how old a list may be at the first look after a restart', async () => {
+  const d = daemon({ ...DEFAULT_CONFIG, refreshMinutes: 60 })
+  await d.run({ items: [item(1)] })
+  d.restart()
+  // Twenty minutes old is still the latest fetch with an hourly refresh, so it is compared at once.
+  await d.run({ items: [item(1), item(2)], fetchedAt: NOW - 2 * REFRESH })
   assert.deepEqual(d.titles(), ['While you were away · New review request 1'])
 })
 

@@ -45,6 +45,12 @@ export const inboxSettings = defineSettings({
     // The mod's mergeApprover and mergeDoorLabel: the merge rule in docs/merge-rule.md.
     approver: z.string().default(''),
     doorLabel: z.string().default(''),
+    // The mod's refreshMinutes: minutes between fetches from GitHub, one of 5, 10, 15, 30 or 60.
+    refreshMinutes: z.number().int().min(5).default(10),
+    // The mod's repoPaths: where work on each repository happens, `owner/repo=path` or `owner/*=path/*`, comma-separated; read through parseRepoPaths.
+    repoPaths: z.string().default(''),
+    // The mod's motion: off stops the panel's animations; auto stops them while the system's Reduce Motion is on.
+    motion: z.enum(['auto', 'off']).default('auto'),
     // The card parts I turned off with the panel's display button; read through parseHidden, so a later release's part never fails the settings.
     hidden: z.array(z.string()).default([]),
   }),

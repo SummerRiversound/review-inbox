@@ -32,6 +32,10 @@ export const inboxView = z.object({
   unchanged: z.enum(['show', 'quiet', 'hide']),
   // The server sends a device notification for each new request; without it the app shows a toast.
   notifies: z.boolean(),
+  // When the inbox was last closed, which marks the cards changed since; 0 before the first close.
+  seenAt: z.number(),
+  // Each listed repository's folder on the daemon machine by the repoPaths setting, null when the folder named is not there.
+  folders: z.record(z.string(), z.string().nullable()),
   // The gh login a card's write goes out as, named on its confirm row; absent until read, or while no card has a write to offer.
   login: z.string().optional(),
 })
@@ -39,6 +43,9 @@ export const inboxView = z.object({
 export type InboxView = z.infer<typeof inboxView>
 
 export const inboxRpc = defineRpc({ name: 'inbox.read', input: z.object({}), output: inboxView })
+
+// The inbox was closed: cards changed from now on are marked, from its next open.
+export const seenRpc = defineRpc({ name: 'inbox.seen', input: z.object({}), output: z.object({}) })
 
 // Fetch now instead of at the next interval; returns at once, the panel sees the fetch through inbox.read.
 export const refreshRpc = defineRpc({ name: 'inbox.refresh', input: z.object({}), output: z.object({}) })

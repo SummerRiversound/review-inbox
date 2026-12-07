@@ -17,7 +17,6 @@ export type SyncDeps = {
   // The words a saved search or the notifications keep for a GitHub timeout.
   timeout: string
   now: () => number
-  refreshMs: number
 }
 
 // The mod's fetch without its claim between sessions: one daemon fetches, one fetch at a time.
@@ -30,7 +29,7 @@ export function createSync(deps: SyncDeps) {
     const groups = await deps.groups()
     // A saved search added or edited since the last fetch has nothing to show yet, so it is fetched now, as the drawer does when it opens.
     const isNewGroup = file.fetchedAt !== undefined && file.retryAt === undefined && groups.some(g => !resultOf(g, file.groups ?? {}))
-    if (!shouldFetch(file, deps.now(), force, deps.refreshMs) && !isNewGroup) return
+    if (!shouldFetch(file, deps.now(), force, config.refreshMinutes * 60_000) && !isNewGroup) return
 
     // Each list is written as it arrives; writes go in order, and none after the fetch ends.
     let partial: InboxFile = file

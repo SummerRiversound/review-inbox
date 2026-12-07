@@ -55,7 +55,6 @@ function setup(gh: Gh, config: InboxConfig = DEFAULT_CONFIG) {
     groups: async () => [],
     timeout: 'timed out',
     now: () => now,
-    refreshMs: 600_000,
   })
   return { ...sync, file: () => files.get(key(config)), tick: (ms: number) => (now += ms) }
 }
@@ -86,6 +85,36 @@ test('GitHub is read again only once the refresh interval passed, or on a refres
   s.tick(600_000)
   await s.sync()
   assert.ok(calls.length > second)
+})
+
+test('the refresh interval setting decides how often GitHub is read, and a failed fetch is still retried in a minute', async () => {
+  let fail = false
+  const { gh, calls } = fakeGh()
+  const s = setup((args, env) => (fail ? fakeGh(true).gh(args, env) : gh(args, env)), { ...DEFAULT_CONFIG, refreshMinutes: 30 })
+  await s.sync()
+  const first = calls.length
+  s.tick(600_000)
+  await s.sync()
+  assert.equal(calls.length, first)
+  s.tick(1_200_000)
+  fail = true
+  await s.sync()
+  assert.equal(s.file()!.error, 'offline')
+  fail = false
+  s.tick(RETRY_MS)
+  await s.sync()
+  assert.equal(s.file()!.error, undefined)
+})
+
+test('a review request keeps its labels, comment count, an unusual base and its head branch, but not a head named like its base', async () => {
+  const detailed = { ...reviewPr, headRefName: 'feat/search', baseRefName: 'release/2', repository: { nameWithOwner: 'o/r', defaultBranchRef: { name: 'main' } }, labels: { nodes: [{ name: 'ui' }] }, comments: { totalCount: 2 } }
+  const fork = { ...reviewPr, number: 8, url: 'u8', headRefName: 'main', baseRefName: 'main', repository: { nameWithOwner: 'o/r', defaultBranchRef: { name: 'main' } } }
+  const gh: Gh = async args => (args[0] === 'auth' ? 'tok\n' : args.join(' ').includes('review-requested:@me') ? page([detailed, fork]) : page([]))
+  const s = setup(gh)
+  await s.sync()
+  const [one, two] = s.file()!.items
+  assert.deepEqual([one!.labels, one!.comments, one!.offBase, one!.headRef], [['ui'], 2, 'release/2', 'feat/search'])
+  assert.deepEqual([two!.labels, two!.offBase, two!.headRef], [undefined, undefined, undefined])
 })
 
 test('calls made while a fetch runs join it', async () => {

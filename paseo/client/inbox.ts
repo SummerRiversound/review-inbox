@@ -1,6 +1,7 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, threadRpc } from '../shared/rpc'
+import type { InboxView } from '../shared/rpc'
+import { autoRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, refreshRpc, seenRpc, threadRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -57,4 +58,14 @@ export const useThread = () => {
   const act = useRpc(threadRpc)
   const client = useQueryClient()
   return useMutation({ mutationFn: (input: Parameters<typeof act>[0]) => act(input), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
+}
+
+// The inbox closing: the server keeps when, and the lists already read take it too, so opening it again right away marks nothing seen.
+export const useSeen = () => {
+  const mark = useRpc(seenRpc)
+  const client = useQueryClient()
+  return () => {
+    client.setQueryData<InboxView>(KEY, view => view && { ...view, seenAt: Date.now() })
+    void mark({}).catch(() => undefined)
+  }
 }
