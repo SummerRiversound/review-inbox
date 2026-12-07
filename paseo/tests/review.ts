@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -46,6 +46,12 @@ function github(reviews: Record<number, object[]> = {}, heads: Record<number, st
   return { gh, created, posted, deleted }
 }
 
+// An installed skill: its folder holds what the reviewer is told to read.
+const playbook = mkdtempSync(join(tmpdir(), 'review-inbox-skill-'))
+writeFileSync(join(playbook, 'SKILL.md'), 'Lead with the verdict')
+mkdirSync(join(playbook, 'references'))
+writeFileSync(join(playbook, 'references', 'labels.md'), 'labels')
+
 // A reviewer during whose read the PR gets the new head `newer`.
 const pushedDuring = (reviewer: Reviewer, heads: Record<number, string>): Reviewer => async run => ((heads[1] = 'newer'), reviewer(run))
 
@@ -62,6 +68,7 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
     saveAuto: async (_, file) => void (auto = structuredClone(file)),
     runsDir,
     reviewer,
+    skill: async name => (name === 'review-playbook' ? playbook : undefined),
     now: () => now,
     language: 'en',
   })
@@ -70,9 +77,10 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
 
 // A reviewer that answers `answer` and keeps what it was handed, with the diff it found in its folder; a second run answers `then`.
 function reviewerSaying(answer: { answer: string } | { error: string } = { answer: ANSWER }, then = answer) {
-  const runs: { prompt: string; provider: string; diff: string; folder: string }[] = []
+  const runs: { prompt: string; provider: string; diff: string; folder: string; files: string[] }[] = []
   const reviewer: Reviewer = async run => {
-    runs.push({ prompt: run.prompt, provider: run.provider, diff: readFileSync(join(run.folder, 'pr.diff'), 'utf8'), folder: run.folder })
+    const files = ['skills/review-playbook/SKILL.md', 'skills/review-playbook/references/labels.md'].filter(f => existsSync(join(run.folder, f)))
+    runs.push({ prompt: run.prompt, provider: run.provider, diff: readFileSync(join(run.folder, 'pr.diff'), 'utf8'), folder: run.folder, files })
     return runs.length === 1 ? answer : then
   }
   return { reviewer, runs }
@@ -89,7 +97,8 @@ test('a review request whose commits settled is reviewed once, and the answer be
   assert.equal(runs[0]!.diff, 'the diff')
   assert.equal(runs[0]!.provider, 'codex/gpt-5.5')
   assert.match(runs[0]!.prompt, /Review u1: "PR 1" by ann, head commit head1/)
-  assert.match(runs[0]!.prompt, /load and follow these skills: review-playbook/)
+  assert.match(runs[0]!.prompt, /read and follow these skills, copied into the run folder: skills\/review-playbook\/SKILL\.md\./)
+  assert.deepEqual(runs[0]!.files, ['skills/review-playbook/SKILL.md', 'skills/review-playbook/references/labels.md'])
   assert.equal(existsSync(runs[0]!.folder), false)
   assert.equal(created.length, 1)
   assert.equal(created[0]!.input.commit_id, 'head1')
@@ -98,6 +107,15 @@ test('a review request whose commits settled is reviewed once, and the answer be
   assert.equal(job.status, 'done')
   assert.equal(job.reviewId, 77)
   assert.equal(job.result?.summary, 'Reads fine')
+})
+
+test('a skill that is not installed is left out of what the reviewer is told to read', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  await setup([item(1)], { skills: 'missing' }, gh, reviewer).tick()
+
+  assert.equal(runs.length, 1)
+  assert.doesNotMatch(runs[0]!.prompt, /skills/)
 })
 
 test('with auto review off nothing is read or started', async () => {
@@ -317,7 +335,7 @@ test('before the reviewer starts, the run folder holds the PR state, the changed
   assert.equal(stack.below[0].myComments[0].url, 'c9')
   assert.deepEqual(stack.above, [])
   // The task opens with what is blocked and where to read, and names the fetched files.
-  assert.match(run!.prompt.split('\n')[0]!, /^Nobody can answer a permission request in this run: .*Read the run folder .+ first/)
+  assert.match(run!.prompt.split('\n')[0]!, /^Nobody can answer a permission request in this run, and you can only read files in the run folder .+\. Read it first/)
   assert.match(run!.prompt, /stack\.json \(/)
   assert.match(run!.prompt, /the rest of the repository is not there/)
   assert.ok(run!.system.includes(SUBMIT_TOOL))

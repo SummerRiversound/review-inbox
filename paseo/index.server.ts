@@ -5,6 +5,7 @@ import { claudeAsk } from './server/ask'
 import { announce, type Notice } from './server/notify'
 import { LANGUAGE, loadAuto, loadHidden, loadInbox, loadSeen, runsDir, saveAuto, saveHidden, saveInbox, saveSeen } from './server/store'
 import { autoSettings, createAutoReview } from './server/review'
+import { findSkill } from './server/skills'
 import { summarizer } from './server/summarize'
 import { createSync } from './server/sync'
 import { PASEO_ENV } from './shared/host'
@@ -41,7 +42,7 @@ export default function contribute(server: PluginServerContext) {
   // shortcut: auto review waits for the first RPC or hook after the plugin starts; Paseo in use always sends one.
   let api: PluginHandlerContext['paseo'] | undefined
   const keep = (paseo: PluginHandlerContext['paseo']) => void (api ??= paseo)
-  const review = createAutoReview({ gh, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), now: Date.now, language: LANGUAGE })
+  const review = createAutoReview({ gh, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), skill: name => findSkill(name), now: Date.now, language: LANGUAGE })
   const tick = () => {
     fetch(false)
     void review().catch(error => console.error('[review-inbox] auto review failed:', error))
