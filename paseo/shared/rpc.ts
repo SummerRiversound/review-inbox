@@ -44,3 +44,11 @@ export const autoRpc = defineRpc({
   input: z.object({ key: z.string(), action: z.enum(['post-comment', 'post-approve', 'post-changes', 'discard', 'review-again', 'run']), sha: z.string() }),
   output: z.object({ ok: z.boolean(), message: z.string() }),
 })
+
+// A press of a card's Direct GitHub action, sent as the configured gh account; `key` is the card's, `sha` the head it showed, `undo` takes an
+// Assign me back. The server refuses one the setting, the lists or GitHub's head have moved past since. `message` says how it went.
+export const directRpc = defineRpc({
+  name: 'inbox.direct',
+  input: z.object({ key: z.string(), action: z.enum(['approve', 'ready', 'update-branch', 'rerun', 'assign']), sha: z.string().optional(), undo: z.boolean().optional() }),
+  output: z.object({ ok: z.boolean(), message: z.string() }),
+})

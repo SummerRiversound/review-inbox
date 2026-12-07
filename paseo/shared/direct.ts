@@ -1,3 +1,6 @@
+import { fillTemplate } from './actions'
+import type { Messages } from './i18n'
+import { hasRequest } from './inbox'
 import type { AutoState, DirectAction, DirectTarget, InboxItem, IssueItem, MyPr, Verdict } from './types'
 
 // A confirm row left alone goes back to the card's buttons.
@@ -54,6 +57,20 @@ export const issueActions = (issue: IssueItem): DirectAction[] => (issue.kind ==
 
 // Ready to merge now, by the merge rule: the Merge button fills the prompt, it never merges by itself.
 export const canMerge = (pr: MyPr) => pr.axes?.next.kind === 'merge' || pr.axes?.next.kind === 'merge-local'
+
+// A card's Direct GitHub actions, as the drawer's card offers them: my pending review, fresh or stale, takes Approve's place.
+export function directOffer(card: InboxItem | MyPr | IssueItem, auto?: AutoState): DirectAction[] {
+  if ('kind' in card) return issueActions(card)
+  if ('newReviews' in card) return prActions(card)
+  return autoOffer(auto).actions.length > 0 ? [] : reviewActions(card)
+}
+
+// The Merge button's request, once per PR in the draft, on a line of its own.
+export function mergePrompt(draft: string, pr: MyPr, m: Messages): string {
+  if (hasRequest(draft, pr.url)) return ''
+  const text = `${fillTemplate(m.direct.mergePrompt, { RepoName: pr.repo, PrNumber: `${pr.number}`, PrUrl: pr.url })}\n`
+  return draft === '' || draft.endsWith('\n') ? text : `\n${text}`
+}
 
 // The gh call for each write but rerun, which lists the failed runs first; `assignees` takes a PR's number as well as an issue's.
 export function writeArgs(action: Exclude<DirectAction, 'rerun'>, target: DirectTarget, login: string, isUndo = false): string[] {
