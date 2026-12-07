@@ -317,7 +317,7 @@ test('before the reviewer starts, the run folder holds the PR state, the changed
   assert.equal(stack.below[0].myComments[0].url, 'c9')
   assert.deepEqual(stack.above, [])
   // The task opens with what is blocked and where to read, and names the fetched files.
-  assert.match(run!.prompt.split('\n')[0]!, /^Nobody can answer a permission request in this run: .*Read the run folder .+ first/)
+  assert.match(run!.prompt.split('\n')[0]!, /^Nobody can answer a permission request in this run, and you can only read files in the run folder .+\. Read it first/)
   assert.match(run!.prompt, /stack\.json \(/)
   assert.match(run!.prompt, /the rest of the repository is not there/)
   assert.ok(run!.system.includes(SUBMIT_TOOL))

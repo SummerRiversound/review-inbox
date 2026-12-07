@@ -14,7 +14,7 @@ export const inboxSettings = defineSettings({
     reviewScope: z.string().default(''),
     githubUser: z.string().default(''),
     autoReview: z.boolean().default(false),
-    // Paseo's provider/model, e.g. claude/claude-opus-5-5 or codex/gpt-5.5.
+    // Paseo's provider/model, e.g. claude/claude-opus-5-5; auto review runs on Claude only.
     reviewer: z.string().default('claude/claude-sonnet-5-5'),
     // Reviews started a day; null has no limit.
     daily: z.number().int().min(0).nullable().default(5),

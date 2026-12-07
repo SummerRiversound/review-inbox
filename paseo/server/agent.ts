@@ -43,97 +43,49 @@ export const submitTool = defineAgentTool({
 
 export const reviewTools = (cwd: string): AgentToolDefinition[] => (waiting.has(basename(cwd)) ? [submitTool] : [])
 
-// Words of a command with no shell syntax beyond quoting; undefined when it chains, redirects, substitutes or expands variables.
-function shellWords(command: string): string[] | undefined {
-  const words: string[] = []
-  let word = ''
-  let isWord = false
-  let quote = ''
-  for (const c of command.trim()) {
-    if (quote === "'") {
-      if (c === "'") quote = ''
-      else word += c
-    } else if (quote === '"') {
-      if (c === '"') quote = ''
-      else if (c === '$' || c === '`' || c === '\\') return undefined
-      else word += c
-    } else if (c === "'" || c === '"') {
-      quote = c
-      isWord = true
-    } else if (c === '\n' || c === '\r' || /[;&|<>`$(){}\\!#]/.test(c)) {
-      return undefined
-    } else if (/\s/.test(c)) {
-      if (isWord) words.push(word)
-      word = ''
-      isWord = false
-    } else {
-      word += c
-      isWord = true
-    }
-  }
-  if (quote) return undefined
-  if (isWord) words.push(word)
-  return words
-}
-
-const READ_GH: Record<string, string[]> = {
-  pr: ['view', 'diff', 'checks', 'list', 'status'],
-  issue: ['view', 'list'],
-  run: ['view', 'list'],
-  repo: ['view'],
-  release: ['view', 'list'],
-}
-// Any of these makes `gh api` send or change something; without them it only reads.
-const WRITES = /^(?:-X|--method|-f|-F|--field|--raw-field|--input)(?:=|$)|^-[XfF]./
-
-// A repository named with its host (HOST/OWNER/REPO), which sends gh's request to that host.
-const hostRepo = (repo: string | undefined) => repo !== undefined && repo.split('/').length > 2
-// Words that point gh at a host other than GitHub's: a full URL, --hostname, or a repository named with its host.
-const otherHost = (words: string[]) =>
-  words.some((w, i) => w.includes('://') || /^--hostname(?:=|$)/.test(w) || (/^(?:-R|--repo)$/.test(w) && hostRepo(words[i + 1])) || hostRepo(/^(?:-R=?|--repo=)(.+)$/.exec(w)?.[1]))
-
-// A command that only reads from GitHub: gh's view, list, diff and checks commands or an api read. rg and jq are
-// not here: they take any path, and Read, Grep and Glob already read the run folder with a path check.
-export function readOnlyCommand(command: string): boolean {
-  const words = shellWords(command)
-  const [tool, sub, verb] = words ?? []
-  if (!words || tool !== 'gh' || sub === undefined || otherHost(words)) return false
-  if (sub === 'repo' && hostRepo(words[3])) return false
-  if (sub === 'api') return !words.some(w => WRITES.test(w))
-  return (READ_GH[sub]?.includes(verb ?? '') ?? false) && !words.some(w => /^(?:--web|-w)$/.test(w))
-}
-
 const outsidePrivate = (path: string) => resolve(path).replace(/^\/private(?=\/)/, '')
 const inside = (folder: string, path: string) => {
   const [root, target] = [outsidePrivate(folder), outsidePrivate(resolve(folder, path))]
   return target === root || target.startsWith(root + sep)
 }
 
-// What the reviewer may do without a person: answer, read the run folder, and run read-only gh on GitHub. Everything else is refused.
+// What the reviewer may do without a person: answer, read the run folder, and load a skill. Everything else is refused.
 export function allows(request: { name: string; input?: Record<string, unknown> }, folder: string): boolean {
-  if (request.name.endsWith(SUBMIT_TOOL)) return true
+  // A skill the settings name is text to read; with no command tool there is nothing it can run.
+  if (request.name.endsWith(SUBMIT_TOOL) || request.name === 'Skill') return true
   const input = request.input ?? {}
   if (['Read', 'Grep', 'Glob', 'LS'].includes(request.name)) {
     const path = input.file_path ?? input.path
     return path === undefined || (typeof path === 'string' && inside(folder, path))
   }
-  return request.name === 'Bash' && typeof input.command === 'string' && readOnlyCommand(input.command)
+  return false
 }
 
-// The reviewer as a Paseo background agent in the run folder: no tab, no notification, and the person's own
-// setup. A permission request has nobody to answer it, so only the allow list above passes and the review goes on.
+// How a Claude reviewer is started, so its limits hold before any tool runs: Claude Code's restricted mode drops
+// the person's settings files (their allow rules, hooks and plugins), refuses bypass and keeps file tools in the
+// working folder; only Read, Grep, Glob and Skill exist, no MCP server but Paseo's own carries the submit tool, and the
+// mode is Always Ask whatever the person's default is.
+export const LOCKED = {
+  modeId: 'default',
+  options: { disallowedTools: HIDDEN, extraArgs: { restricted: null, 'strict-mcp-config': null, tools: 'Read,Grep,Glob,Skill' } },
+} as const
+// Another provider cannot be held to the run folder before its tools run, so auto review refuses it.
+export const ONLY_CLAUDE = 'auto review runs only on a Claude model in Paseo, where its tools can be held to the run folder; pick one in the auto review settings'
+
+// The reviewer as a Paseo background agent in the run folder: no tab, no notification. A permission request has
+// nobody to answer it, so only the allow list above passes and the review goes on.
 export const paseoReviewer =
   (paseo: () => PaseoApi | undefined): Reviewer =>
   async run => {
     const api = paseo()
     if (api === undefined) return { error: 'Paseo is not connected yet' }
+    if (run.provider !== 'claude' && !run.provider.startsWith('claude/')) return { error: ONLY_CLAUDE }
     const name = basename(run.folder)
     const slot: Waiting = { check: run.check }
     waiting.set(name, slot)
-    const isClaude = run.provider === 'claude' || run.provider.startsWith('claude/')
     try {
       const agent = await api.agents.create({
-        config: { provider: run.provider, systemPrompt: run.system, ...(isClaude ? { options: { disallowedTools: HIDDEN } } : {}) },
+        config: { provider: run.provider, systemPrompt: run.system, modeId: LOCKED.modeId, options: { disallowedTools: [...LOCKED.options.disallowedTools], extraArgs: { ...LOCKED.options.extraArgs } } },
         cwd: run.folder,
         title: run.title,
         prompt: run.prompt,

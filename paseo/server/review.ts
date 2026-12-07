@@ -77,7 +77,7 @@ const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error:
 
 // The first lines of every task: nobody answers a permission request here, so the run folder is where to look.
 const runFolderFirst = (folder: string) =>
-  `Nobody can answer a permission request in this run: gh commands that change anything, and every command that writes, are refused. Read the run folder ${folder} first; it holds what GitHub has on this pull request.`
+  `Nobody can answer a permission request in this run, and you can only read files in the run folder ${folder}. Read it first; it holds what GitHub has on this pull request.`
 
 // At most this many GitHub reads at once while the run folder is filled.
 const AT_ONCE = 8
