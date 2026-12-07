@@ -47,6 +47,7 @@ export type GqlPr = SearchHit & GqlDetails & {
   deletions: number
   changedFiles: number
   headRefOid: string
+  headRefName?: string
   commits?: { nodes: { commit: { committedDate: string } }[] }
   files: { nodes: { path: string }[] } | null
   reviewRequests: { nodes: { requestedReviewer: Reviewer }[] }
@@ -60,7 +61,7 @@ export const INBOX_QUERY = `query($q: String!, ${PAGE_ARGS}) {
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
-        number title url isDraft createdAt updatedAt body additions deletions changedFiles headRefOid baseRefName ${DETAILS_FIELDS}
+        number title url isDraft createdAt updatedAt body additions deletions changedFiles headRefOid headRefName baseRefName ${DETAILS_FIELDS}
         author { __typename login }
         repository { nameWithOwner defaultBranchRef { name } }
         files(first: 80) { nodes { path } }

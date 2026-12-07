@@ -1,6 +1,6 @@
 import { ACTIVITY_LIMIT, hasNextPage, notificationsPath, pollAfter, type RawThread, splitResponse, THREAD_JQ, toThread } from './activity'
 import { BODY_CHARS } from './notes'
-import { headCommittedAt, INBOX_QUERY, itemKey, lastReviewedSha, repliesSince, requestedAt, requestedTeam, reusableSummary, searchQuery, sortItems, toDetail } from './inbox'
+import { detailsOf, headCommittedAt, INBOX_QUERY, itemKey, lastReviewedSha, repliesSince, requestedAt, requestedTeam, reusableSummary, searchQuery, sortItems, toDetail } from './inbox'
 import type { GqlPr, PrDetail, SearchHit, Summary } from './inbox'
 import { type MergeConfig, NO_RULE } from './axes'
 import { isGatewayTimeout, readPages, SEARCH_LIMIT } from './pages'
@@ -132,12 +132,14 @@ export async function fetchInbox(
           ...(pr.author?.__typename === 'Bot' ? { isBot: true as const } : {}),
           createdAt: pr.createdAt,
           ...(pr.updatedAt ? { updatedAt: pr.updatedAt } : {}),
+          ...(pr.headRefName && pr.headRefName !== pr.baseRefName ? { headRef: pr.headRefName } : {}),
           requestedAt: requestedAt(pr, me),
           isDraft: pr.isDraft,
           ...(team ? { team } : {}),
           files: pr.changedFiles,
           additions: pr.additions,
           deletions: pr.deletions,
+          ...detailsOf(pr),
           ...summary,
         } satisfies InboxItem
       }),

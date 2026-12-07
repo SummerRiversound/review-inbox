@@ -1,5 +1,5 @@
 import { Icon } from '@getpaseo/plugin/client/ui'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, type PressableProps, type StyleProp, View, type ViewStyle } from 'react-native'
 
 // Short and decelerating, so a change reads as a response to the press rather than a show.
@@ -7,15 +7,19 @@ export const FAST = 160
 export const BASE = 220
 const OUT = Easing.out(Easing.cubic)
 
-// The system's Reduce Motion setting: when it is on, every change lands at once.
+// The motion setting at off, which the inbox's panel and screen provide: every change lands at once, as under Reduce Motion.
+export const MotionOff = createContext(false)
+
+// The system's Reduce Motion setting, or the motion setting at off: either way every change lands at once.
 export function useReducedMotion(): boolean {
+  const isOff = useContext(MotionOff)
   const [reduced, setReduced] = useState(false)
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduced, () => undefined)
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced)
     return () => sub.remove()
   }, [])
-  return reduced
+  return isOff || reduced
 }
 
 // 0 when closed, 1 when open, moving between them, and whether it is still on its way. The first render starts

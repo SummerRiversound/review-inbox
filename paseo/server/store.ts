@@ -34,6 +34,8 @@ const inboxPath = (config: InboxConfig) => join(dir(), `inbox-${inboxKey(config.
 const autoPath = (config: InboxConfig) => join(dir(), `autoreview-${cacheKey(config.githubUser, config.scope)}.json`)
 const hiddenPath = (config: InboxConfig) => join(dir(), `hidden-${cacheKey(config.githubUser, config.scope)}.json`)
 const shownPath = (config: InboxConfig) => join(dir(), `shown-${cacheKey(config.githubUser, config.scope)}.json`)
+// When the inbox was last closed, per account and scope as the mod's seen file.
+const seenPath = (config: InboxConfig) => join(dir(), `seen-${cacheKey(config.githubUser, config.scope)}.json`)
 // Not keyed by language, as the mod keeps it: a note I wrote stays when the language changes.
 const notesPath = (config: InboxConfig) => join(dir(), `notes-${cacheKey(config.githubUser, config.scope)}.json`)
 
@@ -63,6 +65,9 @@ export const saveHidden = (config: InboxConfig, hidden: Record<string, string>) 
 // What was announced, as the drawer's shown file holds it; undefined before the first fetch, which announces none.
 export const loadShown = (config: InboxConfig) => read<Shown>(shownPath(config))
 export const saveShown = (config: InboxConfig, shown: Shown) => write(shownPath(config), shown)
+// 0 before the first close.
+export const loadSeen = async (config: InboxConfig) => (await read<{ at?: number }>(seenPath(config)))?.at ?? 0
+export const saveSeen = (config: InboxConfig, at: number) => write(seenPath(config), { at })
 // My notes and snoozes: none before the first, undefined when the file is there but cannot be read, so a save does not write over it.
 export const loadNotes = async (config: InboxConfig): Promise<Record<string, Note> | undefined> => {
   try {

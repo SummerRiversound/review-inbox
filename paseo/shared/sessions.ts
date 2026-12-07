@@ -79,6 +79,24 @@ export function mappedPath(repo: string, paths: Record<string, string>, home: st
   return path?.replace(/^~(?=$|[\\/])/, home)
 }
 
+// The repoPaths setting on the daemon machine, for the repositories on the lists: each one's folder, or null when the folder named is not
+// there, which the drawer reads as no local clone. A repository repoPaths names no folder for has no entry.
+export function repoFolders(repos: string[], text: string, home: string, exists: (path: string) => boolean): Record<string, string | null> {
+  const paths = parseRepoPaths(text)
+  return Object.fromEntries(
+    repos.flatMap(repo => {
+      const path = mappedPath(repo, paths, home)
+      return path === undefined ? [] : [[repo, exists(path) ? path : null]]
+    }),
+  )
+}
+
+// Where Paseo works on a repository: the folder repoPaths names, nowhere known when that folder is missing, else wherever the agent is.
+export const placeIn = (repo: string, folders: Record<string, string | null>): Place => {
+  const folder = folders[repo]
+  return folder === undefined ? { kind: 'here' } : folder === null ? { kind: 'unknown' } : { kind: 'folder', path: folder }
+}
+
 // What gh itself treats as the current repository: GH_REPO ([HOST/]OWNER/REPO) when set, else the folder's remotes.
 export function thisRepos(self: Presence | undefined, ghRepo: string | undefined): string[] {
   const parts = (ghRepo ?? '').trim().split('/').filter(Boolean)

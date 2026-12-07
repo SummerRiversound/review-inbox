@@ -46,7 +46,6 @@ function setup(gh: Gh, groups: () => SearchGroup[]) {
     groups: async () => groups(),
     timeout: 'timed out',
     now: () => now,
-    refreshMs: 600_000,
   })
   return { ...sync, file: () => file!, tick: (ms: number) => (now += ms) }
 }

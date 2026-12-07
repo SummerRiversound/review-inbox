@@ -28,6 +28,8 @@ export type InboxItem = CardDetails & {
   createdAt: string
   // Any activity on the PR; newer than the last close of the drawer marks the card.
   updatedAt?: string
+  // The head branch, which a Paseo workspace that has it checked out is working on; left out when named like the base, as a fork's main.
+  headRef?: string
   // When my review (or my team's) was last asked for: what the waiting days count from.
   requestedAt: string
   isDraft: boolean

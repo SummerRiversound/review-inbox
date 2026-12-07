@@ -62,3 +62,20 @@ test('my buttons are read from actions.json beside the lists: none without the f
     await rm(home, { recursive: true, force: true })
   }
 })
+
+test('the last close of the inbox is kept per account and scope, and reads as 0 before the first', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'review-inbox-store-'))
+  const before = process.env.PASEO_HOME
+  process.env.PASEO_HOME = home
+  try {
+    const { loadSeen, saveSeen } = await import('../server/store')
+    assert.equal(await loadSeen(DEFAULT_CONFIG), 0)
+    await saveSeen(DEFAULT_CONFIG, 1_700_000_000_000)
+    assert.equal(await loadSeen(DEFAULT_CONFIG), 1_700_000_000_000)
+    assert.equal(await loadSeen({ ...DEFAULT_CONFIG, scope: 'org:other' }), 0)
+  } finally {
+    if (before === undefined) delete process.env.PASEO_HOME
+    else process.env.PASEO_HOME = before
+    await rm(home, { recursive: true, force: true })
+  }
+})

@@ -23,7 +23,6 @@ export type AnnouncerDeps = {
   send: (notice: Notice) => Promise<unknown>
   m: Messages
   now: () => number
-  refreshMs: number
 }
 
 // The drawer's toasts as device notices, after each fetch. The daemon's first look at an account and scope since it started compares
@@ -41,7 +40,7 @@ export function createAnnouncer(deps: AnnouncerDeps) {
     const id = cacheKey(config.githubUser, config.scope)
     const isFirst = !last.has(id)
     // Lists older than a refresh are about to be fetched again; taken as the baseline, their news would come one by one after the fetch.
-    if (isFirst && deps.now() - file.fetchedAt > deps.refreshMs) return
+    if (isFirst && deps.now() - file.fetchedAt > config.refreshMinutes * 60_000) return
     const before = last.get(id) ?? (await deps.shown.load(config))
     const out = news(before, file, config.unchangedRerequests, deps.m, isFirst, file.fetchedAt)
     last.set(id, out.shown)
