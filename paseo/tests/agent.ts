@@ -19,7 +19,7 @@ test('the reviewer may answer, load a skill and read its run folder, and nothing
 
 // A Paseo API whose one agent runs `turn` when waited on, and keeps what it was created with and answered.
 function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = []) {
-  const created: { config: { provider: string; modeId?: string; options?: { disallowedTools?: string[]; settingSources?: string[]; settings?: unknown; extraArgs?: Record<string, string | null> } }; cwd: string }[] = []
+  const created: { config: { provider: string; modeId?: string; options?: { disallowedTools?: string[]; extraArgs?: Record<string, string | null> } }; cwd: string }[] = []
   const answered: [string, string][] = []
   let pending = permissions
   const api = {
@@ -72,10 +72,15 @@ test('a Claude reviewer starts locked whatever the person set up: none of their 
   const { paseo, created } = fakePaseo(() => undefined)
   await paseoReviewer(paseo)({ ...RUN, check: () => undefined })
   assert.equal(created[0]!.config.modeId, 'default')
-  assert.deepEqual(created[0]!.config.options?.settingSources, [])
-  assert.deepEqual(created[0]!.config.options?.settings, { permissions: { blockFileToolReadsOutsideWorkingDirectories: true } })
-  // --restricted exits at once beside the bypass capability Paseo always launches Claude with.
-  assert.deepEqual(created[0]!.config.options?.extraArgs, { 'strict-mcp-config': null, tools: 'Read,Grep,Glob' })
+  // Only these keys pass Paseo's provider options check, so the limits all go as flags; --restricted exits at once
+  // beside the bypass capability Paseo always launches Claude with.
+  assert.deepEqual(Object.keys(created[0]!.config.options ?? {}).sort(), ['disallowedTools', 'extraArgs'])
+  assert.deepEqual(created[0]!.config.options?.extraArgs, {
+    'setting-sources': '',
+    settings: '{"permissions":{"blockFileToolReadsOutsideWorkingDirectories":true}}',
+    'strict-mcp-config': null,
+    tools: 'Read,Grep,Glob',
+  })
   assert.deepEqual(created[0]!.config.options?.extraArgs, LOCKED.options.extraArgs)
 })
 
