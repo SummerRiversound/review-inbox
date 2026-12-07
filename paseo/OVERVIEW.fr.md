@@ -1,0 +1,44 @@
+# Boîte de réception des revues
+
+La boîte de réception des revues liste les pull requests GitHub qui attendent votre revue, vos propres pull requests ouvertes avec ce dont chacune a besoin ensuite, et les issues qui vous sont assignées ou qui vous mentionnent. Chaque demande de revue s'accompagne d'un court résumé, ce qui permet de choisir quoi relire en premier sans ouvrir GitHub.
+
+## Ce que vous voyez
+
+- **Le panneau de la boîte de réception.** Ouvrez-le depuis l'Explorateur ou la barre latérale. L'onglet Revues à faire regroupe les demandes qui vous sont adressées, celles de vos équipes et les brouillons ; l'onglet Mon travail contient vos pull requests, vos issues et les endroits qui ont fait référence à votre travail au cours des 30 derniers jours. Chaque ligne indique son origine, son titre, une ligne de résumé et depuis combien de temps elle attend, en couleur d'avertissement à partir de 3 jours et en couleur de danger à partir de 14. Chaque groupe se replie depuis son en-tête. Appuyer sur une ligne ouvre son résumé, la raison du changement, son impact avec les risques signalés, et ses boutons. Vos pull requests sont regroupées selon à qui c'est le tour : à vous, prêtes à fusionner, aux relecteurs, brouillons. Chacune commence par son étape suivante et présente ses données sous forme de petites pastilles : approbations comptées, fils ouverts, CI et branche ; une fois ouverte, elle liste chaque relecteur et les conditions de la règle de fusion, remplies ou non. L'icône de curseurs en haut choisit ce que montrent les lignes : Simple, Complet, ou, une par une, les parties Résumé, Raison et impact, CI et fils, et Auteur et taille.
+- **La revue automatique en un coup d'œil.** Une ligne au-dessus des onglets indique si la revue automatique est activée, avec quel relecteur, combien de revues elle a lancées aujourd'hui par rapport à la limite quotidienne, et ce qu'elle fait en ce moment. L'appuyer affiche toutes les options avec lesquelles elle tourne et un bouton vers les réglages ; un engrenage à côté d'Actualiser les ouvre aussi.
+- **Des boutons qui confient le travail à votre agent.** Revue par Claude, Traiter les commentaires, Réparer la CI, Résoudre le conflit et Travailler dessus placent une demande dans le champ de saisie de l'agent actif. Rien n'est envoyé tant que vous ne l'envoyez pas.
+- **Un compteur dans la barre latérale.** La ligne Boîte de réception des revues compte les demandes qui vous attendent, colorée selon l'attente la plus ancienne, et ouvre la boîte de réception sur son propre écran.
+- **Un bureau de revue sur son propre écran.** Dans une fenêtre large, l'écran de la boîte de réception garde les deux onglets du panneau et affiche trois colonnes : les sections de l'onglet avec leur compteur, toutes les lignes de l'onglet regroupées par section, et la ligne choisie en entier. Chaque section se replie depuis son en-tête, et appuyer sur une section à gauche amène la liste jusqu'à elle, en la dépliant si elle était repliée. Un champ de recherche parcourt les deux onglets. Dans une fenêtre plus étroite, la ligne s'ouvre à la place de la liste ; sur téléphone, l'écran est la liste repliable du panneau.
+- **L'état des revues sur vos espaces de travail.** Un espace de travail dont la branche est l'une de vos pull requests ouvertes affiche un badge sur sa ligne de la barre latérale quand des modifications ont été demandées, quand elle a été approuvée, ou quand des revues sont arrivées depuis votre dernier commit. Chaque agent de cet espace de travail reçoit au-dessus de son champ de saisie un bouton qui liste ces revues avec leur première ligne, et Traiter ces revues place la demande dans le champ de saisie de cet agent.
+- **Notifications de nouvelles demandes.** Chaque nouvelle demande de revue est annoncée une seule fois : par une notification de l'appareil à partir de Paseo 0.18, par une notification dans l'application avant. Appuyer sur la notification de l'appareil ouvre la boîte de réception sur cette demande, dépliée et brièvement mise en évidence. Les brouillons sont annoncés lorsqu'ils deviennent prêts.
+
+## Fonctionnement
+
+1. Toutes les 10 minutes, ou quand vous appuyez sur Actualiser, le plugin lit vos listes sur GitHub avec la commande `gh` de la machine du démon.
+2. Pour chaque demande de revue, Claude Sonnet rédige un résumé en trois parties via la commande `claude`. Quand votre revue est redemandée, il indique aussi ce qui a changé depuis votre dernière revue.
+3. La revue automatique, si vous l'activez, relit les demandes qui vous sont adressées directement, une à la fois, une fois que leur dernier commit s'est stabilisé pendant l'attente que vous avez définie, dans la limite quotidienne. Un agent Paseo en arrière-plan, avec le provider et le modèle que vous choisissez, lit le diff ainsi que la description, les commentaires et les vérifications de la pull request, puis le plugin enregistre ses remarques comme revue en attente sur GitHub. Une revue en attente n'est visible que de vous jusqu'à ce que vous la soumettiez depuis GitHub, sauf si vous demandez que les revues terminées soient publiées en commentaire ou avec leur verdict ; une pull request qui a reçu de nouveaux commits pendant la revue reste en attente, et lorsque les revues sont publiées, cette revue en attente est remplacée par une revue du nouveau head une fois ses commits stabilisés. Avec le second relecteur activé, une revue qui contient des remarques est vérifiée dans le code avant d'être enregistrée. Les brouillons, les demandes d'équipe, les pull requests ouvertes par des bots et les commits que vous avez déjà relus sont ignorés.
+
+## Configuration
+
+- GitHub CLI (`gh`) installé sur la machine qui exécute le démon Paseo et connecté avec un accès aux dépôts dont vous faites la revue.
+- Claude Code installé et connecté sur la même machine, comme commande `claude`, pour les résumés. Sans lui, les lignes n'affichent que leur titre.
+- Paseo 0.17.5 ou plus récent. Testé sur macOS.
+- Réglages : portée de la recherche (filtres de recherche GitHub comme `org:my-org`), portée des revues (filtres supplémentaires pour les seules demandes de revue, comme `-label:wip`), le compte `gh` utilisé en lecture, revue automatique activée ou non, le provider et le modèle du relecteur, revues par jour, l'attente après le dernier commit, les skills que le relecteur doit charger, ce que devient une revue terminée (ma revue en attente, publier en commentaire ou publier avec son verdict), le second relecteur, vos propres consignes au relecteur, et les noms des quatre gravités. La revue automatique est désactivée par défaut, et les revues terminées restent en attente par défaut.
+
+## Données et autorisations
+
+- GitHub est lu et modifié avec votre connexion `gh`. Les seules écritures sont celles de la revue automatique : sa revue en attente et, si vous le demandez, la publication de cette revue en commentaire, en approbation ou en demande de modifications sous votre nom.
+- Les résumés envoient à Anthropic, via Claude Code et sous votre compte Claude, le dépôt, le titre, la taille, les chemins des fichiers modifiés et la description de chaque pull request, sans outils, sans aucun de vos réglages, skills ou serveurs MCP de Claude Code, et sans session enregistrée. Ils sont facturés à ce compte.
+- Une revue automatique s'exécute comme un agent Claude en arrière-plan, du modèle que vous avez choisi, dans un dossier contenant le diff, la description, les commentaires, les vérifications et une copie de chaque skill que vous avez listée. Ce contenu est envoyé à Anthropic. L'agent démarre dans le mode restreint de Claude Code, avec seulement Read, Grep et Glob, aucun serveur MCP hormis l'outil de réponse du plugin, aucun de vos fichiers de réglages, hooks ou plugins de Claude Code, et le mode Always Ask ; il peut donc lire ce dossier et rien d'autre, et toute autre demande d'autorisation est refusée. Une exécution s'arrête après 30 minutes. Elle est facturée à votre compte Claude. La revue automatique refuse les autres providers, car leurs outils ne peuvent pas être cantonnés au dossier avant de s'exécuter.
+- Les listes, les résumés et l'état de la revue automatique sont enregistrés sur la machine du démon, dans `plugin-data/review-inbox/` à l'intérieur du dossier Paseo du démon (`~/.paseo` par défaut). Le dossier de chaque exécution est supprimé à la fin de sa revue.
+- Les résumés et les revues suivent le réglage de langue de Claude Code, puis les paramètres régionaux de la machine.
+
+## Langues
+
+Le panneau, le bureau, les badges et les réglages suivent la langue de l'application : English, 한국어, 日本語, 简体中文, 繁體中文, Español, Português (Brasil), Deutsch et Français.
+
+## Limites
+
+- Les recherches enregistrées et les notifications GitHub ne sont pas encore affichées.
+- Les listes ont au plus 10 minutes, sauf si vous actualisez.
+- La revue automatique ne lance qu'une revue à la fois.
