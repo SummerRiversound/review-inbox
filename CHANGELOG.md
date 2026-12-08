@@ -2,6 +2,12 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.42.0 — 2026-12-08
+
+### Changed
+
+- Auto review starts from a default review guide: what to look at, how findings are graded and when to request changes. The skills in `autoReviewSkills` win over it where they differ, and `autoReviewInstructions` wins over both. A review is still never approved over a blocker of its own; whether a major finding calls for changes is now the guide's to say, so a skill or your instructions can change it.
+
 ## 0.41.0 — 2026-12-07
 
 ### Changed
