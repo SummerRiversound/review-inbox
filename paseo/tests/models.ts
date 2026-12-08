@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isClaude, launchFor, modelChoices, resolveThinking } from '../shared/models'
+import { canAutoReview, isClaude, launchFor, modelChoices, resolveThinking } from '../shared/models'
 
 const entries = [
   { provider: 'claude', label: 'Claude', status: 'ready' },
@@ -33,8 +33,15 @@ test('a stored thinking level holds only while the model offers it', () => {
   assert.equal(resolveThinking('max', sonnet), '')
 })
 
-test('only Claude may run an auto review', () => {
+test('auto review runs on Claude and on Codex or a provider that extends it, and on nothing it cannot hold to reading', () => {
   assert.deepEqual(['claude', 'claude/claude-opus-5-5', 'codex', 'claudette'].map(isClaude), [true, true, false, false])
+  const codexModes = [{ id: 'auto' }, { id: 'auto-review' }, { id: 'full-access' }]
+  assert.equal(canAutoReview('claude', undefined), true)
+  assert.equal(canAutoReview('codex', undefined), true)
+  assert.equal(canAutoReview('my-codex', codexModes), true)
+  assert.equal(canAutoReview('opencode', [{ id: 'build' }, { id: 'plan' }]), false)
+  assert.equal(canAutoReview('pi', undefined), false)
+  assert.deepEqual(modelChoices(entries, models).map(c => [c.value, c.autoReview]), [['claude/claude-opus-5-5', true], ['claude/claude-sonnet-5-5', true], ['codex/gpt-5.5', true]])
 })
 
 test('a new agent for a request starts on the model set, else as my latest agent runs, else on the reviewer model', () => {

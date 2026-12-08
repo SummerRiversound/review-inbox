@@ -39,6 +39,7 @@ import {
   reviewCommentsArgs,
   reviewerPrompt,
   reviewerRules,
+  type ReviewerTools,
   reviewProblem,
   reviewsArgs,
   ruleDocPaths,
@@ -50,6 +51,7 @@ import {
   trackHeads,
   verifierPrompt,
 } from '../shared/autoreview'
+import { isClaude } from '../shared/models'
 import { type AutoAction, autoPost, checksHead, headArgs, writeArgs } from '../shared/direct'
 import type { Gh } from '../shared/fetch'
 import { type Language, MESSAGES } from '../shared/i18n'
@@ -125,6 +127,10 @@ const runFolderFirst = (folder: string, tools: InboxConfig['tools']) =>
   tools === 'all'
     ? `Nobody can answer a permission request in this run. Read the run folder ${folder} first; it holds what GitHub has on this pull request.`
     : `Nobody can answer a permission request in this run, and you can only read files in the run folder ${folder}. Read it first; it holds what GitHub has on this pull request.`
+
+// Claude answers through the submit tool; another provider has no Paseo tools while held to reading, so it answers in its last message.
+const rulesFor = (reviewer: string, tools: InboxConfig['tools']): ReviewerTools =>
+  isClaude(reviewer.slice(0, reviewer.indexOf('/'))) ? (tools === 'all' ? 'daemon-all' : 'daemon') : tools === 'all' ? 'daemon-all-text' : 'daemon-sandbox'
 
 // At most this many GitHub reads at once while the run folder is filled.
 const AT_ONCE = 8
@@ -328,7 +334,7 @@ export function createAutoReview(deps: ReviewDeps) {
       const ask = async (prompt: string, title: string): Promise<AutoResult> => {
         const out = await deps.reviewer({
           folder,
-          system: reviewerRules(config.tools === 'all' ? 'daemon-all' : 'daemon'),
+          system: reviewerRules(rulesFor(config.reviewer, config.tools)),
           prompt: [runFolderFirst(folder, config.tools), prompt, skills].filter(Boolean).join('\n'),
           title,
           provider: config.reviewer,

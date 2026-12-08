@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Text } from 'react-native'
 import { builtInButtons, crowdedScopes, errorText, mergeById, VARIABLES } from '../shared/actions'
 import type { Language } from '../shared/i18n'
-import { isClaude, type ModelChoice, resolveThinking } from '../shared/models'
+import { type ModelChoice, resolveThinking } from '../shared/models'
 import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
 import { onNewLine, useFill } from './fill'
@@ -117,7 +117,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
       <SettingsSection title={t('settings.auto')}>
         <SettingsCard>
           <SettingsSwitch label={t('settings.autoOn')} hint={t('settings.autoHint')} value={v.autoReview} onValueChange={flag('autoReview')} />
-          <SettingsSelect label={t('settings.reviewer')} hint={t('settings.reviewerHint')} value={v.reviewer} options={modelOptions(listed.filter(c => isClaude(c.provider)), v.reviewer, DEFAULT_CONFIG.reviewer)} onValueChange={pickModel('reviewer', 'reviewerThinking')} />
+          <SettingsSelect label={t('settings.reviewer')} hint={t('settings.reviewerHint')} value={v.reviewer} options={modelOptions(listed.filter(c => c.autoReview), v.reviewer, DEFAULT_CONFIG.reviewer)} onValueChange={pickModel('reviewer', 'reviewerThinking')} />
           {thinkingRow(t('settings.reviewerThinking'), v.reviewerThinking, v.reviewer, apply('reviewerThinking'))}
           <SettingsSelect
             label={t('settings.daily')}

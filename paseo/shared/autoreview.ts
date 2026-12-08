@@ -159,14 +159,19 @@ const VERDICTS: Verdict[] = ['comment', 'approve', 'request-changes']
 // What the reviewer may use: `read` keeps it to the run folder's files; `all` hands it every tool of my session, as when I ask for a review myself;
 // `daemon` is the Paseo plugin's run, where nobody answers a permission request, so the run folder holds what GitHub has and the answer goes through a tool;
 // `daemon-all` is that run with every tool of the person's own setup, as `all` is for the mod.
-export type ReviewerTools = 'read' | 'all' | 'daemon' | 'daemon-all'
+// `daemon-sandbox` and `daemon-all-text` are those runs on a provider other than Claude, which answers in its last message.
+export type ReviewerTools = 'read' | 'all' | 'daemon' | 'daemon-all' | 'daemon-sandbox' | 'daemon-all-text'
 export const parseTools = (option: string | undefined): ReviewerTools => (option?.trim() === 'all' ? 'all' : 'read')
 
+const DAEMON_ALL_ACCESS =
+  "You have every tool of the person's own setup, under their settings. Nobody can answer a permission request in this run, so one their settings do not already allow is refused: do without it. What the review needs from GitHub is already in the run folder. Check for yourself before you ask the author: run the tests or the app when a finding turns on how the code runs, read more of the pull request on GitHub with gh, and read the other repositories it works with. Never post, comment, approve, push or change anything other people see, and change no file outside the run folder; the plugin posts the review."
 const ACCESS: Record<ReviewerTools, string> = {
   read: 'You can read files only.',
   all: "You have every tool the person's own session has, under its permissions. Check for yourself before you ask the author: run the tests or the app when a finding turns on how the code runs, read more of the pull request on GitHub with gh, and read the other repositories it works with. Never post, comment, approve, push or change anything other people see, and change no file outside the run folder; the mod posts the review.",
   daemon: "Nobody can answer a permission request in this run, and you have Read, Grep and Glob in the run folder only: no commands, no web, nothing outside it. What the review needs from GitHub is already there. Never post, comment, approve, push or change anything other people see; the plugin posts the review.",
-  'daemon-all': "You have every tool of the person's own setup, under their settings. Nobody can answer a permission request in this run, so one their settings do not already allow is refused: do without it. What the review needs from GitHub is already in the run folder. Check for yourself before you ask the author: run the tests or the app when a finding turns on how the code runs, read more of the pull request on GitHub with gh, and read the other repositories it works with. Never post, comment, approve, push or change anything other people see, and change no file outside the run folder; the plugin posts the review.",
+  'daemon-all': DAEMON_ALL_ACCESS,
+  'daemon-all-text': DAEMON_ALL_ACCESS,
+  'daemon-sandbox': "Nobody can answer a permission request in this run. Your commands run in a read-only sandbox: none can write a file or reach the network, and you have no web search and no MCP tools. Read only the run folder: what the review needs from GitHub is already there. Never post, comment, approve, push or change anything other people see; the plugin posts the review.",
 }
 
 // The one tool the Paseo plugin's reviewer answers with.
@@ -179,6 +184,8 @@ const ANSWER: Record<ReviewerTools, string> = {
   all: `Reply with one JSON object and nothing else:\n${REVIEW_SHAPE}}`,
   daemon: DAEMON_ANSWER,
   'daemon-all': DAEMON_ANSWER,
+  'daemon-sandbox': `Reply with one JSON object and nothing else:\n${REVIEW_SHAPE}}`,
+  'daemon-all-text': `Reply with one JSON object and nothing else:\n${REVIEW_SHAPE}}`,
 }
 
 export const reviewerRules = (tools: ReviewerTools = 'read') => `You review one GitHub pull request for the person whose review was requested, and they read your review before anything is posted.

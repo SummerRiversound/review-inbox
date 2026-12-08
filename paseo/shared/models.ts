@@ -1,7 +1,7 @@
 // The models an agent can be started on, as the daemon's providers offer them now. Read the way Paseo's other plugins read them:
 // the providers' snapshot for which are on and ready, each one's model list for its models and thinking levels.
 
-export type ProviderEntry = { provider: string; label?: string; enabled?: boolean; status: string }
+export type ProviderEntry = { provider: string; label?: string; enabled?: boolean; status: string; modes?: readonly { id: string }[] }
 export type ProviderModel = {
   id: string
   label: string
@@ -18,10 +18,18 @@ export type ModelChoice = {
   isDefault: boolean
   thinking: { id: string; label: string }[]
   defaultThinking?: string
+  // Whether auto review can run on it: a provider whose reviewer can be held to reading.
+  autoReview: boolean
 }
 
-// Auto review runs with nobody to answer, and only Claude can be held to its run folder before a tool runs.
+// Auto review runs with nobody to answer, so its reviewer runs only where it can be held to reading before a tool runs:
+// Claude, held to the run folder's files, and Codex, held to a read-only sandbox with no network.
 export const isClaude = (provider: string) => provider === 'claude' || provider.startsWith('claude/')
+const CODEX_MODE_IDS = ['auto', 'auto-review', 'full-access']
+// Codex, or a provider that extends it, which lists Codex's exact modes.
+export const isCodexFamily = (provider: string, modes: readonly { id: string }[] | undefined) =>
+  provider === 'codex' || (modes?.length === CODEX_MODE_IDS.length && CODEX_MODE_IDS.every(id => modes.some(m => m.id === id)))
+export const canAutoReview = (provider: string, modes: readonly { id: string }[] | undefined) => isClaude(provider) || isCodexFamily(provider, modes)
 
 // Every selectable model of every provider that is on and ready, the provider's default model first.
 export function modelChoices(entries: readonly ProviderEntry[], models: Readonly<Record<string, readonly ProviderModel[]>>): ModelChoice[] {
@@ -36,6 +44,7 @@ export function modelChoices(entries: readonly ProviderEntry[], models: Readonly
           label: `${e.label ?? e.provider} · ${model.label}`,
           isDefault: model.isDefault === true,
           thinking: model.thinkingOptions ?? [],
+          autoReview: canAutoReview(e.provider, e.modes),
           ...(model.defaultThinkingOptionId ? { defaultThinking: model.defaultThinkingOptionId } : {}),
         }))
         .sort((a, b) => Number(b.isDefault) - Number(a.isDefault)),

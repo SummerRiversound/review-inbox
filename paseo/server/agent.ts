@@ -1,8 +1,11 @@
 /// <reference types="node" />
-import { basename, resolve, sep } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { basename, join, resolve, sep } from 'node:path'
 import { type AgentToolDefinition, defineAgentTool, type PluginHandlerContext } from '@getpaseo/plugin/server'
 import { z } from 'zod'
 import { SUBMIT_TOOL } from '../shared/autoreview'
+import { isClaude, isCodexFamily } from '../shared/models'
 import type { AutoResult } from '../shared/types'
 
 // Paseo's API as handlers receive it; @getpaseo/client is not installed beside a plugin from Git.
@@ -88,24 +91,59 @@ export function launchConfig(tools: 'read' | 'all', maxTurns: number) {
     ? { options: { disallowedTools: [...HIDDEN], extraArgs: turns } }
     : { modeId: LOCKED.modeId, options: { disallowedTools: [...HIDDEN], extraArgs: { ...LOCKED.options.extraArgs, ...turns } } }
 }
+// Takes the place of Paseo's own MCP server, which Paseo adds unless an agent names one `paseo`: the command exits at once, so a
+// Codex reviewer has no Paseo tools (no agents or terminals to start outside its sandbox). It answers in its last message instead.
+type McpServers = NonNullable<Parameters<PaseoApi['agents']['create']>[0]['config']['mcpServers']>
+const OFF = { type: 'stdio', command: '/usr/bin/false', args: [] } as const
+const PASEO_MCP_OFF: McpServers = { paseo: { ...OFF, args: [] } }
+const DEAD_MCP_URL = 'http://127.0.0.1:9/mcp'
+
+// Codex also loads the MCP servers in the person's own config.toml, which its sandbox does not cover. An entry of the same name
+// is merged over each: an HTTP server gets an address nothing answers, a command server a command that exits at once. Only the
+// [mcp_servers.<name>] headers and whether each has a url are read. As better-paseo holds its Codex helpers.
+export function codexMcpOverrides(configToml: string): McpServers {
+  const overrides: McpServers = {}
+  for (const section of configToml.split(/^(?=[ \t]*\[)/m)) {
+    const header = /^[ \t]*\[mcp_servers\.(?:"([^"]+)"|([A-Za-z0-9_-]+))\][ \t]*(?:#.*)?$/m.exec(section.split('\n', 1)[0] ?? '')
+    const name = header?.[1] ?? header?.[2]
+    if (!name) continue
+    overrides[name] = /^[ \t]*url[ \t]*=/m.test(section) ? { type: 'http', url: DEAD_MCP_URL } : { ...OFF, args: [] }
+  }
+  return overrides
+}
+const readCodexConfig = () => readFile(join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'config.toml'), 'utf8').catch(() => null)
+
+// How a Codex reviewer is started: held to reading by its read-only sandbox (no file written, no network), asking nothing, with no
+// web search, no Paseo tools and none of the person's MCP servers. Unlike Claude's lock it can read files outside the run folder.
+// With All tools it runs as the person set Codex up.
+export function codexLaunch(tools: 'read' | 'all', configToml: string | null) {
+  if (tools === 'all') return {}
+  return {
+    options: { sandbox_mode: 'read-only', approval_policy: 'never', web_search: 'disabled' },
+    mcpServers: { ...(configToml ? codexMcpOverrides(configToml) : {}), ...PASEO_MCP_OFF },
+  }
+}
 // Claude Code ends a run past --max-turns with this error, which Paseo passes on as the turn's.
 const OUT_OF_TURNS = /Reached maximum number of turns \(\d+\)/
 
 export const notOffered = (provider: string) => `${provider} is not among the models the daemon offers now; pick another reviewer in the auto review settings`
-// Another provider cannot be held to the run folder before its tools run, so auto review refuses it.
-export const ONLY_CLAUDE = 'auto review runs only on a Claude model in Paseo, where its tools can be held to the run folder; pick one in the auto review settings'
+// Another provider cannot be held to reading before its tools run, so auto review refuses it.
+export const UNSUPPORTED = 'auto review runs only on Claude or Codex, whose reviewer can be held to reading; pick one in the auto review settings'
 
 // The reviewer as a Paseo background agent in the run folder: no tab, no notification. A permission request has
 // nobody to answer it, so only the allow list above passes and the review goes on, with either tools setting.
 export const paseoReviewer =
-  (paseo: () => PaseoApi | undefined): Reviewer =>
+  (paseo: () => PaseoApi | undefined, codexConfig: () => Promise<string | null> = readCodexConfig): Reviewer =>
   async run => {
     const api = paseo()
     if (api === undefined) return { error: 'Paseo is not connected yet' }
-    if (run.provider !== 'claude' && !run.provider.startsWith('claude/')) return { error: ONLY_CLAUDE }
+    const [provider = '', model = ''] = [run.provider.slice(0, run.provider.indexOf('/')), run.provider.slice(run.provider.indexOf('/') + 1)]
+    // A provider that extends Codex is known by Codex's modes.
+    const modes = isClaude(provider) ? undefined : await Promise.resolve().then(() => api.providers.listModes(provider)).then(r => r.modes, () => undefined)
+    const codex = !isClaude(provider) && isCodexFamily(provider, modes)
+    if (!isClaude(provider) && !codex) return { error: UNSUPPORTED }
     if (run.signal.aborted) return { error: STOPPED }
     // A model the daemon no longer offers is said as such, rather than as whatever the provider says when it is asked for one.
-    const [provider = '', model = ''] = [run.provider.slice(0, run.provider.indexOf('/')), run.provider.slice(run.provider.indexOf('/') + 1)]
     const offered = await Promise.resolve()
       .then(() => api.providers.listModels(provider))
       .then(r => r.models?.map(m => m.id), () => undefined)
@@ -116,7 +154,12 @@ export const paseoReviewer =
     waiting.set(name, slot)
     try {
       const agent = await api.agents.create({
-        config: { provider: run.provider, ...(run.thinking ? { thinkingOptionId: run.thinking } : {}), systemPrompt: run.system, ...launchConfig(run.tools, run.maxTurns) },
+        config: {
+          provider: run.provider,
+          ...(run.thinking ? { thinkingOptionId: run.thinking } : {}),
+          systemPrompt: run.system,
+          ...(codex ? codexLaunch(run.tools, await codexConfig()) : launchConfig(run.tools, run.maxTurns)),
+        },
         cwd: run.folder,
         title: run.title,
         prompt: run.prompt,
