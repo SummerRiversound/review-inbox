@@ -79,14 +79,16 @@ export type Reviewer = (run: {
 
 export type ReviewDeps = {
   gh: Gh
-  // Runs git in a folder; false when it fails.
-  git: (cwd: string, args: string[]) => Promise<boolean>
+  // Runs git in a folder, with `env` over the daemon's; false when it fails.
+  git: (cwd: string, args: string[], env?: Record<string, string>) => Promise<boolean>
   env: (githubUser: string) => Promise<Record<string, string>>
   config: () => Promise<InboxConfig>
   loadInbox: (config: InboxConfig) => Promise<InboxFile | undefined>
   loadAuto: (config: InboxConfig) => Promise<AutoReviewFile | undefined>
   saveAuto: (config: InboxConfig, file: AutoReviewFile) => Promise<void>
   runsDir: string
+  // Where the inbox keeps its own copy of each repository I have no folder for, kept between runs.
+  clonesDir: string
   reviewer: Reviewer
   // The provider/model a review runs on, from the reviewer setting it asks for, as it stands now; throws why none can run.
   // `approved`: a person started this review from the card for its head.
@@ -205,15 +207,33 @@ export function createAutoReview(deps: ReviewDeps) {
     return lock ? { path: lockPath(item, lock.id) } : {}
   }
 
-  // The repository's folder from repoPaths, fetched and checked out at the head inside the run folder; undefined leaves the files GitHub gives.
-  const addCheckout = async (config: InboxConfig, item: InboxItem, folder: string): Promise<string | undefined> => {
-    const path = mappedPath(item.repo, parseRepoPaths(config.repoPaths), homedir())
-    if (path === undefined || !existsSync(path)) return undefined
-    if (!(await deps.git(path, ['fetch', '--quiet', 'origin', `pull/${item.number}/head`]))) return undefined
-    // Detached: nothing in my checkout changes but its list of worktrees. A reviewer held to the run folder gets links as plain files,
+  // The inbox's own copy of a repository I have no folder for: history and trees only, each file fetched as a checkout needs it,
+  // signed in through gh as the inbox's other calls are. Undefined when git cannot make it.
+  const copyOf = async (repo: string, env: Record<string, string>): Promise<string | undefined> => {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || repo.split('/').includes('..')) return undefined
+    const path = join(deps.clonesDir, repo)
+    if (existsSync(join(path, 'HEAD'))) return path
+    await mkdir(path, { recursive: true })
+    const steps = [['init', '--quiet', '--bare'], ['config', 'credential.helper', ''], ['config', '--add', 'credential.helper', '!gh auth git-credential'], ['remote', 'add', 'origin', `https://github.com/${repo}.git`]]
+    for (const args of steps) if (!(await deps.git(path, args, env))) return void (await rm(path, { recursive: true, force: true }))
+    return path
+  }
+
+  // The head checked out inside the run folder: from my folder in repoPaths, else from the inbox's own copy; undefined leaves the files GitHub gives.
+  // shortcut: a repository whose files take over git's two minutes to fetch falls back to the files GitHub gives; give git a longer limit if that shows up.
+  const addCheckout = async (config: InboxConfig, item: InboxItem, folder: string, env: Record<string, string>): Promise<string | undefined> => {
+    // Detached: nothing in the checkout changes but its list of worktrees. A reviewer held to the run folder gets links as plain files,
     // so a link the pull request adds cannot point it at a file outside.
     const links = config.tools === 'all' ? [] : ['-c', 'core.symlinks=false']
-    return (await deps.git(path, [...links, 'worktree', 'add', '--detach', join(folder, 'repo'), item.headSha])) ? path : undefined
+    const into = join(folder, 'repo')
+    const checkOut = async (path: string, fetch: string[]) =>
+      (await deps.git(path, fetch, env)) && (await deps.git(path, [...links, 'worktree', 'add', '--detach', into, item.headSha], env)) ? path : undefined
+    const mine = mappedPath(item.repo, parseRepoPaths(config.repoPaths), homedir())
+    const fromMine = mine !== undefined && existsSync(mine) ? await checkOut(mine, ['fetch', '--quiet', 'origin', `pull/${item.number}/head`]) : undefined
+    if (fromMine) return fromMine
+    await rm(into, { recursive: true, force: true })
+    const copy = await copyOf(item.repo, env)
+    return copy && checkOut(copy, ['fetch', '--quiet', '--filter=blob:none', 'origin', `pull/${item.number}/head`])
   }
 
   // My pending review moved from an older commit with the same content: read as it is now (my edits on GitHub kept), deleted, made again on the head.
@@ -263,7 +283,7 @@ export function createAutoReview(deps: ReviewDeps) {
     try {
       await setJob(config, key, head, { ...held, contentKey: contentKey(files) })
       await mkdir(folder, { recursive: true })
-      const checkout = await addCheckout(config, item, folder)
+      const checkout = await addCheckout(config, item, folder, env)
       if (checkout) await setJob(config, key, head, (held = { ...held, checkout }))
       await writeFile(join(folder, 'pr.diff'), await deps.gh(diffArgs(item), env))
       if (item.reviewedSha && item.reviewedSha !== head) await writeFile(join(folder, 'since.diff'), await deps.gh(sinceArgs(item, item.reviewedSha, head), env))

@@ -16,6 +16,7 @@ import type { Shown } from '../shared/view'
 const dir = () => join(process.env.PASEO_HOME ?? join(homedir(), '.paseo'), 'plugin-data', 'review-inbox')
 // Where each auto review's diff and context are written for its reviewer, and removed after.
 export const runsDir = () => join(dir(), 'runs')
+export const clonesDir = () => join(dir(), 'clones')
 
 // Claude's own `language` setting, read as the mod reads it: only that key, since the file also holds env values.
 const claudeLanguage = (): unknown => {
