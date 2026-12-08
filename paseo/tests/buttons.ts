@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buttonPrompts, cardButtons, crowdedScopes, issueVars, parseActions, prVars, reviewVars } from '../shared/actions'
 import { MESSAGES } from '../shared/i18n'
-import { parseReviewSkill, reviewPrompts } from '../shared/inbox'
-import { DEFAULT_CONFIG, inboxSettings } from '../shared/settings'
+import { parseReviewSkills, reviewPrompts } from '../shared/inbox'
+import { DEFAULT_CONFIG, fromV1, inboxSettings } from '../shared/settings'
 import type { InboxItem, IssueItem, MyPr } from '../shared/types'
 
 const m = MESSAGES.en
@@ -57,9 +57,16 @@ test('a kind of card with more than 20 buttons is named, so the warning can say 
   assert.deepEqual(crowdedScopes(cardButtons(m, own, 'pr')), [])
 })
 
-test('Review with Claude names the review skill set in the settings, typed with its slash or not, and asks plainly by default', () => {
-  assert.equal(DEFAULT_CONFIG.reviewSkill, '')
-  assert.equal(reviewPrompts('', [item(5)], m, {}, parseReviewSkill(DEFAULT_CONFIG.reviewSkill)), 'Review https://github.com/o/r/pull/5.\n')
-  const set = inboxSettings.schema.parse({ reviewSkill: ' /my-review ' })
-  assert.equal(reviewPrompts('', [item(5), item(6)], m, {}, parseReviewSkill(set.reviewSkill)), 'Review https://github.com/o/r/pull/5 with the /my-review skill.\nReview https://github.com/o/r/pull/6 with the /my-review skill.\n')
+test('Review with Claude names the review skills auto reviews also load, typed with their slash or not, and asks plainly by default', () => {
+  assert.equal(DEFAULT_CONFIG.skills, '')
+  assert.equal(reviewPrompts('', [item(5)], m, {}, parseReviewSkills(DEFAULT_CONFIG.skills)), 'Review https://github.com/o/r/pull/5.\n')
+  const set = inboxSettings.schema.parse({ skills: ' /my-review ' })
+  assert.equal(reviewPrompts('', [item(5), item(6)], m, {}, parseReviewSkills(set.skills)), 'Review https://github.com/o/r/pull/5 with the /my-review skill.\nReview https://github.com/o/r/pull/6 with the /my-review skill.\n')
+  assert.equal(parseReviewSkills('review-playbook, /plugin:check,'), 'review-playbook, /plugin:check')
+})
+
+test('a review skill stored before the two skill settings were one moves into the review skills only when those were empty', () => {
+  assert.deepEqual(fromV1({ reviewSkill: '/my-review', skills: '' }), { skills: 'my-review' })
+  assert.deepEqual(fromV1({ reviewSkill: 'my-review', skills: 'playbook', motion: 'off' }), { skills: 'playbook', motion: 'off' })
+  assert.equal(inboxSettings.schema.parse(fromV1({ reviewSkill: 'my-review', motion: 'off' })).skills, 'my-review')
 })

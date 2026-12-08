@@ -12,7 +12,7 @@ import { SETTING_TOOLS } from '../shared/setup'
 import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, directOffer, isAutoAction, mergePrompt, needsConfirm } from '../shared/direct'
 import { UNDO_MS } from '../shared/activity'
 import { GH_MISSING } from '../shared/fetch'
-import { ageColor, detailsText, hasRequest, isUnchangedRerequest, itemKey, mutedLast, parseReviewSkill, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
+import { ageColor, detailsText, hasRequest, isUnchangedRerequest, itemKey, mutedLast, parseReviewSkills, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
 import { type AgentAt, agentIn, isRepoAt, placeFor, shortPath, type Workspace, workspacesOn } from '../shared/link'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
@@ -25,7 +25,7 @@ import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notificatio
 import { type FillTo, type GoesTo, onNewLine, OpenerContext, useFill, useFillTo } from './fill'
 import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePlaces, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
-import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
+import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 import { Menu } from './menu'
 import { type Models, useModelChoices } from './models'
 import { AUTO, isAuto, isClaude, pickAuto } from '../shared/models'
@@ -558,8 +558,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // The drawer's ⇅: the chosen order within each group, a muted request still last; Auto review done keeps its own, newest first.
   const order = sortOf(state.sort, state.tab)
   const sorted = <T extends object>(cards: T[]) => mutedLast(sortCards(cards, order), view.unchanged)
-  // The reviewSkill setting, which every Review with Claude names.
-  const skill = settings.status === 'ready' ? parseReviewSkill(settings.values.reviewSkill) : ''
+  // The review skills, which every Review with Claude names.
+  const skill = settings.status === 'ready' ? parseReviewSkills(settings.values.skills) : ''
   // My buttons from actions.json; until they are read, and when they cannot be, the built-in ones.
   const own: Actions = buttons.data?.actions ?? { buttons: [], groups: [], errors: [] }
   // My pending review on a request, which Review with Claude then refines rather than starting another.
@@ -1236,16 +1236,13 @@ const useOpener = (navigation: PluginScreenProps['navigation'], folder?: string)
 
 export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId, navigation }: PluginWorkspacePanelProps & { openSettings?: () => void }) {
   const [state, setState] = useTabState(tab, tabState, START)
-  const settings = useSettings(inboxSettings)
   const search = useSearch()
   const directory = useWorkspace(workspaceId, w => w.directory)
   const opener = useOpener(navigation, directory ?? undefined)
   return (
-    <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
-      <OpenerContext.Provider value={opener}>
-        <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} hostId={host.id} {...(directory === null ? {} : { workspace: { directory } })} />
-      </OpenerContext.Provider>
-    </MotionOff.Provider>
+    <OpenerContext.Provider value={opener}>
+      <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} hostId={host.id} {...(directory === null ? {} : { workspace: { directory } })} />
+    </OpenerContext.Provider>
   )
 }
 
@@ -1253,7 +1250,6 @@ export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId
 export function InboxScreen({ theme, layout, params, openSettings, host, navigation }: PluginScreenProps & { openSettings?: () => void }) {
   const [state, setState] = useState<TabState>(START)
   const [flash, setFlash] = useState('')
-  const settings = useSettings(inboxSettings)
   // A pressed notice opens this screen on its card: the tab it is on, its sections unfolded, the card open and flashed.
   const focus = params.focus ?? ''
   const search = useSearch(focus)
@@ -1277,10 +1273,8 @@ export function InboxScreen({ theme, layout, params, openSettings, host, navigat
   }
   const opener = useOpener(navigation)
   return (
-    <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
-      <OpenerContext.Provider value={opener}>
-        <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} flash={flash} hostId={host.id} {...(layout.compact ? {} : { desk: props })} />
-      </OpenerContext.Provider>
-    </MotionOff.Provider>
+    <OpenerContext.Provider value={opener}>
+      <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} flash={flash} hostId={host.id} {...(layout.compact ? {} : { desk: props })} />
+    </OpenerContext.Provider>
   )
 }

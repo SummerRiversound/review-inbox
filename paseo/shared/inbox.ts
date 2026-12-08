@@ -353,8 +353,8 @@ export function sincePrompt(commits: string[], files: string[]): string {
 // My pending review on the PR, and where to work on it.
 export type PendingReview = { id: number; where: string }
 
-// The request and the link only, unless my pending review is on the PR: how to review is the user's to say, with reviewSkill or their own buttons.
-// `skill`: the reviewSkill option, a skill the request names so Claude reviews with it; empty asks plainly.
+// The request and the link only, unless my pending review is on the PR: how to review is the user's to say, with the review skills or their own buttons.
+// `skill`: the review skills as parseReviewSkills reads them, which the request names so Claude reviews with them; empty asks plainly.
 export function reviewPrompt(draft: string, item: InboxItem, m: Messages, pending?: PendingReview, skill = ''): string {
   // GitHub takes no new review while mine is pending, so Claude refines that one.
   const ask = skill ? m.prompt.reviewWith(item.url, skill) : m.prompt.review(item.url)
@@ -363,8 +363,9 @@ export function reviewPrompt(draft: string, item: InboxItem, m: Messages, pendin
   return draft === '' || draft.endsWith('\n') ? text : `\n${text}`
 }
 
-// A name typed with its slash, as in /my-review, works the same as without.
-export const parseReviewSkill = (option: string | undefined) => (option ?? '').trim().replace(/^\/+/, '')
+// The skills setting as the request names it, `a, /b` after the request's own slash; a name typed with its slash, as in /my-review, works the same as without.
+export const parseReviewSkills = (option: string | undefined) =>
+  (option ?? '').split(',').map(s => s.trim().replace(/^\/+/, '')).filter(Boolean).join(', /')
 
 // What the drawer adds to the draft when it closes: one request per PR not already in it, in the order pressed.
 // `pending`: my pending review by card key.
