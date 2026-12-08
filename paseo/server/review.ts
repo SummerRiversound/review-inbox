@@ -350,7 +350,7 @@ export function createAutoReview(deps: ReviewDeps) {
         ...(style ? { style } : {}),
       }
       // The reviewer has no skills of its own: each one named is copied into the run folder for it to read.
-      const named = config.skills.split(',').map(s => s.trim()).filter(Boolean)
+      const named = config.skills.split(',').map(s => s.trim().replace(/^\/+/, '')).filter(Boolean)
       const copied = (
         await Promise.all(
           named.map(async name => {

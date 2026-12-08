@@ -17,10 +17,10 @@ type ModelKey = 'reviewer' | 'manualReviewer' | 'agentModel'
 
 // The languages by their own names, as the panel's language list reads.
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ko: '한국어', ja: '日本語', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français' }
-type TextKey = 'scope' | 'reviewScope' | 'defaultSearch' | 'githubUser' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel' | 'reviewSkill' | 'repoPaths'
+type TextKey = 'scope' | 'reviewScope' | 'defaultSearch' | 'githubUser' | 'skills' | 'instructions' | 'severityNames' | 'approver' | 'doorLabel' | 'repoPaths'
 
 // What Advanced holds, folded until opened: its header counts the ones moved off their default, so a change there is never out of sight.
-const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'motion', 'approver', 'doorLabel', 'settleMinutes', 'skills', 'severityNames', 'large', 'backlog', 'maxTurns'] as const
+const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'approver', 'doorLabel', 'settleMinutes', 'severityNames', 'large', 'backlog', 'maxTurns'] as const
 
 // In the order the inbox is set up and used: what the list reads, auto review (its options only while it is on), what cards and
 // new agents do, then Advanced folded. A choice or a switch applies at once; text fields wait for their section's Save, which shows
@@ -150,10 +150,10 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
         <SettingsCard>
           <SettingsSwitch label={t('settings.directActions')} hint={t('settings.directActionsHint')} value={v.directActions} onValueChange={apply('directActions')} />
           {modelRow('agentModel', t('settings.agentModel'), t('settings.agentModelHint'))}
-          {input('reviewSkill', t('settings.reviewSkill'), t('settings.reviewSkillHint'), 'my-review')}
+          {input('skills', t('settings.skills'), t('settings.skillsHint'), 'my-review')}
           {input('repoPaths', t('settings.repoPaths'), t('settings.repoPathsHint'), 'my-org/*=~/code/*')}
           <ButtonsRow small={small} />
-          {saveRow(['reviewSkill', 'repoPaths'])}
+          {saveRow(['skills', 'repoPaths'])}
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t('settings.advanced')} trailing={small(showAdvanced ? t('settings.advancedHide') : t('settings.advancedShow'), () => setShowAdvanced(open => !open), showAdvanced ? 'ChevronUp' : 'ChevronDown')}>
@@ -172,8 +172,6 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
               <SettingsSelect label={t('settings.unchanged')} hint={t('settings.unchangedHint')} value={v.unchangedRerequests}
                 options={[{ value: 'show', label: t('settings.unchangedShow') }, { value: 'quiet', label: t('settings.unchangedQuiet') }, { value: 'hide', label: t('settings.unchangedHide') }]}
                 onValueChange={apply('unchangedRerequests')} />
-              <SettingsSelect label={t('settings.motion')} hint={t('settings.motionHint')} value={v.motion}
-                options={[{ value: 'auto', label: t('settings.motionAuto') }, { value: 'off', label: t('settings.motionOff') }]} onValueChange={apply('motion')} />
               {saveRow(['reviewScope', 'defaultSearch'])}
             </SettingsCard>
             {caption(t('settings.mergeGroup'))}
@@ -189,9 +187,8 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
               <SettingsSwitch label={m.auto.settingNames.autoReviewBacklog} hint={m.auto.settingHelp.autoReviewBacklog} value={v.backlog} onValueChange={apply('backlog')} />
               <SettingsSelect label={m.auto.settingNames.autoReviewMaxTurns} hint={m.auto.settingHelp.autoReviewMaxTurns} value={String(v.maxTurns)}
                 options={options(TURN_CHOICES, DEFAULT_CONFIG.maxTurns)} onValueChange={number('maxTurns')} />
-              {input('skills', t('settings.skills'), t('settings.skillsHint'))}
               {input('severityNames', t('settings.severityNames'), t('settings.severityNamesHint'))}
-              {saveRow(['skills', 'severityNames'])}
+              {saveRow(['severityNames'])}
             </SettingsCard>
           </View>
         )}

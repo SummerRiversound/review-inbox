@@ -15,13 +15,23 @@ export const LANGUAGE_CHOICES = ['auto', ...LANGUAGES] as const
 const oneOf = <T extends string | number | null>(choices: readonly T[], fallback: T) =>
   z.custom<T>(value => (choices as readonly unknown[]).includes(value)).catch(fallback)
 
+// Version 1 had a separate reviewSkill for Review with Claude; it now shares skills, so a stored one moves there when skills was empty.
+export function fromV1(values: unknown): unknown {
+  if (typeof values !== 'object' || values === null) return values
+  const { reviewSkill, ...rest } = values as Record<string, unknown>
+  const skills = typeof rest.skills === 'string' ? rest.skills.trim() : ''
+  const named = typeof reviewSkill === 'string' ? reviewSkill.trim().replace(/^\/+/, '') : ''
+  return skills === '' && named !== '' ? { ...rest, skills: named } : rest
+}
+
 // The mod's options under the same meaning: the search qualifiers every list adds, the gh account to
 // read GitHub as (empty: gh's active account), and auto review's switch, reviewer, daily limit, wait, skills,
 // what a finished review becomes, the second reviewer, my own words to the reviewer and the severity names.
 export const inboxSettings = defineSettings({
   id: 'inbox',
   scope: 'host',
-  version: 1,
+  version: 2,
+  migrate: (values, from) => (from < 2 ? fromV1(values) : values),
   schema: z.object({
     scope: z.string().default(''),
     // The mod's reviewScope: more qualifiers for the review requests alone.
@@ -46,6 +56,7 @@ export const inboxSettings = defineSettings({
     // Reviews started a day; null has no limit.
     daily: oneOf<number | null>(DAILY_CHOICES, 5),
     settleMinutes: oneOf<number>(SETTLE_CHOICES, 30),
+    // Review skills, comma-separated: auto reviews copy them into the run folder, and Review with Claude names them in its request.
     skills: z.string().default(''),
     // The mod's autoReviewPost: my pending review, posted as a comment, or posted with the verdict it suggests.
     post: z.enum(['pending', 'comment', 'verdict']).default('pending'),
@@ -69,8 +80,6 @@ export const inboxSettings = defineSettings({
     unchangedRerequests: z.enum(['show', 'quiet', 'hide']).default('show'),
     // The mod's directActions: cards get buttons that write to GitHub themselves, as the gh account above.
     directActions: z.boolean().default(false),
-    // The mod's reviewSkill: a skill Review with Claude asks Claude to review with; read through parseReviewSkill, so a leading slash is fine.
-    reviewSkill: z.string().default(''),
     // The mod's mergeApprover and mergeDoorLabel: the merge rule in docs/merge-rule.md.
     approver: z.string().default(''),
     doorLabel: z.string().default(''),
@@ -78,8 +87,6 @@ export const inboxSettings = defineSettings({
     refreshMinutes: oneOf<number>(REFRESH_CHOICES, 10),
     // The mod's repoPaths: where work on each repository happens, `owner/repo=path` or `owner/*=path/*`, comma-separated; read through parseRepoPaths.
     repoPaths: z.string().default(''),
-    // The mod's motion: off stops the panel's animations; auto stops them while the system's Reduce Motion is on.
-    motion: z.enum(['auto', 'off']).default('auto'),
     // The card parts I turned off with the panel's display button; read through parseHidden, so a later release's part never fails the settings.
     hidden: z.array(z.string()).default([]),
   }),

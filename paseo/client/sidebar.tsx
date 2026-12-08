@@ -1,16 +1,15 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { type PluginSidebarItemProps, useSettings } from '@getpaseo/plugin/client'
+import type { PluginSidebarItemProps } from '@getpaseo/plugin/client'
 import { SidebarRow, useToast } from '@getpaseo/plugin/client/ui'
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import { ageColor, waitingDays } from '../shared/inbox'
 import { searchGroups } from '../shared/searches'
-import { inboxSettings } from '../shared/settings'
 import { type BandCounts, droppedCounts } from '../shared/tabs'
 import { backFromSnooze, band, counted, news, type Shown, sidebarBadge } from '../shared/view'
 import { useButtons, useInbox } from './inbox'
 import { useMessages } from './messages'
-import { Flash, MotionOff, useReducedMotion } from './motion'
+import { Flash, useReducedMotion } from './motion'
 
 // "Review inbox 7" in the sidebar: what the mod's band counts (review requests, my PRs that are my turn, saved searches counted in the band)
 // in one number, coloured by the longest wait, its words read out with auto-reviewed N after them; pressing it opens the inbox screen.
@@ -36,7 +35,6 @@ export function InboxSidebarItem({ theme, currentScreen, openScreen }: PluginSid
     snoozed.current = away
   }, [view?.items, view?.mine, view?.issues, view?.notes, view?.fetchedAt, view?.notifies, toast, m])
 
-  const settings = useSettings(inboxSettings)
   // My saved searches, which the count waits for, so one counted in the band never shows up as a rise once the file is read.
   const buttons = useButtons()
   const own = buttons.data?.actions.groups ?? []
@@ -53,9 +51,7 @@ export function InboxSidebarItem({ theme, currentScreen, openScreen }: PluginSid
       onPress={() => openScreen({ screenId: 'inbox' })}
       trailing={
         badge ? (
-          <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
-            <Badge theme={theme} tone={tone} counts={counts!} text={badge.count} label={badge.label} />
-          </MotionOff.Provider>
+          <Badge theme={theme} tone={tone} counts={counts!} text={badge.count} label={badge.label} />
         ) : undefined
       }
     />
@@ -63,7 +59,7 @@ export function InboxSidebarItem({ theme, currentScreen, openScreen }: PluginSid
 }
 
 // The count, flashed green for a moment when one of the band's counts goes down but not to zero, as the band's number does; with Reduce
-// Motion or the motion setting off it does not flash, as the band does not.
+// Motion it does not flash, as the band does not.
 function Badge({ theme, tone, counts, text, label }: { theme: PluginTheme; tone: string; counts: BandCounts; text: string; label: string }) {
   const c = theme.colors
   const isStill = useReducedMotion()
