@@ -50,12 +50,12 @@ export type AgentModel = { provider: string; model: string | null; thinkingOptio
 export type AgentLaunch = { provider: string; thinkingOptionId?: string; modeId?: string }
 
 // What a new agent for a request starts on: the model the settings name, else my latest agent's model, thinking and mode,
-// else the reviewer's model when I have no agent yet.
+// else the reviewer's model when I have no agent yet or the latest one names no model (Paseo starts an agent only on a provider/model).
 export function launchFor(set: { model: string; thinking: string }, latest: AgentModel | undefined, reviewer: string): AgentLaunch {
   if (set.model) return { provider: set.model, ...(set.thinking ? { thinkingOptionId: set.thinking } : {}) }
-  if (latest === undefined) return { provider: reviewer }
+  if (!latest?.model) return { provider: reviewer }
   return {
-    provider: latest.model ? `${latest.provider}/${latest.model}` : latest.provider,
+    provider: `${latest.provider}/${latest.model}`,
     ...(latest.thinkingOptionId ? { thinkingOptionId: latest.thinkingOptionId } : {}),
     ...(latest.currentModeId ? { modeId: latest.currentModeId } : {}),
   }
