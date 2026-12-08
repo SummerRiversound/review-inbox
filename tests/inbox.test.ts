@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import type { InboxItem } from '../types'
 import { MESSAGES } from '../paseo/shared/i18n'
 import {
-  INBOX_QUERY, REFRESH_MS, detailsOf, headCommittedAt, detailsText, RETRY_MS, TORN_MS, ageColor, cacheKey, inboxKey, searchQuery, failedSummary, minutesSince, requestedAt, shownReady, isHidden, isTorn, reusableSummary, shouldFetch, lastReviewedSha, newArrivals, parseSummary, requestedTeam, reviewPrompt, reviewPrompts, parseReviewSkill, hasRequest, sinceRules, sortItems, summaryRules,
+  INBOX_QUERY, REFRESH_MS, detailsOf, headCommittedAt, detailsText, RETRY_MS, TORN_MS, ageColor, cacheKey, inboxKey, searchQuery, failedSummary, minutesSince, requestedAt, shownReady, isHidden, isTorn, reusableSummary, shouldFetch, lastReviewedSha, newArrivals, parseSummary, requestedTeam, reviewPrompt, reviewPrompts, parseReviewSkills, hasRequest, sinceRules, sortItems, summaryRules,
   repliesSince, isUnchangedRerequest, mutedLast, parseUnchanged,
 } from '../paseo/shared/inbox'
 
@@ -69,8 +69,8 @@ test('a review skill names the skill in each request, but not in a pending revie
   expect(reviewPrompt('', b, ko, undefined, 'my-review')).toBe('/my-review 스킬로 https://github.com/o/r/pull/6 리뷰해 줘.\n')
   expect(reviewPrompts('', [a], en, { 'o/r#5': { id: 77, where: 'Work in /src/r.' } }, 'my-review')).toStartWith('Refine my pending review')
   expect(reviewPrompts('Review https://github.com/o/r/pull/6 with the /my-review skill.', [b], en, {}, 'my-review')).toBe('')
-  expect(parseReviewSkill(' /my-review ')).toBe('my-review')
-  expect(parseReviewSkill(undefined)).toBe('')
+  expect(parseReviewSkills(' /my-review ')).toBe('my-review')
+  expect(parseReviewSkills(undefined)).toBe('')
 })
 
 test('the PRs added in the drawer go into the prompt together, none twice', async () => {
