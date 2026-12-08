@@ -41,6 +41,7 @@ test('a new agent for a request starts on the model set, else as my latest agent
   const latest = { provider: 'codex', model: 'gpt-5.5', thinkingOptionId: 'high', currentModeId: 'auto' }
   assert.deepEqual(launchFor({ model: 'claude/claude-opus-5-5', thinking: 'low' }, latest, 'claude/claude-sonnet-5-5'), { provider: 'claude/claude-opus-5-5', thinkingOptionId: 'low' })
   assert.deepEqual(launchFor({ model: '', thinking: '' }, latest, 'claude/claude-sonnet-5-5'), { provider: 'codex/gpt-5.5', thinkingOptionId: 'high', modeId: 'auto' })
-  assert.deepEqual(launchFor({ model: '', thinking: '' }, { provider: 'claude', model: null }, 'claude/claude-sonnet-5-5'), { provider: 'claude' })
+  // Paseo refuses a provider with no model, so a latest agent that names none falls back to the reviewer's.
+  assert.deepEqual(launchFor({ model: '', thinking: '' }, { provider: 'claude', model: null }, 'claude/claude-sonnet-5-5'), { provider: 'claude/claude-sonnet-5-5' })
   assert.deepEqual(launchFor({ model: '', thinking: '' }, undefined, 'claude/claude-sonnet-5-5'), { provider: 'claude/claude-sonnet-5-5' })
 })
