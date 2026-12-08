@@ -1,6 +1,6 @@
 import type { PluginTheme } from '@getpaseo/plugin'
 import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useAgents, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
-import { Icon, Loading, useToast } from '@getpaseo/plugin/client/ui'
+import { Icon, Loading, Modal, useToast } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { z } from 'zod'
@@ -22,7 +22,7 @@ import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
-import { type FillTo, onNewLine, OpenerContext, useFill, useFillTo } from './fill'
+import { type FillTo, type GoesTo, onNewLine, OpenerContext, useFill, useFillTo } from './fill'
 import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePlaces, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
@@ -218,6 +218,40 @@ function WriteRow({ s, c, card, offer, login, allTools = false }: { s: Styles; c
       {result?.phase === 'done' && result.action !== 'run' ? <Text style={s.note(c.statusSuccess)}>✓ {m.direct.done[result.action]}</Text> : null}
       {result?.phase === 'failed' ? <Text style={s.note(c.statusWarning)}>{result.message}</Text> : null}
     </>
+  )
+}
+
+// An All actions press, asked before it fills: what goes in, for which pull requests, and where it goes.
+type BulkAsk = { title: string; cards: InboxItem[]; notes: string[]; add: (draft: string) => string }
+function BulkConfirm({ s, c, ask, goesTo, onClose, onConfirm }: { s: Styles; c: PluginTheme['colors']; ask: BulkAsk | undefined; goesTo: GoesTo; onClose: () => void; onConfirm: () => void }) {
+  const { m, t } = useMessages()
+  const count = ask?.cards.length ?? 0
+  const where = goesTo.kind === 'agent' ? { icon: 'MessageSquare', text: t('bulk.toAgent') } : goesTo.kind === 'new' ? { icon: 'SquarePlus', text: t('bulk.toNew', { path: goesTo.path }) } : { icon: 'CircleAlert', text: t('noAgent') }
+  const line = (icon: string, text: string, key: string) => (
+    <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Icon name={icon} size={14} color={c.foregroundMuted} />
+      <Text style={{ flex: 1, color: c.foregroundMuted, fontSize: 12 }}>{text}</Text>
+    </View>
+  )
+  return (
+    <Modal title={ask?.title ?? ''} open={ask !== undefined} onOpenChange={open => (open ? undefined : onClose())}>
+      <Modal.Content>
+        <Text style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{t('bulk.lead', { count })}</Text>
+        <View style={{ gap: 6 }}>{[line(where.icon, where.text, 'to'), ...(ask?.notes ?? []).map((note, n) => line('Info', note, `note${n}`))]}</View>
+        <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 8, backgroundColor: c.surface1 }}>
+          {(ask?.cards ?? []).map((card, n) => (
+            <View key={`${card.repo}#${card.number}`} style={{ paddingHorizontal: 10, paddingVertical: 8, gap: 2, borderTopWidth: n === 0 ? 0 : 1, borderTopColor: c.border }}>
+              <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{`${card.repo} #${card.number}`}</Text>
+              <Text style={{ color: c.foreground, fontSize: 13 }} numberOfLines={1}>{card.title}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+          <Button s={s} label={m.direct.cancel} onPress={onClose} />
+          <Button s={s} main label={t('bulk.confirm', { count })} onPress={onConfirm} />
+        </View>
+      </Modal.Content>
+    </Modal>
   )
 }
 
@@ -443,6 +477,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // The one toolbar or card menu open: all, sort, display, or a card's Actions as `more:<card key>`.
   const [menu, setMenu] = useState('')
   const closeMenu = () => setMenu('')
+  const [ask, setAsk] = useState<BulkAsk>()
   const focused = useFillTo()
   // The card whose note is being written, one at a time as in the drawer.
   const [editing, setEditing] = useState('')
@@ -538,13 +573,22 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   }
   // All actions: Review with Claude and each review button for every ready request at once, in the order shown; drafts and cards put away are
   // left out by the caller.
-  const allItems = (cards: InboxItem[]) => [
-    fillItem('review', m.card.review, d => reviewPrompts(d, cards, m, Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] })), skill), d => cards.every(i => hasRequest(d, i.url))),
-    ...cardButtons(m, own, 'review').map(b => {
-      const presses = cards.map(i => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } }))
-      return fillItem(b.id, b.name, d => buttonPrompts(d, presses), d => presses.every(p => d.includes(fillTemplate(p.prompt, p.vars))))
-    }),
-  ]
+  // Each one asks first, naming the pull requests and where the requests go; one the draft already holds reads Added and does nothing.
+  const askItem = (key: string, label: string, ask: BulkAsk, has: (draft: string) => boolean) => {
+    const isAdded = focused.isAdded(has)
+    return { key, label: isAdded ? `${label} · ${m.card.added}` : label, onPress: () => (isAdded ? undefined : setAsk(ask)) }
+  }
+  const allItems = (cards: InboxItem[]) => {
+    const pending = Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] }))
+    const reviewNotes = [...(skill ? [t('bulk.skill', { skill })] : []), ...(Object.keys(pending).length > 0 ? [t('bulk.refine', { count: Object.keys(pending).length })] : [])]
+    return [
+      askItem('review', m.card.review, { title: m.card.review, cards, notes: reviewNotes, add: d => reviewPrompts(d, cards, m, pending, skill) }, d => cards.every(i => hasRequest(d, i.url))),
+      ...cardButtons(m, own, 'review').map(b => {
+        const presses = cards.map(i => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } }))
+        return askItem(b.id, b.name, { title: b.name, cards, notes: [], add: d => buttonPrompts(d, presses) }, d => presses.every(p => d.includes(fillTemplate(p.prompt, p.vars))))
+      }),
+    ]
+  }
   // An actions.json entry left out, a kind of card with too many buttons, or buttons that could not be read, so only the built-in ones show:
   // said under the lists, as the drawer says it.
   const crowded = crowdedScopes([...cardButtons(m, own, 'review'), ...cardButtons(m, own, 'pr'), ...cardButtons(m, own, 'issue')])
@@ -885,31 +929,42 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // Right above the list, held in place while the list scrolls (on the desk, atop its middle column): All actions over the ready requests shown
   // on the left, the ⇅ order and the card parts shown on the right, each a small menu over the list rather than a row that pushes it down.
   const allCards = hits ? foundReady : state.tab === 'review' ? readyRequests : []
-  const iconTrigger = (id: string, label: string, icon: string, isOn: boolean) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} aria-expanded={menu === id} onPress={() => setMenu(menu === id ? '' : id)} hitSlop={8} style={{ minWidth: layout.compact ? 44 : 28, minHeight: layout.compact ? 44 : 28, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={14} color={menu === id || isOn ? c.accent : c.foreground} />
-    </Pressable>
+  const target = layout.compact ? 44 : 32
+  // A toolbar button: tinted while hovered, filled while its menu is open. A setting moved off its default shows as a dot on the icon,
+  // and the order names itself beside it, so the state reads without colour alone.
+  const iconTrigger = (id: string, label: string, icon: string, changed: boolean, value?: string) => (
+    <Press accessibilityRole="button" accessibilityLabel={label} aria-expanded={menu === id} onPress={() => setMenu(menu === id ? '' : id)} scale={0.95}
+      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: target, minWidth: target, paddingHorizontal: value ? 8 : 0, borderRadius: 8, backgroundColor: menu === id ? c.surface2 : hovered ? c.surface1 : 'transparent' })}>
+      <View>
+        <Icon name={icon} size={14} color={c.foreground} />
+        {changed ? <View style={{ position: 'absolute', top: -2, right: -3, width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent }} /> : null}
+      </View>
+      {value ? <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{value}</Text> : null}
+    </Press>
   )
+  const bulkConfirm = <BulkConfirm s={s} c={c} ask={ask} goesTo={focused.goesTo} onClose={() => setAsk(undefined)} onConfirm={() => (ask ? focused.fill(ask.add) : undefined, setAsk(undefined))} />
   const toolbar = (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
       {allCards.length > 0 ? (
         <Menu c={c} compact={layout.compact} title={m.buttons.all} open={menu === 'all'} onClose={closeMenu} items={allItems(allCards)}
           trigger={
-            <Pressable accessibilityRole="button" accessibilityLabel={m.buttons.allOf(allCards.length)} aria-expanded={menu === 'all'} onPress={() => setMenu(menu === 'all' ? '' : 'all')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: layout.compact ? 44 : 28 }}>
+            <Press accessibilityRole="button" accessibilityLabel={m.buttons.allOf(allCards.length)} aria-expanded={menu === 'all'} onPress={() => setMenu(menu === 'all' ? '' : 'all')} scale={0.97}
+              style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: menu === 'all' ? c.surface2 : hovered ? c.surface1 : 'transparent' })}>
+              <Icon name="ListChecks" size={14} color={c.foreground} />
               <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{m.buttons.allOf(allCards.length)}</Text>
               <Icon name="ChevronDown" size={12} color={c.foregroundMuted} />
-            </Pressable>
+            </Press>
           } />
       ) : null}
       <View style={{ flex: 1 }} />
-      <Menu c={c} compact={layout.compact} title={`⇅ ${m.sort[order]}`} align="right" open={menu === 'sort'} onClose={closeMenu} trigger={iconTrigger('sort', `⇅ ${m.sort[order]}`, 'ArrowUpDown', order !== 'default')}
+      <Menu c={c} compact={layout.compact} title={m.sort[order]} align="right" open={menu === 'sort'} onClose={closeMenu} select="one" trigger={iconTrigger('sort', m.sort[order], 'ArrowUpDown', order !== 'default', order === 'default' ? undefined : m.sort[order])}
         items={SORTS.filter(sort => sort !== 'size' || state.tab === 'review').map((sort: Sort) => ({ key: sort, label: m.sort[sort], checked: sort === order, onPress: () => setState({ ...state, sort }) }))} />
       {settings.status === 'ready' ? (
         <Menu c={c} compact={layout.compact} title={m.display.button} align="right" stays open={menu === 'display'} onClose={closeMenu} trigger={iconTrigger('display', m.display.button, 'SlidersHorizontal', hiddenParts.length > 0)}
           items={[
             { key: 'simple', label: m.display.simple, checked: hiddenParts.length === DISPLAY_PARTS.length, onPress: () => setDisplay([...DISPLAY_PARTS]) },
             { key: 'full', label: m.display.full, checked: hiddenParts.length === 0, onPress: () => setDisplay([]) },
-            ...DISPLAY_PARTS.map(part => ({ key: part, label: m.display.parts[part], checked: shows(part), onPress: () => setDisplay(toggled(hiddenParts, part)) })),
+            ...DISPLAY_PARTS.map((part, n) => ({ key: part, label: m.display.parts[part], checked: shows(part), separated: n === 0, onPress: () => setDisplay(toggled(hiddenParts, part)) })),
           ]} />
       ) : null}
     </View>
@@ -1011,6 +1066,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         {found ? null : autoBar}
         {found ? null : scopeRow}
         {found ? null : tabBar}
+        {bulkConfirm}
         <View style={s.desk} onLayout={e => desk.measure(e.nativeEvent.layout.width)}>
           {found ? null : <View style={s.sections}><ScrollView>
             {groups.map((group, n) => (
@@ -1092,6 +1148,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {found ? null : autoBar}
       {found ? null : scopeRow}
       {found ? null : tabBar}
+      {bulkConfirm}
       {toolbar}
       <ScrollView key={found ? 'search' : state.tab}><Appear id={found ? 'search' : state.tab}>
         {found ?? (state.tab === 'review' ? (

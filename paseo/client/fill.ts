@@ -30,6 +30,8 @@ export const OpenerContext = createContext<Opener | undefined>(undefined)
 const WAIT_MS = 200
 const TRIES = 50
 
+export type GoesTo = { kind: 'agent' } | { kind: 'new'; path: string } | { kind: 'none' }
+
 // Where a request goes: the focused agent, a named one, or a folder with no agent open, where one is opened for it.
 export type FillTo = { focused: true } | { agentId: string } | { folder: string }
 
@@ -44,8 +46,8 @@ export function useFillTo(to: FillTo = { focused: true }) {
   const settings = useSettings(inboxSettings)
   const home = useInbox().data?.home ?? ''
   const [composer] = useComposers('folder' in to ? { agentId: '' } : to)
+  const folder = openFolder('folder' in to ? to.folder : undefined, opener?.folder, home)
   const open = async (add: (draft: string) => string) => {
-    const folder = openFolder('folder' in to ? to.folder : undefined, opener?.folder, home)
     if (opener === undefined || folder === undefined) return toast.show(t('noAgent'))
     const path = shortPath(folder, home)
     try {
@@ -62,6 +64,8 @@ export function useFillTo(to: FillTo = { focused: true }) {
     }
   }
   return {
+    // Where a press sends its request now: the agent's prompt, a new agent in a folder, or nowhere yet.
+    goesTo: (composer ? { kind: 'agent' } : opener && folder ? { kind: 'new', path: shortPath(folder, home) } : { kind: 'none' }) as GoesTo,
     isAdded: (has: (draft: string) => boolean) => composer !== undefined && has(composer.prompt),
     fill: (add: (draft: string) => string) => (fillComposer(composer, add) ? toast.show(m.command.filled) : void open(add)),
   }

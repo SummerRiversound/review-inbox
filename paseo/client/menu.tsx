@@ -1,14 +1,16 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { Modal } from '@getpaseo/plugin/client/ui'
+import { Icon, Modal } from '@getpaseo/plugin/client/ui'
 import type { ReactNode } from 'react'
 import { Platform, Pressable, type PressableStateCallbackType, Text, View, type ViewStyle } from 'react-native'
 
-export type MenuItem = { key: string; label: string; checked?: boolean; onPress: () => void }
+// `separated` draws a line above the item, between kinds of item; `checked` marks the one picked, or each part that is on.
+export type MenuItem = { key: string; label: string; checked?: boolean; separated?: boolean; onPress: () => void }
 
 // A small menu opened from a toolbar button, as Paseo's own popovers open: anchored under the button in a wide window,
 // a bottom sheet on a phone or a narrow one. It floats over the list instead of pushing it down. A press closes it,
-// except on an item that keeps it open (`stays`), such as one of several parts turned on and off.
-export function Menu({ c, compact, title, open, onClose, align = 'left', trigger, items, stays = false }: {
+// except on an item that keeps it open (`stays`), such as one of several parts turned on and off. `select` says whether its checks
+// pick one (an order) or many (parts), which is how a screen reader names them.
+export function Menu({ c, compact, title, open, onClose, align = 'left', trigger, items, stays = false, select = 'many' }: {
   c: PluginTheme['colors']
   compact: boolean
   title: string
@@ -18,17 +20,18 @@ export function Menu({ c, compact, title, open, onClose, align = 'left', trigger
   trigger: ReactNode
   items: MenuItem[]
   stays?: boolean
+  select?: 'one' | 'many'
 }) {
   const rows = items.map(item => (
     <Pressable
       key={item.key}
-      accessibilityRole={item.checked === undefined ? 'menuitem' : 'checkbox'}
+      accessibilityRole={item.checked === undefined ? 'menuitem' : select === 'one' ? 'radio' : 'checkbox'}
       accessibilityState={item.checked === undefined ? undefined : { checked: item.checked }}
       onPress={() => (item.onPress(), stays ? undefined : onClose())}
-      style={(state: PressableStateCallbackType) => ({ minHeight: compact ? 44 : 30, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderRadius: 6, backgroundColor: (state as { hovered?: boolean }).hovered ? c.surface1 : 'transparent' })}
+      style={(state: PressableStateCallbackType) => ({ minHeight: compact ? 44 : 30, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderRadius: 6, backgroundColor: (state as { hovered?: boolean }).hovered ? c.surface1 : 'transparent', ...(item.separated ? { marginTop: 5, borderTopWidth: 1, borderTopColor: c.border, borderTopLeftRadius: 0, borderTopRightRadius: 0 } : {}) })}
     >
       {/* The check column is kept on every row of a menu that has one, so the labels line up. */}
-      {items.some(i => i.checked !== undefined) ? <Text style={{ width: 12, color: c.accent, fontSize: 12 }}>{item.checked ? '✓' : ''}</Text> : null}
+      {items.some(i => i.checked !== undefined) ? <View style={{ width: 14 }}>{item.checked ? <Icon name="Check" size={14} color={c.accent} /> : null}</View> : null}
       <Text style={{ color: c.foreground, fontSize: 13 }} numberOfLines={1}>{item.label}</Text>
     </Pressable>
   ))
@@ -50,13 +53,14 @@ export function Menu({ c, compact, title, open, onClose, align = 'left', trigger
       {trigger}
       {open ? (
         <>
-          <Pressable accessibilityLabel={title} onPress={onClose} style={backdrop} />
+          {/* Hidden from screen readers: the menu's own items and the trigger are what they announce. */}
+          <Pressable accessible={false} importantForAccessibility="no-hide-descendants" aria-hidden onPress={onClose} style={backdrop} />
           <View
             accessibilityRole="menu"
             style={{
               position: 'absolute', top: '100%', [align]: 0, marginTop: 4, minWidth: 180, maxWidth: 320, padding: 4, gap: 2,
+              // No shadow, as DESIGN.md holds depth to tone and a hairline border.
               borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2,
-              shadowColor: c.surface0, shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 4 },
             }}
           >
             {rows}
