@@ -70,7 +70,7 @@ export type Reviewer = (run: {
   provider: string
   // The model's thinking level; empty keeps the model's own.
   thinking: string
-  tools: InboxConfig['tools']
+  tools: RunTools
   maxTurns: number
   check: (answer: AutoResult) => string | undefined
   // Aborted when the PR got new commits, closed or stopped asking for me: the reviewer stops and gives no answer.
@@ -91,8 +91,7 @@ export type ReviewDeps = {
   clonesDir: string
   reviewer: Reviewer
   // The provider/model a review runs on, from the reviewer setting it asks for, as it stands now; throws why none can run.
-  // `approved`: a person started this review from the card for its head.
-  pickModel: (wanted: string, approved: boolean) => Promise<string>
+  pickModel: (wanted: string) => Promise<string>
   // The folder of a skill the settings name, or undefined when it is not installed.
   skill: (name: string) => Promise<string | undefined>
   now: () => number
@@ -119,8 +118,14 @@ type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'res
 const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, staleFrom: undefined, lock: undefined, checkout: undefined, elsewhere: undefined }
 // A run asked for by hand, as the drawer's runAuto asks: it skips the wait, the size limit and the daily limit for this head only, and starts afresh.
 const BY_HAND: Partial<AutoJob> = { ...IDLE, manual: true, attempts: 0, reviewId: undefined, prev: undefined }
-// All tools runs the PR's code under my own setup, so it needs a person's press on the card for this very head; any other run reads only.
-export const toolsFor = (config: InboxConfig, job: AutoJob, head: string): InboxConfig['tools'] => (config.tools === 'all' && job.approvedHead === head ? 'all' : 'read')
+// The tools one run gets, and the settings as that run reads them.
+export type RunTools = 'read' | 'all'
+type RunConfig = Omit<InboxConfig, 'tools'> & { tools: RunTools }
+
+// All tools runs the PR's code under my own setup: for every review once I agreed to it in settings, else only on a press on the card
+// for this very head; any other run reads only.
+export const toolsFor = (config: InboxConfig, job: AutoJob, head: string): RunTools =>
+  config.tools === 'always' || (config.tools === 'all' && job.approvedHead === head) ? 'all' : 'read'
 // What a run holds outside its folder while it runs: my 👀 on the PR and the worktree in my checkout.
 type Held = Pick<AutoJob, 'lock' | 'checkout'>
 
@@ -128,13 +133,13 @@ type Held = Pick<AutoJob, 'lock' | 'checkout'>
 class OutOfTurns extends Error {}
 
 // The first lines of every task: nobody answers a permission request here, so the run folder is where to look.
-const runFolderFirst = (folder: string, tools: InboxConfig['tools']) =>
+const runFolderFirst = (folder: string, tools: RunTools) =>
   tools === 'all'
     ? `Nobody can answer a permission request in this run. Read the run folder ${folder} first; it holds what GitHub has on this pull request.`
     : `Nobody can answer a permission request in this run, and you can only read files in the run folder ${folder}. Read it first; it holds what GitHub has on this pull request.`
 
 // Claude answers through the submit tool; another provider has no Paseo tools while held to reading, so it answers in its last message.
-const rulesFor = (reviewer: string, tools: InboxConfig['tools']): ReviewerTools =>
+const rulesFor = (reviewer: string, tools: RunTools): ReviewerTools =>
   isClaude(reviewer.slice(0, reviewer.indexOf('/'))) ? (tools === 'all' ? 'daemon-all' : 'daemon') : tools === 'all' ? 'daemon-all-text' : 'daemon-sandbox'
 
 // At most this many GitHub reads at once while the run folder is filled.
@@ -221,7 +226,7 @@ export function createAutoReview(deps: ReviewDeps) {
 
   // The head checked out inside the run folder: from my folder in repoPaths, else from the inbox's own copy; undefined leaves the files GitHub gives.
   // shortcut: a repository whose files take over git's two minutes to fetch falls back to the files GitHub gives; give git a longer limit if that shows up.
-  const addCheckout = async (config: InboxConfig, item: InboxItem, folder: string, env: Record<string, string>): Promise<string | undefined> => {
+  const addCheckout = async (config: RunConfig, item: InboxItem, folder: string, env: Record<string, string>): Promise<string | undefined> => {
     // Detached: nothing in the checkout changes but its list of worktrees. A reviewer held to the run folder gets links as plain files,
     // so a link the pull request adds cannot point it at a file outside.
     const links = config.tools === 'all' ? [] : ['-c', 'core.symlinks=false']
@@ -253,7 +258,7 @@ export function createAutoReview(deps: ReviewDeps) {
     return { status: 'done', reviewId: Number(id.trim()), contentKey: contentKey(files), carriedFrom: prev.headSha, prev: undefined, ...(prev.result ? { result: prev.result } : {}) }
   }
 
-  const run = async (config: InboxConfig, item: InboxItem, prev: AutoJob['prev'], isManual: boolean, approved: boolean, signal: AbortSignal): Promise<Outcome> => {
+  const run = async (config: RunConfig, item: InboxItem, prev: AutoJob['prev'], isManual: boolean, approved: boolean, signal: AbortSignal): Promise<Outcome> => {
     const m = MESSAGES[deps.language(config)]
     const key = itemKey(item)
     const head = item.headSha
@@ -356,7 +361,7 @@ export function createAutoReview(deps: ReviewDeps) {
       const skills = copied.length > 0 ? `Before you review, read and follow these skills, copied into the run folder: ${copied.join(', ')}.` : ''
       // A review I started from the card runs on the model for those; auto keeps the picked model's own thinking level.
       const asked = approved ? config.manualReviewer : config.reviewer
-      const provider = await deps.pickModel(asked, approved)
+      const provider = await deps.pickModel(asked)
       const thinking = isAuto(asked) ? '' : approved ? config.manualReviewerThinking : config.reviewerThinking
       const ask = async (prompt: string, title: string): Promise<AutoResult> => {
         const out = await deps.reviewer({

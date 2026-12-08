@@ -1,10 +1,10 @@
 import { type PluginSurfaceProps, useSettings } from '@getpaseo/plugin/client'
-import { Icon, Loading, SettingsAction, SettingsCard, SettingsInput, SettingsRow, SettingsSection, SettingsSelect, SettingsSwitch } from '@getpaseo/plugin/client/ui'
+import { Icon, Loading, Modal, SettingsAction, SettingsCard, SettingsInput, SettingsRow, SettingsSection, SettingsSelect, SettingsSwitch } from '@getpaseo/plugin/client/ui'
 import { useState } from 'react'
-import { Pressable, Text } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { builtInButtons, crowdedScopes, errorText, mergeById, VARIABLES } from '../shared/actions'
 import type { Language } from '../shared/i18n'
-import { isAuto, isClaude, type ModelChoice, pickAuto } from '../shared/models'
+import { isAuto, type ModelChoice, pickAuto } from '../shared/models'
 import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
 import { onNewLine, useFill } from './fill'
@@ -27,6 +27,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   const fill = useFill()
   const models = useModelChoices()
   const [picking, setPicking] = useState<ModelKey>()
+  const [askingAlways, setAskingAlways] = useState(false)
   const [draft, setDraft] = useState<Partial<Record<TextKey, string>>>({})
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
@@ -44,7 +45,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   const listed = models.data?.choices ?? []
   const usage = models.data?.usage ?? {}
   const kinds = {
-    reviewer: { thinking: 'reviewerThinking', allowed: (c: ModelChoice) => isClaude(c.provider), blocked: t('picker.onlyClaude'), why: t('picker.autoWhyReviewer') },
+    reviewer: { thinking: 'reviewerThinking', allowed: (c: ModelChoice) => c.lockable, blocked: t('picker.notLockable'), why: t('picker.autoWhyAny') },
     manualReviewer: { thinking: 'manualReviewerThinking', allowed: (c: ModelChoice) => c.lockable, blocked: t('picker.notLockable'), why: t('picker.autoWhyAny') },
     agentModel: { thinking: 'agentThinking', allowed: () => true, blocked: '', why: t('picker.autoWhyAgent') },
   } as const
@@ -169,9 +170,12 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
             options={[
               { value: 'read', label: t('settings.toolsRead') },
               { value: 'all', label: t('settings.toolsAll') },
+              { value: 'always', label: t('settings.toolsAlways') },
             ]}
-            onValueChange={apply('tools')}
+            // Every review on every tool runs pull requests' code with nobody looking, so it is set only after I agree to that.
+            onValueChange={value => (value === 'always' ? setAskingAlways(true) : apply('tools')(value as InboxConfig['tools']))}
           />
+          <AlwaysConfirm c={theme.colors} open={askingAlways} onClose={() => setAskingAlways(false)} onAgree={() => (setAskingAlways(false), apply('tools')('always'))} />
           {/* The drawer's Set up with Claude: the agent on screen goes through these settings with me and saves what I choose. */}
           <SettingsAction label={m.auto.setupWithClaude} hint={t('auto.setupHint')} actionLabel={t('auto.setupAction')} onPress={() => fill(d => onNewLine(d, m.prompt.autoSetup(SETTING_TOOLS.list, SETTING_TOOLS.set)))} />
         </SettingsCard>
@@ -185,6 +189,36 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
         onPress={() => void state.save(next, state.revision).then(ok => ok && setDraft({}))}
       />
     </>
+  )
+}
+
+// What All tools for every review lets a pull request do, asked before it is set: nobody approves a review that starts by itself.
+function AlwaysConfirm({ c, open, onClose, onAgree }: { c: PluginSurfaceProps['theme']['colors']; open: boolean; onClose: () => void; onAgree: () => void }) {
+  const { m, t } = useMessages()
+  const point = (icon: string, text: string) => (
+    <View key={icon} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+      <Icon name={icon} size={14} color={c.statusWarning} />
+      <Text style={{ flex: 1, color: c.foreground, fontSize: 12, lineHeight: 18 }}>{text}</Text>
+    </View>
+  )
+  const button = (label: string, main: boolean, onPress: () => void) => (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, borderWidth: main ? 0 : 1, borderColor: c.border, backgroundColor: main ? c.statusDanger : 'transparent' }}>
+      <Text style={{ color: main ? c.accentForeground : c.foreground, fontSize: 12, fontWeight: main ? '600' : '400' }}>{label}</Text>
+    </Pressable>
+  )
+  return (
+    <Modal title={t('always.title')} open={open} onOpenChange={next => (next ? undefined : onClose())}>
+      <Modal.Content contentContainerStyle={{ padding: 16, gap: 12 }}>
+        <Text style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{t('always.lead')}</Text>
+        <View style={{ gap: 8 }}>{[point('Terminal', t('always.runs')), point('ShieldAlert', t('always.steer')), point('KeyRound', t('always.access'))]}</View>
+        <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 18 }}>{t('always.undo')}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+          {button(m.direct.cancel, false, onClose)}
+          {button(t('always.agree'), true, onAgree)}
+        </View>
+      </Modal.Content>
+    </Modal>
   )
 }
 
