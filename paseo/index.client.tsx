@@ -1,5 +1,5 @@
 import type { PluginClientContext, PluginScreenProps, PluginWorkspacePanelProps } from '@getpaseo/plugin/client'
-import { fillComposer, onNewLine } from './client/fill'
+import { fillComposer, onNewLine, readComposers } from './client/fill'
 import { messages } from './client/messages'
 import { InboxPanel, InboxScreen } from './client/panel'
 import { InboxSettings } from './client/settings'
@@ -16,6 +16,8 @@ export default function contribute(client: PluginClientContext) {
   const title = messages.message('settings.title')
   // The inbox's own settings tab, opened from the panel and the screen.
   const openSettings = () => client.openSettings('inbox')
+  // An agent the inbox opens for a request has its prompt filled after the panel that opened it may be gone.
+  readComposers(client.composers)
   const removers = [
     client.addWorkspacePanel({ id: 'inbox', title, icon: 'Inbox', locations: ['explorer'], Component: (props: PluginWorkspacePanelProps) => <InboxPanel {...props} openSettings={openSettings} /> }),
     client.addScreen({ id: 'inbox', title, Component: (props: PluginScreenProps) => <InboxScreen {...props} openSettings={openSettings} /> }),

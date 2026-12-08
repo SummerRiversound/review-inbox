@@ -84,3 +84,6 @@ export function agentIn(path: string, agents: readonly AgentAt[], branch: string
 
 // A folder under the daemon's home with ~ for it, as the drawer names the folder beside a button.
 export const shortPath = (path: string, home: string) => (home && path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path)
+
+// Where an agent is opened for a request no open agent can take: the card's own folder, else the panel's workspace, else the home folder.
+export const openFolder = (card: string | undefined, workspace: string | undefined, home: string): string | undefined => card ?? workspace ?? (home || undefined)

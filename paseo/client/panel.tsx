@@ -1,5 +1,5 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useAgents, useComposers, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
+import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useAgents, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
 import { Icon, Loading, useToast } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
@@ -22,7 +22,7 @@ import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
-import { fillComposer, onNewLine, useFill } from './fill'
+import { type FillTo, onNewLine, OpenerContext, useFill, useFillTo } from './fill'
 import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePlaces, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
@@ -130,22 +130,6 @@ function Button({ s, label, main = false, icon, onPress, color, expanded }: { s:
       {icon ? <Icon name={icon} size={14} color={color} /> : <Text style={s.buttonText(main)}>{label}</Text>}
     </Press>
   )
-}
-
-// Where a request goes: the focused agent, a named one, or none, with what to say instead.
-type FillTo = { focused: true } | { agentId: string } | { missing: string }
-
-// A button that puts its request into an agent's composer, which the person sends, as the drawer's card buttons add theirs. While that
-// composer already holds the request it reads Added and does nothing, as the drawer marks a card whose request the draft already has.
-// Puts a request into the agent `to` names and says so, or says why it cannot; `isAdded` reads whether that composer already holds it.
-function useFillTo(to: FillTo = { focused: true }) {
-  const { m, t } = useMessages()
-  const toast = useToast()
-  const [composer] = useComposers('missing' in to ? { agentId: '' } : to)
-  return {
-    isAdded: (has: (draft: string) => boolean) => composer !== undefined && has(composer.prompt),
-    fill: (add: (draft: string) => string) => toast.show('missing' in to ? to.missing : fillComposer(composer, add) ? m.command.filled : t('noAgent')),
-  }
 }
 
 function FillButton({ s, label, main = false, to = { focused: true }, add, has }: { s: Styles; label: string; main?: boolean; to?: FillTo; add: (draft: string) => string; has: (draft: string) => boolean }) {
@@ -605,13 +589,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const updated = view.fetchedAt === null ? (view.status === 'error' ? '' : m.status.firstFetch) : view.status === 'loading' ? m.status.loading : m.status.updated(Math.floor((now - view.fetchedAt) / 60_000))
 
   // A next step's button, and beside it the folder it is worked in as the drawer names it. The request goes to an agent in that folder, the
-  // one on the PR's branch first, never to one in another repository's folder; with no agent there, the button says to open one. This
+  // one on the PR's branch first, never to one in another repository's folder; with no agent there, one is opened there for it. This
   // workspace's own goes to the agent on screen, and so does no local clone, whose request asks where the clone is.
   const taskButton = (card: MyPr | IssueItem, task: Task, branch?: string) => {
     const place = placeOf(card.repo)
     const path = place.kind === 'folder' ? shortPath(place.path, view.home) : ''
     const agent = place.kind === 'folder' ? agentIn(place.path, agents, branch, places) : undefined
-    const to: FillTo = place.kind !== 'folder' ? { focused: true } : agent ? { agentId: agent } : { missing: t('noAgentIn', { path }) }
+    const to: FillTo = place.kind !== 'folder' ? { focused: true } : agent ? { agentId: agent } : { folder: place.path }
     return (
       <>
         <FillButton s={s} main label={m.card.task[task.kind]} to={to} add={d => taskPrompts(d, [{ task, place }], m)} has={d => hasRequest(d, task.url)} />
@@ -1174,20 +1158,27 @@ function useSearch(focus = '') {
   return { query, setQuery }
 }
 
-export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId }: PluginWorkspacePanelProps & { openSettings?: () => void }) {
+// What the panel and the screen hand a request no agent can take: the agent opened for it is shown, and with no folder of its own it opens here.
+const useOpener = (navigation: PluginScreenProps['navigation'], folder?: string) =>
+  useMemo(() => (navigation ? { show: (agentId: string) => navigation.openAgent({ agentId }), ...(folder ? { folder } : {}) } : undefined), [navigation, folder])
+
+export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId, navigation }: PluginWorkspacePanelProps & { openSettings?: () => void }) {
   const [state, setState] = useTabState(tab, tabState, START)
   const settings = useSettings(inboxSettings)
   const search = useSearch()
   const directory = useWorkspace(workspaceId, w => w.directory)
+  const opener = useOpener(navigation, directory ?? undefined)
   return (
     <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
-      <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} hostId={host.id} {...(directory === null ? {} : { workspace: { directory } })} />
+      <OpenerContext.Provider value={opener}>
+        <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} hostId={host.id} {...(directory === null ? {} : { workspace: { directory } })} />
+      </OpenerContext.Provider>
     </MotionOff.Provider>
   )
 }
 
 // The left menu's full screen: the desk on a wide window, the panel's folding list on a phone or a narrow one.
-export function InboxScreen({ theme, layout, params, openSettings, host }: PluginScreenProps & { openSettings?: () => void }) {
+export function InboxScreen({ theme, layout, params, openSettings, host, navigation }: PluginScreenProps & { openSettings?: () => void }) {
   const [state, setState] = useState<TabState>(START)
   const [flash, setFlash] = useState('')
   const settings = useSettings(inboxSettings)
@@ -1212,9 +1203,12 @@ export function InboxScreen({ theme, layout, params, openSettings, host }: Plugi
     measure: width => setDesk(d => (d.width === width ? d : { ...d, width })),
     fold: section => setDesk(d => ({ ...d, folded: d.folded.includes(section) ? d.folded.filter(x => x !== section) : [...d.folded, section] })),
   }
+  const opener = useOpener(navigation)
   return (
     <MotionOff.Provider value={settings.status === 'ready' && settings.values.motion === 'off'}>
-      <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} flash={flash} hostId={host.id} {...(layout.compact ? {} : { desk: props })} />
+      <OpenerContext.Provider value={opener}>
+        <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} flash={flash} hostId={host.id} {...(layout.compact ? {} : { desk: props })} />
+      </OpenerContext.Provider>
     </MotionOff.Provider>
   )
 }
