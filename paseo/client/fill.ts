@@ -1,5 +1,9 @@
-import { type PluginComposer, useComposers } from '@getpaseo/plugin/client'
+import { type PluginClientContext, type PluginComposer, useComposers, usePaseo, useSettings } from '@getpaseo/plugin/client'
 import { useToast } from '@getpaseo/plugin/client/ui'
+import { createContext, useContext } from 'react'
+import { openFolder, shortPath } from '../shared/link'
+import { DEFAULT_CONFIG, inboxSettings } from '../shared/settings'
+import { useInbox } from './inbox'
 import { useMessages } from './messages'
 
 // Into the prompt of an agent, as the mod fills the prompt; the person sends it. False when there is no agent to fill.
@@ -13,10 +17,55 @@ export function fillComposer(composer: PluginComposer | undefined, add: (draft: 
 // Text on its own line after the draft.
 export const onNewLine = (draft: string, text: string) => `${draft === '' || draft.endsWith('\n') ? '' : '\n'}${text}\n`
 
-// Fills the agent on screen and says so, or asks for an agent first.
-export function useFill() {
+// Every composer by selector, as the client reads it, so a new agent's prompt is filled even after the panel that opened it is gone.
+let composersOf: PluginClientContext['composers'] | undefined
+export const readComposers = (read: PluginClientContext['composers']) => void (composersOf = read)
+
+// How the panel and the screen show an agent they opened, and the folder used when a request names none: the panel's own workspace.
+// Left out, as on the settings screen, a request with no agent to take it says to open one.
+export type Opener = { show: (agentId: string) => void; folder?: string }
+export const OpenerContext = createContext<Opener | undefined>(undefined)
+
+// A new agent's composer shows up a moment after it is created.
+const WAIT_MS = 200
+const TRIES = 50
+
+// Where a request goes: the focused agent, a named one, or a folder with no agent open, where one is opened for it.
+export type FillTo = { focused: true } | { agentId: string } | { folder: string }
+
+// Puts a request into the agent `to` names and says so. With no agent to take it, an agent is opened in its folder, else the panel's
+// workspace, else the home folder, and the request goes into that agent's prompt; the person sends it. `isAdded` reads whether the
+// composer already holds the request.
+export function useFillTo(to: FillTo = { focused: true }) {
   const { m, t } = useMessages()
   const toast = useToast()
-  const [composer] = useComposers({ focused: true })
-  return (add: (draft: string) => string) => toast.show(fillComposer(composer, add) ? m.command.filled : t('noAgent'))
+  const paseo = usePaseo()
+  const opener = useContext(OpenerContext)
+  const settings = useSettings(inboxSettings)
+  const home = useInbox().data?.home ?? ''
+  const [composer] = useComposers('folder' in to ? { agentId: '' } : to)
+  const open = async (add: (draft: string) => string) => {
+    const folder = openFolder('folder' in to ? to.folder : undefined, opener?.folder, home)
+    if (opener === undefined || folder === undefined) return toast.show(t('noAgent'))
+    const path = shortPath(folder, home)
+    try {
+      // The reviewer setting's Claude model: the inbox's requests are written for Claude.
+      const agent = await paseo.agents.create({ config: { provider: settings.status === 'ready' ? settings.values.reviewer : DEFAULT_CONFIG.reviewer }, cwd: folder })
+      opener.show(agent.id)
+      for (let n = 0; n < TRIES; n++) {
+        if (fillComposer(composersOf?.({ agentId: agent.id })[0], add)) return toast.show(t('agentOpened', { path }))
+        await new Promise(resolve => setTimeout(resolve, WAIT_MS))
+      }
+      toast.show(t('agentNoPrompt', { path }))
+    } catch (error) {
+      toast.show(t('agentFailed', { path, message: error instanceof Error ? error.message : String(error) }))
+    }
+  }
+  return {
+    isAdded: (has: (draft: string) => boolean) => composer !== undefined && has(composer.prompt),
+    fill: (add: (draft: string) => string) => (fillComposer(composer, add) ? toast.show(m.command.filled) : void open(add)),
+  }
 }
+
+// Fills the agent on screen and says so, or opens one for the request.
+export const useFill = () => useFillTo().fill

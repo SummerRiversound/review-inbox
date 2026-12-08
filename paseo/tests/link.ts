@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { prOfWorkspace, reviewSignal } from '../shared/link'
+import { openFolder, prOfWorkspace, reviewSignal } from '../shared/link'
 import { type GqlMyPr, toMyPrs } from '../shared/tabs'
 import type { MyPr } from '../shared/types'
 import { axesFor } from './my-pr'
@@ -37,4 +37,12 @@ test("a new review keeps its verdict and the first line of what it says", () => 
     { by: 'jun', at: '2026-11-03T00:00:00Z', verdict: 'changes', body: 'Negative quantities reach the server.' },
     { by: 'bot', at: '2026-11-04T00:00:00Z', verdict: 'commented' },
   ])
+})
+
+test("an agent for a request with no agent open opens in the card's folder, else the panel's workspace, else the home folder", () => {
+  assert.equal(openFolder('/h/web', '/h/api', '/h'), '/h/web')
+  assert.equal(openFolder(undefined, '/h/api', '/h'), '/h/api')
+  assert.equal(openFolder(undefined, undefined, '/h'), '/h')
+  // Before the inbox is read the home folder is unknown, and nothing is opened.
+  assert.equal(openFolder(undefined, undefined, ''), undefined)
 })
