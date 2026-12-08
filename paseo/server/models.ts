@@ -1,18 +1,16 @@
 import type { PluginHandlerContext } from '@getpaseo/plugin/server'
-import { isClaude, modelChoices, type ProviderModel, resolvePick, type Usage } from '../shared/models'
+import { modelChoices, type ProviderModel, resolvePick, type Usage } from '../shared/models'
 
 type PaseoApi = PluginHandlerContext['paseo']
 
 export const notOffered = (provider: string) => `${provider} is not among the models the daemon offers now; pick another reviewer in the auto review settings`
-export const notUnattended = (provider: string) => `${provider} may review only when you start the review from its card; a review that starts by itself runs on Claude, so pick a Claude reviewer in the auto review settings`
-export const noModel = 'no model the reviewer can run on is offered now: sign in to Claude in Paseo, or pick a reviewer in the auto review settings'
+export const noModel = 'no model the reviewer can run on is offered now: sign in to Claude or Codex in Paseo, or pick a reviewer in the auto review settings'
 
-// The reviewer's provider/model as it stands when a review starts. A review that starts by itself runs on Claude, the one provider
-// held to the run folder; one a person started from the card for its head may run on any provider that can be held to reading.
+// The reviewer's provider/model as it stands when a review starts, on a provider that can be held to reading: Claude or Codex.
 // `auto` takes the default model of a provider with usage left, Claude first.
 export const modelResolver =
   (paseo: () => PaseoApi | undefined) =>
-  async (wanted: string, approved: boolean): Promise<string> => {
+  async (wanted: string): Promise<string> => {
     const api = paseo()
     if (api === undefined) throw new Error('Paseo is not connected yet')
     const { entries } = await api.providers.snapshot()
@@ -24,7 +22,7 @@ export const modelResolver =
       () => ({}),
     )
     const choices = modelChoices(ready, Object.fromEntries(lists))
-    const { choice, auto } = resolvePick(wanted, choices, usage, c => (approved ? c.lockable : isClaude(c.provider)), ['claude'])
-    if (choice === undefined) throw new Error(auto ? noModel : choices.some(c => c.value === wanted) ? notUnattended(wanted) : notOffered(wanted))
+    const { choice, auto } = resolvePick(wanted, choices, usage, c => c.lockable, ['claude'])
+    if (choice === undefined) throw new Error(auto ? noModel : notOffered(wanted))
     return choice.value
   }

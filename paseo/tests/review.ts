@@ -541,6 +541,15 @@ test('with All tools set, a review that starts by itself runs read-only: nobody 
   assert.equal(s.auto().jobs['o/r#1']!.approvedHead, undefined)
 })
 
+test('with All tools for every review, which I agreed to in settings, a review that starts by itself runs with every tool, on Codex too', async () => {
+  const { reviewer, seen } = toolsSeen()
+  await setup([item(1)], { tools: 'always' }, github().gh, reviewer).tick()
+  await setup([item(1)], { tools: 'always', reviewer: 'codex/gpt-5.5' }, github().gh, reviewer).tick()
+  assert.deepEqual(seen.map(r => r.tools), ['all', 'all'])
+  assert.match(seen[0]!.system, /every tool of the person's own setup/)
+  assert.match(seen[1]!.system, /Reply with one JSON object and nothing else/)
+})
+
 test('a start, Try again or Review again from the card approves All tools for that head, and the run gets every tool', async () => {
   const day = new Date(Date.parse('2026-11-10T09:00:00Z')).toDateString()
   const starts: [AutoReviewFile, 'run' | 'review-again'][] = [

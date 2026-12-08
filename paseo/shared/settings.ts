@@ -57,8 +57,9 @@ export const inboxSettings = defineSettings({
     backlog: z.boolean().default(true),
     // The mod's autoReviewMaxTurns: the turns the reviewer may take before it must answer.
     maxTurns: oneOf<number>(TURN_CHOICES, 40),
-    // The mod's autoReviewTools: read holds the reviewer to the run folder's files; all starts it with the person's own setup.
-    tools: z.enum(['read', 'all']).default('read'),
+    // The mod's autoReviewTools: read holds the reviewer to the run folder's files; all starts it with the person's own setup for a review
+    // started from the card for its head; always, which the settings screen sets only once I agree to it, for every review.
+    tools: z.enum(['read', 'all', 'always']).default('read'),
     // Four names, blocker to nit, comma-separated; empty keeps the language's own.
     severityNames: z.string().default(''),
     // The mod's unchangedRerequests: a request again on the very commit I reviewed.
