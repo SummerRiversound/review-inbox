@@ -22,7 +22,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "test": "tsx --test tests/*.ts"
+    "test": "tsx --test --test-force-exit tests/*.ts"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.17.5",
