@@ -35,7 +35,7 @@ export const en = {
     commented: 'commented',
   },
   settings: {
-    title: 'Inbox',
+    title: 'Review inbox',
     scope: 'Search scope',
     scopeHint: 'Added to every list',
     reviewScope: 'Review scope',
@@ -168,7 +168,7 @@ export const ko: PluginWords = {
     commented: '코멘트',
   },
   settings: {
-    title: '인박스',
+    title: '리뷰 인박스',
     scope: '검색 범위',
     scopeHint: '모든 목록에 붙는 검색 조건이에요',
     reviewScope: '리뷰 대기 범위',
