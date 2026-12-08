@@ -29,6 +29,9 @@ export const readComposers = (read: PluginClientContext['composers']) => void (c
 export type Opener = { show: (agentId: string) => void; folder?: string }
 export const OpenerContext = createContext<Opener | undefined>(undefined)
 
+// Where a surface with no opener, as the settings screen, sends a request no agent can take: the inbox's screen, which opens one for it.
+export const RelayContext = createContext<((text: string) => void) | undefined>(undefined)
+
 // The opener for a surface: the agent opened for a request is shown, and with no folder of its own it opens in `folder`, else home.
 export const useOpener = (navigation: PluginSurfaceProps['navigation'], folder?: string) =>
   useMemo(() => (navigation ? { show: (agentId: string) => navigation.openAgent({ agentId }), ...(folder ? { folder } : {}) } : undefined), [navigation, folder])
@@ -50,13 +53,14 @@ export function useFillTo(to: FillTo = { focused: true }) {
   const toast = useToast()
   const paseo = usePaseo()
   const opener = useContext(OpenerContext)
+  const relay = useContext(RelayContext)
   const settings = useSettings(inboxSettings)
   const home = useInbox().data?.home ?? ''
   const models = useModelChoices()
   const [composer] = useComposers('folder' in to ? { agentId: '' } : to)
   const folder = openFolder('folder' in to ? to.folder : undefined, opener?.folder, home)
   const open = async (add: (draft: string) => string) => {
-    if (opener === undefined || folder === undefined) return toast.show(t('noAgent'))
+    if (opener === undefined || folder === undefined) return relay ? relay(add('')) : toast.show(t('noAgent'))
     const path = shortPath(folder, home)
     try {
       const v = settings.status === 'ready' ? settings.values : DEFAULT_CONFIG

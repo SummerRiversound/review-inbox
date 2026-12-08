@@ -1,4 +1,4 @@
-import type { PluginClientContext, PluginScreenProps, PluginWorkspacePanelProps } from '@getpaseo/plugin/client'
+import type { PluginClientContext, PluginScreenProps, PluginSurfaceProps, PluginWorkspacePanelProps } from '@getpaseo/plugin/client'
 import { fillComposer, onNewLine, readComposers } from './client/fill'
 import { messages } from './client/messages'
 import { InboxPanel, InboxScreen } from './client/panel'
@@ -71,7 +71,12 @@ export default function contribute(client: PluginClientContext) {
         fillComposer(composers({ agentId: agent.id })[0], d => onNewLine(d, m.prompt.autoSetup(SETTING_TOOLS.list, SETTING_TOOLS.set)))
       },
     }),
-    client.addSettingsScreen({ id: 'inbox', title, icon: 'Inbox', Component: InboxSettings }),
+    client.addSettingsScreen({
+      id: 'inbox',
+      title,
+      icon: 'Inbox',
+      Component: (props: PluginSurfaceProps) => <InboxSettings {...props} relay={ask => client.openScreen({ screenId: 'inbox', params: { ask, at: String(Date.now()) } })} />,
+    }),
     client.addWorkspaceRowBadgeItem({ id: 'reviews', title: messages.message('link.badge'), icon: 'MessageSquare', Component: reviewBadgeItem(client) }),
   ]
   // The settings a person's agent changes with set_auto_review_setting: the server cannot save them, so this app saves them as the
