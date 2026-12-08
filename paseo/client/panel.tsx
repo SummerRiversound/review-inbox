@@ -26,6 +26,7 @@ import { fillComposer, onNewLine, useFill } from './fill'
 import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePlaces, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
+import { Menu } from './menu'
 
 const TABS = ['review', 'work', 'browse'] as const
 // `here`: This repo is chosen over All, while the tabs mix repositories. `sort`: the drawer's ⇅ order, kept as long as the drawer keeps it,
@@ -136,17 +137,22 @@ type FillTo = { focused: true } | { agentId: string } | { missing: string }
 
 // A button that puts its request into an agent's composer, which the person sends, as the drawer's card buttons add theirs. While that
 // composer already holds the request it reads Added and does nothing, as the drawer marks a card whose request the draft already has.
-function FillButton({ s, label, main = false, to = { focused: true }, add, has }: { s: Styles; label: string; main?: boolean; to?: FillTo; add: (draft: string) => string; has: (draft: string) => boolean }) {
+// Puts a request into the agent `to` names and says so, or says why it cannot; `isAdded` reads whether that composer already holds it.
+function useFillTo(to: FillTo = { focused: true }) {
   const { m, t } = useMessages()
   const toast = useToast()
   const [composer] = useComposers('missing' in to ? { agentId: '' } : to)
-  const isAdded = composer !== undefined && has(composer.prompt)
-  const press = () => {
-    if (isAdded) return
-    if ('missing' in to) return toast.show(to.missing)
-    toast.show(fillComposer(composer, add) ? m.command.filled : t('noAgent'))
+  return {
+    isAdded: (has: (draft: string) => boolean) => composer !== undefined && has(composer.prompt),
+    fill: (add: (draft: string) => string) => toast.show('missing' in to ? to.missing : fillComposer(composer, add) ? m.command.filled : t('noAgent')),
   }
-  return <Button s={s} main={main && !isAdded} label={isAdded ? m.card.added : label} onPress={press} />
+}
+
+function FillButton({ s, label, main = false, to = { focused: true }, add, has }: { s: Styles; label: string; main?: boolean; to?: FillTo; add: (draft: string) => string; has: (draft: string) => boolean }) {
+  const { m } = useMessages()
+  const target = useFillTo(to)
+  const isAdded = target.isAdded(has)
+  return <Button s={s} main={main && !isAdded} label={isAdded ? m.card.added : label} onPress={() => (isAdded ? undefined : target.fill(add))} />
 }
 
 // A card's writes to GitHub, as the drawer's card row offers them: an auto review's posts, Discard, Review again and its run, and with Direct
@@ -450,13 +456,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const placesQ = usePlaces([...workspaceGroups.map(g => (JSON.parse(g.key) as string[])[4]!), ...(workspace ? [workspace.directory] : [])])
   // The agents open on the daemon, by their workspace, which a next step's request goes to.
   const agentGroups = useAgents({ hosts: [hostId], where: a => !a.background && a.status !== 'closed', groupBy: a => JSON.stringify([a.id, a.workspaceId]) })
-  const [displayOpen, setDisplayOpen] = useState(false)
-  const [sortOpen, setSortOpen] = useState(false)
+  // The one toolbar or card menu open: all, sort, display, or a card's Actions as `more:<card key>`.
+  const [menu, setMenu] = useState('')
+  const closeMenu = () => setMenu('')
+  const focused = useFillTo()
   // The card whose note is being written, one at a time as in the drawer.
   const [editing, setEditing] = useState('')
-  // The card whose Actions row is open, one at a time as in the drawer, and whether All actions is.
-  const [more, setMore] = useState('')
-  const [allOpen, setAllOpen] = useState(false)
   const c = theme.colors
   const s = useMemo(() => styles(c, layout.compact), [c, layout.compact])
   // Where each section starts in the desk's list, so a section on the left can move the list to it.
@@ -531,31 +536,31 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const id = job?.kind === 'done' || job?.kind === 'stale' ? job.reviewId : undefined
     return id === undefined ? undefined : { id, where: workWhere(placeOf(item.repo), item.repo, true, m) }
   }
-  // A card's Actions: the buttons of its kind, each filling its request for this card. None of its kind, no Actions.
-  const actionsButton = (key: string, scope: ButtonScope) =>
-    cardButtons(m, own, scope).length > 0 ? <Button s={s} label={m.buttons.more} expanded={more === key} onPress={() => setMore(more === key ? '' : key)} /> : null
-  const actionsRow = (key: string, scope: ButtonScope, vars: Vars) =>
-    more === key ? (
-      <View style={s.buttons}><View style={s.buttonGroup}>
-        {cardButtons(m, own, scope).map(b => <FillButton key={b.id} s={s} label={b.name} add={d => buttonPrompts(d, [{ prompt: b.prompt, vars }])} has={d => d.includes(fillTemplate(b.prompt, vars))} />)}
-      </View></View>
-    ) : null
+  // A request's menu row: pressing it fills the agent on screen; one the draft already holds reads Added and does nothing.
+  const fillItem = (key: string, label: string, add: (draft: string) => string, has: (draft: string) => boolean) => {
+    const isAdded = focused.isAdded(has)
+    return { key, label: isAdded ? `${label} · ${m.card.added}` : label, onPress: () => (isAdded ? undefined : focused.fill(add)) }
+  }
+  // A card's Actions: a menu of the buttons of its kind, each filling its request for this card. None of its kind, no Actions.
+  const actionsButton = (key: string, scope: ButtonScope, vars: Vars) => {
+    const buttons = cardButtons(m, own, scope)
+    if (buttons.length === 0) return null
+    const id = `more:${key}`
+    return (
+      <Menu c={c} compact={layout.compact} title={m.buttons.more} open={menu === id} onClose={closeMenu}
+        trigger={<Button s={s} label={m.buttons.more} expanded={menu === id} onPress={() => setMenu(menu === id ? '' : id)} />}
+        items={buttons.map(b => fillItem(b.id, b.name, d => buttonPrompts(d, [{ prompt: b.prompt, vars }]), d => d.includes(fillTemplate(b.prompt, vars))))} />
+    )
+  }
   // All actions: Review with Claude and each review button for every ready request at once, in the order shown; drafts and cards put away are
   // left out by the caller.
-  const allActions = (cards: InboxItem[], title: string) =>
-    cards.length === 0 ? null : (
-      <Group s={s} c={c} title={title} folded={!allOpen} onFold={() => setAllOpen(!allOpen)}>
-        {[
-          <View key="all" style={{ paddingHorizontal: 10, paddingBottom: 10 }}><View style={s.buttonGroup}>
-            <FillButton s={s} main label={m.card.review} add={d => reviewPrompts(d, cards, m, Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] })), skill)} has={d => cards.every(i => hasRequest(d, i.url))} />
-            {cardButtons(m, own, 'review').map(b => {
-              const presses = cards.map(i => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } }))
-              return <FillButton key={b.id} s={s} label={b.name} add={d => buttonPrompts(d, presses)} has={d => presses.every(p => d.includes(fillTemplate(p.prompt, p.vars)))} />
-            })}
-          </View></View>,
-        ]}
-      </Group>
-    )
+  const allItems = (cards: InboxItem[]) => [
+    fillItem('review', m.card.review, d => reviewPrompts(d, cards, m, Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] })), skill), d => cards.every(i => hasRequest(d, i.url))),
+    ...cardButtons(m, own, 'review').map(b => {
+      const presses = cards.map(i => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } }))
+      return fillItem(b.id, b.name, d => buttonPrompts(d, presses), d => presses.every(p => d.includes(fillTemplate(p.prompt, p.vars))))
+    }),
+  ]
   // An actions.json entry left out, a kind of card with too many buttons, or buttons that could not be read, so only the built-in ones show:
   // said under the lists, as the drawer says it.
   const crowded = crowdedScopes([...cardButtons(m, own, 'review'), ...cardButtons(m, own, 'pr'), ...cardButtons(m, own, 'issue')])
@@ -651,9 +656,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
             {pendingOf(item) !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
             {noteButtons(noteKey)}
             <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
-            {actionsButton(key, 'review')}
+            {actionsButton(key, 'review', { ...reviewVars(item), RepoPath: pathOf(item.repo) })}
           </View></View>
-          {actionsRow(key, 'review', { ...reviewVars(item), RepoPath: pathOf(item.repo) })}
           {noteEditor(noteKey)}
           <WriteRow s={s} c={c} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} allTools={allTools} />
         </>
@@ -699,11 +703,10 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
             {canMerge(pr) ? <FillButton s={s} main label={m.direct.merge} add={d => mergePrompt(d, pr, m)} has={d => hasRequest(d, pr.url)} /> : null}
             {noteButtons(prHideKey(pr))}
             <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = prHide(pr, now); hide.mutate({ key: k, value: v }) }} />
-            {actionsButton(cardKey(pr), 'pr')}
+            {actionsButton(cardKey(pr), 'pr', { ...prVars(pr), RepoPath: pathOf(pr.repo) })}
           </View>
           <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(pr.url)} />
         </View>
-        {actionsRow(cardKey(pr), 'pr', { ...prVars(pr), RepoPath: pathOf(pr.repo) })}
         {noteEditor(prHideKey(pr))}
         <WriteRow s={s} c={c} card={{ key: cardKey(pr), repo: pr.repo, number: pr.number, title: pr.title, ...(pr.headSha ? { sha: pr.headSha } : {}) }} offer={{ actions: directOn ? directOffer(pr) : [] }} login={view.login} />
         </>
@@ -725,11 +728,10 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
               {task ? taskButton(issue, { kind: task, repo: issue.repo, url: issue.url }) : null}
               {noteButtons(issueHideKey(issue))}
               <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }} />
-              {actionsButton(cardKey(issue), 'issue')}
+              {actionsButton(cardKey(issue), 'issue', { ...issueVars(issue), RepoPath: pathOf(issue.repo) })}
             </View>
             <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(issue.url)} />
           </View>
-          {actionsRow(cardKey(issue), 'issue', { ...issueVars(issue), RepoPath: pathOf(issue.repo) })}
           {noteEditor(issueHideKey(issue))}
           <WriteRow s={s} c={c} card={{ key: cardKey(issue), repo: issue.repo, number: issue.number, title: issue.title }} offer={{ actions: directOn ? directOffer(issue) : [] }} login={view.login} />
         </>
@@ -834,37 +836,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         <Pressable accessibilityRole="button" accessibilityLabel={t('refresh')} disabled={view.status === 'loading'} onPress={() => refresh.mutate()} hitSlop={12}>
           <Icon name="RefreshCw" size={14} color={view.status === 'loading' ? c.foregroundMuted : c.foreground} />
         </Pressable>
-        {/* The drawer's ⇅: the order in use, accented when it is not the default; a press opens the others. */}
-        <Pressable accessibilityRole="button" accessibilityLabel={`⇅ ${m.sort[order]}`} aria-expanded={sortOpen} onPress={() => setSortOpen(!sortOpen)} hitSlop={12}>
-          <Icon name="ArrowUpDown" size={14} color={sortOpen || order !== 'default' ? c.accent : c.foreground} />
-        </Pressable>
-        {settings.status === 'ready' ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={m.display.button} aria-expanded={displayOpen} onPress={() => setDisplayOpen(!displayOpen)} hitSlop={12}>
-            <Icon name="SlidersHorizontal" size={14} color={displayOpen ? c.accent : c.foreground} />
-          </Pressable>
-        ) : null}
         {openSettings ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('status.openSettings')} onPress={openSettings} hitSlop={12}>
             <Icon name="Settings" size={14} color={c.foreground} />
           </Pressable>
         ) : null}
       </View>
-      {displayOpen ? (
-        <View style={s.buttons}><View style={s.buttonGroup}>
-          <Button s={s} main={hiddenParts.length === DISPLAY_PARTS.length} label={m.display.simple} onPress={() => setDisplay([...DISPLAY_PARTS])} />
-          <Button s={s} main={hiddenParts.length === 0} label={m.display.full} onPress={() => setDisplay([])} />
-          {DISPLAY_PARTS.map(part => (
-            <Button key={part} s={s} label={`${shows(part) ? '✓ ' : ''}${m.display.parts[part]}`} onPress={() => setDisplay(toggled(hiddenParts, part))} />
-          ))}
-        </View></View>
-      ) : null}
-      {sortOpen ? (
-        <View style={s.buttons}><View style={s.buttonGroup}>
-          {SORTS.filter(sort => sort !== 'size' || state.tab === 'review').map((sort: Sort) => (
-            <Button key={sort} s={s} main={sort === order} label={m.sort[sort]} onPress={() => (setState({ ...state, sort }), setSortOpen(false))} />
-          ))}
-        </View></View>
-      ) : null}
       {desk ? null : <View style={[s.headRow, { marginTop: 8 }]}>{searchField}</View>}
       {view.status === 'error' && view.error !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : m.status.error(view.error)}</Text> : null}
     </View>
@@ -921,6 +898,38 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const hits = query ? (found => ({ review: sorted(found.review), mine: sorted(found.mine), issues: sorted(found.issues) }))(search(view, query)) : undefined
   // All actions over the results: the matching ready requests, without drafts or cards put away.
   const foundReady = hits ? hits.review.filter(i => !i.isDraft && !away.review(i)) : []
+  // Right above the list: All actions over the ready requests shown on the left, the ⇅ order and the card parts shown on the right, each a small
+  // menu over the list rather than a row that pushes it down.
+  const allCards = hits ? foundReady : state.tab === 'review' ? readyRequests : []
+  const iconTrigger = (id: string, label: string, icon: string, isOn: boolean) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} aria-expanded={menu === id} onPress={() => setMenu(menu === id ? '' : id)} hitSlop={8} style={{ minWidth: layout.compact ? 44 : 28, minHeight: layout.compact ? 44 : 28, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={14} color={menu === id || isOn ? c.accent : c.foreground} />
+    </Pressable>
+  )
+  const toolbar = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6, zIndex: 10 }}>
+      {allCards.length > 0 ? (
+        <Menu c={c} compact={layout.compact} title={m.buttons.all} open={menu === 'all'} onClose={closeMenu} items={allItems(allCards)}
+          trigger={
+            <Pressable accessibilityRole="button" accessibilityLabel={m.buttons.allOf(allCards.length)} aria-expanded={menu === 'all'} onPress={() => setMenu(menu === 'all' ? '' : 'all')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: layout.compact ? 44 : 28 }}>
+              <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{m.buttons.allOf(allCards.length)}</Text>
+              <Icon name="ChevronDown" size={12} color={c.foregroundMuted} />
+            </Pressable>
+          } />
+      ) : null}
+      <View style={{ flex: 1 }} />
+      <Menu c={c} compact={layout.compact} title={`⇅ ${m.sort[order]}`} align="right" open={menu === 'sort'} onClose={closeMenu} trigger={iconTrigger('sort', `⇅ ${m.sort[order]}`, 'ArrowUpDown', order !== 'default')}
+        items={SORTS.filter(sort => sort !== 'size' || state.tab === 'review').map((sort: Sort) => ({ key: sort, label: m.sort[sort], checked: sort === order, onPress: () => setState({ ...state, sort }) }))} />
+      {settings.status === 'ready' ? (
+        <Menu c={c} compact={layout.compact} title={m.display.button} align="right" stays open={menu === 'display'} onClose={closeMenu} trigger={iconTrigger('display', m.display.button, 'SlidersHorizontal', hiddenParts.length > 0)}
+          items={[
+            { key: 'simple', label: m.display.simple, checked: hiddenParts.length === DISPLAY_PARTS.length, onPress: () => setDisplay([...DISPLAY_PARTS]) },
+            { key: 'full', label: m.display.full, checked: hiddenParts.length === 0, onPress: () => setDisplay([]) },
+            ...DISPLAY_PARTS.map(part => ({ key: part, label: m.display.parts[part], checked: shows(part), onPress: () => setDisplay(toggled(hiddenParts, part)) })),
+          ]} />
+      ) : null}
+    </View>
+  )
   const results = hits && {
     review: hits.review.map(i => ({ ...reviewCard(i), away: away.review(i) })),
     mine: hits.mine.map(pr => ({ ...prCard(pr), away: away.pr(pr) })),
@@ -981,8 +990,6 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       ],
     }
     const groups = tabs[state.tab]
-    // Without a search the list holds every section of the tab, in order; All actions there covers the review tab's ready requests.
-    const ready = hits ? foundReady : state.tab === 'review' ? readyRequests : []
     const found = results && [...results.review, ...results.mine, ...results.issues]
     const hiddenKeys = state.tab === 'review' ? review.hidden : state.tab === 'work' ? work.hidden : []
     const isEmpty = (x: Section) => x.cards.length === 0 && !x.notes?.length
@@ -1020,6 +1027,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         {found ? null : autoBar}
         {found ? null : scopeRow}
         {found ? null : tabBar}
+        {toolbar}
         <View style={s.desk} onLayout={e => desk.measure(e.nativeEvent.layout.width)}>
           {found ? null : <View style={s.sections}><ScrollView>
             {groups.map((group, n) => (
@@ -1040,7 +1048,6 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
           </ScrollView></View>}
           {/* Each tab's list starts at its top, as the drawer draws a tab from its first card. */}
           {wide || !open ? <View style={wide ? s.list : s.detail}><ScrollView key={found ? 'search' : state.tab} ref={listRef}><Appear id={found ? 'search' : state.tab}>
-            {ready.length > 0 ? <View style={{ paddingTop: 10 }}>{allActions(ready, hits ? m.buttons.allOf(ready.length) : m.buttons.all)}</View> : null}
             {found
               ? found.map((card, n) => rowOf(card, n === 0))
               : shown.map(x => (
@@ -1089,7 +1096,6 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // The drawer's search results: All actions over the matching ready requests, then the matches of each tab in a group of their own.
   const found = results && (
     <>
-      {foundReady.length > 0 ? allActions(foundReady, m.buttons.allOf(foundReady.length)) : null}
       {group('search:review', m.tabs.review(`${results.review.length}`), results.review)}
       {group('search:mine', m.tabs.mine(`${results.mine.length}`), results.mine)}
       {group('search:issues', m.tabs.issues(`${results.issues.length}`), results.issues)}
@@ -1103,11 +1109,11 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {found ? null : autoBar}
       {found ? null : scopeRow}
       {found ? null : tabBar}
+      {toolbar}
       <ScrollView key={found ? 'search' : state.tab}><Appear id={found ? 'search' : state.tab}>
         {found ?? (state.tab === 'review' ? (
           <>
             <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...view.posted.map((p, n) => row(postedCard(p), n === 0)), checkAll] : []}</Group>
-            {allActions(readyRequests, m.buttons.all)}
             {group('session', m.sections.session(review.session.length), sorted(review.session).map(reviewCard))}
             {group('direct', m.sections.direct(review.direct.length), sorted(review.direct).map(reviewCard))}
             {group('team', m.sections.team(review.team.length), sorted(review.team).map(reviewCard))}
