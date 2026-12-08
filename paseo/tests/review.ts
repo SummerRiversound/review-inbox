@@ -527,8 +527,8 @@ test('with Large PRs and Earlier requests off, such a card waits for a start by 
 // A job I started by hand on head1 from the card, which approves All tools for that head.
 const approvedOn = (head = 'head1'): AutoReviewFile => ({ jobs: { 'o/r#1': { headSha: head, firstSeenAt: 0, manual: true, approvedHead: head } } })
 const toolsSeen = () => {
-  const seen: { tools: string; system: string }[] = []
-  const reviewer: Reviewer = async run => (seen.push({ tools: run.tools, system: run.system }), { answer: ANSWER })
+  const seen: { tools: string; system: string; skipApprovals: boolean }[] = []
+  const reviewer: Reviewer = async run => (seen.push({ tools: run.tools, system: run.system, skipApprovals: run.skipApprovals }), { answer: ANSWER })
   return { seen, reviewer }
 }
 
@@ -548,6 +548,13 @@ test('with All tools for every review, which I agreed to in settings, a review t
   assert.deepEqual(seen.map(r => r.tools), ['all', 'all'])
   assert.match(seen[0]!.system, /every tool of the person's own setup/)
   assert.match(seen[1]!.system, /Reply with one JSON object and nothing else/)
+})
+
+test('a run asks nothing only when approvals are skipped in settings', async () => {
+  const { reviewer, seen } = toolsSeen()
+  await setup([item(1)], { tools: 'always', skipApprovals: true }, github().gh, reviewer).tick()
+  await setup([item(1)], { tools: 'always' }, github().gh, reviewer).tick()
+  assert.deepEqual(seen.map(r => r.skipApprovals), [true, false])
 })
 
 test('a start, Try again or Review again from the card approves All tools for that head, and the run gets every tool', async () => {

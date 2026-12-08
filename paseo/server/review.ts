@@ -71,6 +71,8 @@ export type Reviewer = (run: {
   // The model's thinking level; empty keeps the model's own.
   thinking: string
   tools: RunTools
+  // With every tool, start in the mode that asks nothing.
+  skipApprovals: boolean
   maxTurns: number
   check: (answer: AutoResult) => string | undefined
   // Aborted when the PR got new commits, closed or stopped asking for me: the reviewer stops and gives no answer.
@@ -372,6 +374,7 @@ export function createAutoReview(deps: ReviewDeps) {
           provider,
           thinking,
           tools: config.tools,
+          skipApprovals: config.skipApprovals,
           maxTurns: config.maxTurns,
           check,
           signal,

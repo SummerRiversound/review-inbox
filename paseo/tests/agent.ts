@@ -49,7 +49,7 @@ function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { i
   return { paseo: () => api as never, created, answered, archived }
 }
 
-const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, maxTurns: 40, signal: new AbortController().signal }
+const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, skipApprovals: false, maxTurns: 40, signal: new AbortController().signal }
 const call = (input: unknown, cwd: string) => submitTool.execute(input as never, { agent: { cwd } as never, paseo: undefined as never, signal: new AbortController().signal })
 
 test('the answer is what the reviewer submits through the tool, after the run check refuses a verdict its findings do not bear out', async () => {
@@ -92,6 +92,21 @@ test('with all tools the reviewer starts as an ordinary agent of the person: the
   await paseoReviewer(paseo)({ ...RUN, tools: 'all', maxTurns: 80, check: () => undefined })
   assert.equal(created[0]!.config.modeId, undefined)
   assert.deepEqual(created[0]!.config.options, { disallowedTools: ['Agent', 'Task', 'ReportFindings'], extraArgs: { 'max-turns': '80' } })
+})
+
+test('with approvals skipped, a reviewer with every tool starts in the mode that asks nothing: Claude bypassPermissions, Codex full-access; a read-only one stays locked', async () => {
+  const modeOf = async (provider: string, tools: 'read' | 'all') => {
+    const { paseo, created } = fakePaseo(() => undefined)
+    await paseoReviewer(paseo, async () => null)({ ...RUN, provider, tools, skipApprovals: true, check: () => undefined })
+    return created[0]!.config.modeId
+  }
+  assert.deepEqual(
+    [await modeOf('claude/claude-sonnet-5-5', 'all'), await modeOf('codex/gpt-5.5', 'all'), await modeOf('claude/claude-sonnet-5-5', 'read')],
+    ['bypassPermissions', 'full-access', 'default'],
+  )
+  const { paseo, created } = fakePaseo(() => undefined)
+  await paseoReviewer(paseo, async () => null)({ ...RUN, provider: 'codex/gpt-5.5', skipApprovals: true, check: () => undefined })
+  assert.equal(created[0]!.config.options?.['sandbox_mode' as never], 'read-only')
 })
 
 test('a reviewer stopped by its turn limit says so, apart from other failures', async () => {

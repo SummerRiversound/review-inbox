@@ -28,6 +28,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   const models = useModelChoices()
   const [picking, setPicking] = useState<ModelKey>()
   const [askingAlways, setAskingAlways] = useState(false)
+  const [askingSkip, setAskingSkip] = useState(false)
   const [draft, setDraft] = useState<Partial<Record<TextKey, string>>>({})
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
@@ -175,7 +176,15 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
             // Every review on every tool runs pull requests' code with nobody looking, so it is set only after I agree to that.
             onValueChange={value => (value === 'always' ? setAskingAlways(true) : apply('tools')(value as InboxConfig['tools']))}
           />
-          <AlwaysConfirm c={theme.colors} open={askingAlways} onClose={() => setAskingAlways(false)} onAgree={() => (setAskingAlways(false), apply('tools')('always'))} />
+          <Confirm c={theme.colors} open={askingAlways} onClose={() => setAskingAlways(false)} onAgree={() => (setAskingAlways(false), apply('tools')('always'))}
+            title={t('always.title')} lead={t('always.lead')} undo={t('always.undo')}
+            points={[['Terminal', t('always.runs')], ['ShieldAlert', t('always.steer')], ['KeyRound', t('always.access')]]} />
+          {/* A run that asks nothing runs any command a pull request brings, so it is turned on only after I agree; off goes at once. */}
+          <SettingsSwitch label={t('settings.skipApprovals')} hint={t('settings.skipApprovalsHint')} value={v.skipApprovals}
+            onValueChange={on => (on ? setAskingSkip(true) : apply('skipApprovals')(false))} />
+          <Confirm c={theme.colors} open={askingSkip} onClose={() => setAskingSkip(false)} onAgree={() => (setAskingSkip(false), apply('skipApprovals')(true))}
+            title={t('skip.title')} lead={t('skip.lead')} undo={t('skip.undo')}
+            points={[['Terminal', t('skip.runs')], ['Globe', t('skip.network')], ['ShieldAlert', t('always.steer')]]} />
           {/* The drawer's Set up with Claude: the agent on screen goes through these settings with me and saves what I choose. */}
           <SettingsAction label={m.auto.setupWithClaude} hint={t('auto.setupHint')} actionLabel={t('auto.setupAction')} onPress={() => fill(d => onNewLine(d, m.prompt.autoSetup(SETTING_TOOLS.list, SETTING_TOOLS.set)))} />
         </SettingsCard>
@@ -192,8 +201,17 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   )
 }
 
-// What All tools for every review lets a pull request do, asked before it is set: nobody approves a review that starts by itself.
-function AlwaysConfirm({ c, open, onClose, onAgree }: { c: PluginSurfaceProps['theme']['colors']; open: boolean; onClose: () => void; onAgree: () => void }) {
+// A setting that lets a pull request run commands here, asked before it is set: what it lets a pull request do and how to undo it.
+function Confirm({ c, open, onClose, onAgree, title, lead, points, undo }: {
+  c: PluginSurfaceProps['theme']['colors']
+  open: boolean
+  onClose: () => void
+  onAgree: () => void
+  title: string
+  lead: string
+  points: [icon: string, text: string][]
+  undo: string
+}) {
   const { m, t } = useMessages()
   const point = (icon: string, text: string) => (
     <View key={icon} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
@@ -208,11 +226,11 @@ function AlwaysConfirm({ c, open, onClose, onAgree }: { c: PluginSurfaceProps['t
     </Pressable>
   )
   return (
-    <Modal title={t('always.title')} open={open} onOpenChange={next => (next ? undefined : onClose())}>
+    <Modal title={title} open={open} onOpenChange={next => (next ? undefined : onClose())}>
       <Modal.Content contentContainerStyle={{ padding: 16, gap: 12 }}>
-        <Text style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{t('always.lead')}</Text>
-        <View style={{ gap: 8 }}>{[point('Terminal', t('always.runs')), point('ShieldAlert', t('always.steer')), point('KeyRound', t('always.access'))]}</View>
-        <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 18 }}>{t('always.undo')}</Text>
+        <Text style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{lead}</Text>
+        <View style={{ gap: 8 }}>{points.map(([icon, text]) => point(icon, text))}</View>
+        <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 18 }}>{undo}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
           {button(m.direct.cancel, false, onClose)}
           {button(t('always.agree'), true, onAgree)}
