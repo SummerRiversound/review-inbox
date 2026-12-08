@@ -411,7 +411,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
     [m.auto.settingNames.autoReviewLarge, v.large ? t('status.yes') : t('status.no')],
     [m.auto.settingNames.autoReviewBacklog, v.backlog ? t('status.yes') : t('status.no')],
     [m.auto.settingNames.autoReviewMaxTurns, String(v.maxTurns)],
-    [m.auto.settingNames.autoReviewTools, v.tools === 'all' ? t('settings.toolsAll') : t('settings.toolsRead')],
+    [m.auto.settingNames.autoReviewTools, v.tools === 'always' ? t('settings.toolsAlways') : v.tools === 'all' ? t('settings.toolsAll') : t('settings.toolsRead')],
   ]
   if (asking !== undefined)
     return (
@@ -532,7 +532,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const shows = (part: DisplayPart) => !hiddenParts.includes(part)
   // Direct GitHub actions are off until the settings say otherwise; an auto review's writes show either way.
   const directOn = settings.status === 'ready' && settings.values.directActions
-  const allTools = settings.status === 'ready' && settings.values.tools === 'all'
+  const allTools = settings.status === 'ready' && settings.values.tools !== 'read'
   // What the four severities are called, wherever a review's findings show: my names when I set all four, else the language's.
   const names = parseSeverityNames(settings.status === 'ready' ? settings.values.severityNames : '', m.auto.severities)
   const setDisplay = (next: DisplayPart[]) => {
