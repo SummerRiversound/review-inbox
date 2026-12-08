@@ -1,16 +1,19 @@
 import { type PluginSurfaceProps, useSettings } from '@getpaseo/plugin/client'
-import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsRow, SettingsSection, SettingsSelect, SettingsSwitch } from '@getpaseo/plugin/client/ui'
+import { Icon, Loading, SettingsAction, SettingsCard, SettingsInput, SettingsRow, SettingsSection, SettingsSelect, SettingsSwitch } from '@getpaseo/plugin/client/ui'
 import { useState } from 'react'
-import { Text } from 'react-native'
+import { Pressable, Text } from 'react-native'
 import { builtInButtons, crowdedScopes, errorText, mergeById, VARIABLES } from '../shared/actions'
 import type { Language } from '../shared/i18n'
-import { isClaude, type ModelChoice, resolveThinking } from '../shared/models'
+import { isAuto, isClaude, type ModelChoice, pickAuto } from '../shared/models'
 import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
 import { onNewLine, useFill } from './fill'
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
+import { ModelPicker } from './model-picker'
 import { useModelChoices } from './models'
+
+type ModelKey = 'reviewer' | 'manualReviewer' | 'agentModel'
 
 // The languages by their own names, as the panel's language list reads.
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ko: '한국어', ja: '日本語', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français' }
@@ -23,6 +26,7 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
   const state = useSettings(inboxSettings)
   const fill = useFill()
   const models = useModelChoices()
+  const [picking, setPicking] = useState<ModelKey>()
   const [draft, setDraft] = useState<Partial<Record<TextKey, string>>>({})
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: theme.colors.statusDanger }}>{state.error}</Text>
@@ -36,26 +40,35 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
     choices.map(value => ({ value: String(value), label: value === fallback ? m.auto.byDefault(label(value)) : label(value) }))
   const number = (key: 'refreshMinutes' | 'settleMinutes' | 'maxTurns') => (value: string) => apply(key)(Number(value))
   const flag = (key: 'autoReview' | 'verify' | 'large' | 'backlog' | 'directActions') => (value: boolean) => apply(key)(value)
-  // A model menu from what the daemon offers now, the default marked; a stored model it no longer offers stays listed as such.
-  const listed = models.data ?? []
-  const modelOptions = (choices: ModelChoice[], saved: string, fallback: string) => {
-    const options = choices.map(c => ({ value: c.value, label: c.value === fallback ? m.auto.byDefault(c.label) : c.label }))
-    return !saved || choices.some(c => c.value === saved) ? options : [{ value: saved, label: models.isLoading ? saved : t('settings.notOffered', { name: saved }) }, ...options]
-  }
-  // A thinking menu for the model picked, shown only when the model has levels; empty keeps the model's own.
-  const thinkingRow = (label: string, value: string, model: string, save: (thinking: string) => void) => {
-    const choice = listed.find(c => c.value === model)
-    if (!choice || choice.thinking.length === 0) return null
-    const own = choice.thinking.find(o => o.id === choice.defaultThinking)?.label
+  // Each model setting: which models it takes (with why not), what its auto stands for, and its thinking field.
+  const listed = models.data?.choices ?? []
+  const usage = models.data?.usage ?? {}
+  const kinds = {
+    reviewer: { thinking: 'reviewerThinking', allowed: (c: ModelChoice) => isClaude(c.provider), blocked: t('picker.onlyClaude'), why: t('picker.autoWhyReviewer') },
+    manualReviewer: { thinking: 'manualReviewerThinking', allowed: (c: ModelChoice) => c.lockable, blocked: t('picker.notLockable'), why: t('picker.autoWhyAny') },
+    agentModel: { thinking: 'agentThinking', allowed: () => true, blocked: '', why: t('picker.autoWhyAgent') },
+  } as const
+  // A model setting's row: what it runs on now, auto naming its pick, and Change opening the picker.
+  const modelRow = (key: ModelKey, label: string, hint: string) => {
+    const kind = kinds[key]
+    const auto = pickAuto(listed, usage, kind.allowed, ['claude'])
+    const value = v[key]
+    const choice = listed.find(c => c.value === value)
+    const level = choice?.thinking.find(o => o.id === v[kind.thinking])?.label
+    const now = isAuto(value) ? t('picker.autoName', { name: auto.choice?.label ?? '…' }) : choice ? [choice.label, level].filter(Boolean).join(' · ') : t('picker.missing', { name: value })
     return (
-      <SettingsSelect label={label} value={resolveThinking(value, choice)}
-        options={[{ value: '', label: own ? `${t('settings.thinkingDefault')} (${own})` : t('settings.thinkingDefault') }, ...choice.thinking.map(o => ({ value: o.id, label: o.label }))]}
-        onValueChange={save} />
+      <SettingsRow label={label} hint={hint}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${now}, ${t('picker.change')}`} onPress={() => setPicking(key)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border }}>
+          <Text style={{ color: !isAuto(value) && !choice && !models.isLoading ? theme.colors.statusWarning : theme.colors.foreground, fontSize: 13 }} numberOfLines={1}>{now}</Text>
+          <Icon name="ChevronRight" size={14} color={theme.colors.foregroundMuted} />
+        </Pressable>
+        <ModelPicker c={theme.colors} compact={false} title={label} open={picking === key} onClose={() => setPicking(undefined)} models={models.data} value={value} thinking={v[kind.thinking]}
+          allowed={kind.allowed} blocked={kind.blocked} autoWhy={kind.why} autoPick={auto.choice} skipped={auto.skipped}
+          onApply={(model, thinking) => void state.save({ ...v, [key]: model, [kind.thinking]: thinking }, state.revision)} />
+      </SettingsRow>
     )
   }
-  // A new model keeps the thinking level only where it offers it.
-  const pickModel = (model: 'reviewer' | 'agentModel', thinking: 'reviewerThinking' | 'agentThinking') => (value: string) =>
-    void state.save({ ...v, [model]: value, [thinking]: resolveThinking(v[thinking], listed.find(c => c.value === value)) }, state.revision)
   return (
     <>
       <SettingsSection title={t('settings.title')}>
@@ -109,16 +122,14 @@ export function InboxSettings({ theme }: PluginSurfaceProps) {
       <ButtonsSection />
       <SettingsSection title={t('settings.agentSection')}>
         <SettingsCard>
-          <SettingsSelect label={t('settings.agentModel')} hint={t('settings.agentModelHint')} value={v.agentModel}
-            options={[{ value: '', label: m.auto.byDefault(t('settings.agentLatest')) }, ...modelOptions(listed, v.agentModel, '')]} onValueChange={pickModel('agentModel', 'agentThinking')} />
-          {v.agentModel ? thinkingRow(t('settings.agentThinking'), v.agentThinking, v.agentModel, apply('agentThinking')) : null}
+          {modelRow('agentModel', t('settings.agentModel'), t('settings.agentModelHint'))}
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t('settings.auto')}>
         <SettingsCard>
           <SettingsSwitch label={t('settings.autoOn')} hint={t('settings.autoHint')} value={v.autoReview} onValueChange={flag('autoReview')} />
-          <SettingsSelect label={t('settings.reviewer')} hint={t('settings.reviewerHint')} value={v.reviewer} options={modelOptions(listed.filter(c => isClaude(c.provider)), v.reviewer, DEFAULT_CONFIG.reviewer)} onValueChange={pickModel('reviewer', 'reviewerThinking')} />
-          {thinkingRow(t('settings.reviewerThinking'), v.reviewerThinking, v.reviewer, apply('reviewerThinking'))}
+          {modelRow('reviewer', t('settings.reviewer'), t('settings.reviewerHint'))}
+          {modelRow('manualReviewer', t('picker.manualReviewer'), t('picker.manualReviewerHint'))}
           <SettingsSelect
             label={t('settings.daily')}
             hint={m.auto.settingHelp.autoReviewDaily}
