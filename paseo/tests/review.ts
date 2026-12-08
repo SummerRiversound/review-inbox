@@ -521,11 +521,71 @@ test('with Large PRs and Earlier requests off, such a card waits for a start by 
   assert.equal(runs.length, 1)
 })
 
+// A job I started by hand on head1 from the card, which approves All tools for that head.
+const approvedOn = (head = 'head1'): AutoReviewFile => ({ jobs: { 'o/r#1': { headSha: head, firstSeenAt: 0, manual: true, approvedHead: head } } })
+const toolsSeen = () => {
+  const seen: { tools: string; system: string }[] = []
+  const reviewer: Reviewer = async run => (seen.push({ tools: run.tools, system: run.system }), { answer: ANSWER })
+  return { seen, reviewer }
+}
+
+test('with All tools set, a review that starts by itself runs read-only: nobody approved running that head', async () => {
+  const { reviewer, seen } = toolsSeen()
+  const s = setup([item(1)], { tools: 'all' }, github().gh, reviewer)
+  await s.tick()
+  assert.equal(seen[0]!.tools, 'read')
+  assert.doesNotMatch(seen[0]!.system, /every tool of the person's own setup/)
+  assert.equal(s.auto().jobs['o/r#1']!.approvedHead, undefined)
+})
+
+test('a start, Try again or Review again from the card approves All tools for that head, and the run gets every tool', async () => {
+  const day = new Date(Date.parse('2026-11-10T09:00:00Z')).toDateString()
+  const starts: [AutoReviewFile, 'run' | 'review-again'][] = [
+    [{ jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, manual: true } } }, 'run'],
+    [{ day, jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status: 'failed', attempts: 2, error: 'boom' } } }, 'run'],
+    [{ jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status: 'stale', reviewId: 77, staleFrom: 'head0' } } }, 'review-again'],
+  ]
+  for (const [start, action] of starts) {
+    const { reviewer, seen } = toolsSeen()
+    // Review again starts from my pending review on the older commit, which it deletes.
+    const reviews: Record<number, object[]> = action === 'review-again' ? { 1: [{ id: 77, state: 'PENDING', commit_id: 'head0', login: 'me' }] } : {}
+    const s = setup([item(1)], { tools: 'all' }, github(reviews).gh, reviewer, start)
+    assert.equal((await s.act({ key: 'o/r#1', action, sha: 'head1' })).ok, true, action)
+    assert.equal(s.auto().jobs['o/r#1']!.approvedHead, 'head1')
+    await s.tick()
+    assert.equal(seen[0]?.tools, 'all', action)
+  }
+})
+
+test('an approval holds for its head only: new commits review read-only until started again', async () => {
+  const { reviewer, seen } = toolsSeen()
+  const s = setup([item(1, { headSha: 'head2' })], { tools: 'all' }, github({}, { 1: 'head2' }).gh, reviewer, approvedOn('head1'))
+  await s.tick()
+  assert.equal(seen[0]!.tools, 'read')
+})
+
+test('a run the daemon left goes again with the tools its head had: read-only unless a person approved that head', async () => {
+  for (const [approvedHead, tools] of [[undefined, 'read'], ['head1', 'all']] as const) {
+    const { reviewer, seen } = toolsSeen()
+    const left: AutoReviewFile = { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status: 'running', startedAt: 1, ...(approvedHead ? { approvedHead } : {}) } } }
+    const s = setup([item(1)], { tools: 'all' }, github().gh, reviewer, left)
+    await s.tick()
+    assert.equal(seen[0]!.tools, tools)
+  }
+})
+
+test('with Read only set, an approved head still runs read-only', async () => {
+  const { reviewer, seen } = toolsSeen()
+  const s = setup([item(1)], { tools: 'read' }, github().gh, reviewer, approvedOn())
+  await s.tick()
+  assert.equal(seen[0]!.tools, 'read')
+})
+
 test('the reviewer is started with the turns and tools set, and one that runs out of turns fails at once with the setting to raise', async () => {
   const { gh, created } = github()
   const seen: { tools: string; maxTurns: number; system: string; prompt: string }[] = []
   const reviewer: Reviewer = async run => (seen.push(run), { error: 'Reached maximum number of turns (60)', outOfTurns: true })
-  const s = setup([item(1)], { maxTurns: 60, tools: 'all' }, gh, reviewer)
+  const s = setup([item(1)], { maxTurns: 60, tools: 'all' }, gh, reviewer, approvedOn())
   await s.tick()
   await s.tick()
   assert.equal(seen.length, 1)
@@ -675,7 +735,7 @@ test('with the repository folder known, the reviewer reads a detached worktree a
     const seen: { prompt: string; folder: string; isThere: boolean; checkout?: string }[] = []
     let s: ReturnType<typeof setup>
     const reviewer: Reviewer = async run => (seen.push({ prompt: run.prompt, folder: run.folder, isThere: existsSync(join(run.folder, 'repo')), checkout: s.auto().jobs['o/r#1']!.checkout }), answer)
-    s = setup([item(1)], { tools, repoPaths: `o/r=${repo}, o/api=${repo}` }, gh, reviewer, undefined, git)
+    s = setup([item(1)], { tools, repoPaths: `o/r=${repo}, o/api=${repo}` }, gh, reviewer, tools === 'all' ? approvedOn() : undefined, git)
     await s.tick()
 
     const [run] = seen

@@ -110,6 +110,8 @@ type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'res
 const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, staleFrom: undefined, lock: undefined, checkout: undefined, elsewhere: undefined }
 // A run asked for by hand, as the drawer's runAuto asks: it skips the wait, the size limit and the daily limit for this head only, and starts afresh.
 const BY_HAND: Partial<AutoJob> = { ...IDLE, manual: true, attempts: 0, reviewId: undefined, prev: undefined }
+// All tools runs the PR's code under my own setup, so it needs a person's press on the card for this very head; any other run reads only.
+export const toolsFor = (config: InboxConfig, job: AutoJob, head: string): InboxConfig['tools'] => (config.tools === 'all' && job.approvedHead === head ? 'all' : 'read')
 // What a run holds outside its folder while it runs: my 👀 on the PR and the worktree in my checkout.
 type Held = Pick<AutoJob, 'lock' | 'checkout'>
 
@@ -405,7 +407,7 @@ export function createAutoReview(deps: ReviewDeps) {
 
     const stop = new AbortController()
     current = { key, head: item.headSha, stop }
-    const outcome = await run(config, item, job.prev, job.manual === true, stop.signal)
+    const outcome = await run({ ...config, tools: toolsFor(config, job, item.headSha) }, item, job.prev, job.manual === true, stop.signal)
       .catch((error: unknown): Outcome | undefined => {
         if (stop.signal.aborted) return undefined
         const attempts = (job.attempts ?? 0) + 1
@@ -441,7 +443,7 @@ export function createAutoReview(deps: ReviewDeps) {
       // Not a run already going or a review already there: only a waiting or failed job is asked for by hand.
       const next = await edit(config, file => {
         const job = file.jobs[key]
-        return job?.headSha === sha && (job.status === undefined || job.status === 'failed') ? { ...file, jobs: { ...file.jobs, [key]: { ...job, ...BY_HAND } } } : undefined
+        return job?.headSha === sha && (job.status === undefined || job.status === 'failed') ? { ...file, jobs: { ...file.jobs, [key]: { ...job, ...BY_HAND, approvedHead: sha } } } : undefined
       })
       return { ok: next !== undefined, message: '' }
     }
@@ -458,7 +460,7 @@ export function createAutoReview(deps: ReviewDeps) {
       if (checksHead(action) && (await deps.gh(headArgs(target), env)).trim() !== sha) return { ok: false, message: m.direct.newCommits }
       await deps.gh(writeArgs(action, target, ''), env)
       // My pending review is gone, posted or deleted: this head is not reviewed again, unless I asked for that.
-      await setJob(config, key, sha, action === 'review-again' ? BY_HAND : { ...IDLE, status: 'closed', reviewId: undefined, result: undefined })
+      await setJob(config, key, sha, action === 'review-again' ? { ...BY_HAND, approvedHead: sha } : { ...IDLE, status: 'closed', reviewId: undefined, result: undefined })
       return { ok: true, message: `${m.direct.done[action]} · ${item.repo} #${item.number}` }
     } catch (error) {
       return { ok: false, message: m.direct.failed(error instanceof Error ? error.message : String(error)) }

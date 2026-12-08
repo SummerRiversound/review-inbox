@@ -268,6 +268,8 @@ export const ko: Messages = {
     merge: "머지",
     confirm: { approve: "승인 확정", ready: "준비 완료 확정", 'update-branch': "업데이트 확정", 'post-comment': "게시 확정", 'post-approve': "게시 확정", 'post-changes': "게시 확정", 'discard': "버리기 확정", 'review-again': "다시 리뷰 확정" },
     cancel: "취소",
+    confirmRun: "리뷰 시작 확정",
+    allTools: (target, sha) => `모든 도구로 리뷰: ${target}, 커밋 ${sha} — 리뷰어가 이 코드를 내 권한으로 실행할 수 있습니다`,
     ask: { approve: (target, login) => `승인: ${target}, ${login} 계정 — (코멘트 없음)`, ready: (target, login) => `리뷰 준비 완료로 바꾸기: ${target}, ${login} 계정 — 코드 오너에게 리뷰 요청이 갑니다`, 'update-branch': (target, login) => `브랜치 업데이트: ${target}, ${login} 계정 — 기준 브랜치를 머지합니다`, 'post-comment': (target, login) => `자동 리뷰 게시: ${target}, ${login} 계정 — 코멘트로`, 'post-approve': (target, login) => `자동 리뷰 게시: ${target}, ${login} 계정 — 승인과 함께`, 'post-changes': (target, login) => `자동 리뷰 게시: ${target}, ${login} 계정 — 변경 요청과 함께`, 'discard': (target, login) => `임시 리뷰 삭제: ${target}, ${login} 계정 — 아직 아무도 보지 못했습니다`, 'review-again': (target, login) => `${target}에서 ${login} 계정의 예전 커밋용 임시 리뷰를 지우고 새 head를 리뷰합니다` },
     sending: "GitHub에 보내는 중…",
     done: { approve: "승인했습니다", ready: "리뷰 준비 완료로 바꿨습니다", 'update-branch': "브랜치를 업데이트했습니다", rerun: "실패한 작업을 다시 실행합니다", assign: "나에게 할당했습니다", 'post-comment': "게시했습니다", 'post-approve': "게시하고 승인했습니다", 'post-changes': "게시하고 변경을 요청했습니다", 'discard': "임시 리뷰를 지웠습니다", 'review-again': "새 리뷰를 요청했습니다" },

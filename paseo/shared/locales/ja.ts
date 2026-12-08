@@ -268,6 +268,8 @@ export const ja: Messages = {
     merge: "マージ",
     confirm: { approve: "承認を確定", ready: "準備完了を確定", 'update-branch': "更新を確定", 'post-comment': "投稿を確定", 'post-approve': "投稿を確定", 'post-changes': "投稿を確定", 'discard': "破棄を確定", 'review-again': "再レビューを確定" },
     cancel: "キャンセル",
+    confirmRun: "レビュー開始を確定",
+    allTools: (target, sha) => `すべてのツールでレビュー: ${target}、コミット ${sha} — レビュアーがこのコードをあなたの権限で実行できます`,
     ask: { approve: (target: string, login: string) => `承認: ${target}、${login} として — (コメントなし)`, ready: (target: string, login: string) => `レビュー準備完了にする: ${target}、${login} として — コードオーナーにレビュー依頼が届きます`, 'update-branch': (target: string, login: string) => `ブランチを更新: ${target}、${login} として — ベースブランチをマージします`, 'post-comment': (target: string, login: string) => `自動レビューを投稿: ${target}、${login} として — コメントで`, 'post-approve': (target: string, login: string) => `自動レビューを投稿: ${target}、${login} として — 承認つき`, 'post-changes': (target: string, login: string) => `自動レビューを投稿: ${target}、${login} として — 変更依頼つき`, 'discard': (target: string, login: string) => `保留中のレビューを削除: ${target}、${login} として — まだ誰も見ていません`, 'review-again': (target: string, login: string) => `${target} の ${login} の古いコミット向け保留中レビューを削除し、新しい head をレビューします` },
     sending: "GitHub に送信中…",
     done: { approve: "承認しました", ready: "レビュー準備完了にしました", 'update-branch': "ブランチを更新しました", rerun: "失敗したジョブを再実行しています", assign: "自分に割り当てました", 'post-comment': "投稿しました", 'post-approve': "投稿して承認しました", 'post-changes': "投稿して変更を依頼しました", 'discard': "保留中のレビューを削除しました", 'review-again': "新しいレビューを依頼しました" },

@@ -268,6 +268,8 @@ export const zhTW: Messages = {
     merge: "合併",
     confirm: { approve: "確認核准", ready: "確認可審查", 'update-branch': "確認更新分支", 'post-comment': "確認發布", 'post-approve': "確認發布", 'post-changes': "確認發布", 'discard': "確認捨棄", 'review-again': "確認重新審查" },
     cancel: "取消",
+    confirmRun: "確認開始審查",
+    allTools: (target, sha) => `用全部工具審查：${target}，提交 ${sha} — 審查者可以用你的權限執行這段程式碼`,
     ask: { approve: (target, login) => `核准 ${target}，身分 ${login} —（無留言）`, ready: (target, login) => `將 ${target} 標記為可審查，身分 ${login} — 會請程式碼擁有者審查`, 'update-branch': (target, login) => `更新 ${target} 的分支，身分 ${login} — 合併基礎分支`, 'post-comment': (target, login) => `發布 ${target} 的自動審查，身分 ${login} — 以留言`, 'post-approve': (target, login) => `發布 ${target} 的自動審查，身分 ${login} — 並核准`, 'post-changes': (target, login) => `發布 ${target} 的自動審查，身分 ${login} — 並要求變更`, 'discard': (target, login) => `刪除 ${target} 上 ${login} 的待送出審查 — 還沒有人看過`, 'review-again': (target, login) => `刪除 ${target} 上 ${login} 針對舊提交的待送出審查，並審查新的 head` },
     sending: "正在傳送到 GitHub…",
     done: { approve: "已核准", ready: "已標記為可審查", 'update-branch': "分支已更新", rerun: "正在重新執行失敗的工作", assign: "已指派給您", 'post-comment': "已發布", 'post-approve': "已發布並核准", 'post-changes': "已發布並要求變更", 'discard': "已刪除待送出審查", 'review-again': "已要求新的審查" },
