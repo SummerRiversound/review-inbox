@@ -91,6 +91,7 @@ export function launchConfig(tools: 'read' | 'all', maxTurns: number) {
 // Claude Code ends a run past --max-turns with this error, which Paseo passes on as the turn's.
 const OUT_OF_TURNS = /Reached maximum number of turns \(\d+\)/
 
+export const notOffered = (provider: string) => `${provider} is not among the models the daemon offers now; pick another reviewer in the auto review settings`
 // Another provider cannot be held to the run folder before its tools run, so auto review refuses it.
 export const ONLY_CLAUDE = 'auto review runs only on a Claude model in Paseo, where its tools can be held to the run folder; pick one in the auto review settings'
 
@@ -103,13 +104,19 @@ export const paseoReviewer =
     if (api === undefined) return { error: 'Paseo is not connected yet' }
     if (run.provider !== 'claude' && !run.provider.startsWith('claude/')) return { error: ONLY_CLAUDE }
     if (run.signal.aborted) return { error: STOPPED }
+    // A model the daemon no longer offers is said as such, rather than as whatever the provider says when it is asked for one.
+    const [provider = '', model = ''] = [run.provider.slice(0, run.provider.indexOf('/')), run.provider.slice(run.provider.indexOf('/') + 1)]
+    const offered = await Promise.resolve()
+      .then(() => api.providers.listModels(provider))
+      .then(r => r.models?.map(m => m.id), () => undefined)
+    if (offered && offered.length > 0 && !offered.includes(model)) return { error: notOffered(run.provider) }
     const stopped = new Promise<'stopped'>(resolve => run.signal.addEventListener('abort', () => resolve('stopped'), { once: true }))
     const name = basename(run.folder)
     const slot: Waiting = { check: run.check }
     waiting.set(name, slot)
     try {
       const agent = await api.agents.create({
-        config: { provider: run.provider, systemPrompt: run.system, ...launchConfig(run.tools, run.maxTurns) },
+        config: { provider: run.provider, ...(run.thinking ? { thinkingOptionId: run.thinking } : {}), systemPrompt: run.system, ...launchConfig(run.tools, run.maxTurns) },
         cwd: run.folder,
         title: run.title,
         prompt: run.prompt,
