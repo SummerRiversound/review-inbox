@@ -1243,6 +1243,19 @@ export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId
   )
 }
 
+// A request the settings screen relayed, put into the agent on screen or a new one once there is somewhere to put it (the home folder
+// is read a moment after the screen opens), and only once: reopening the screen with the same params does not ask again.
+const relayed = new Set<string>()
+function Relayed({ ask, at }: { ask: string; at: string }) {
+  const { goesTo, fill } = useFillTo()
+  useEffect(() => {
+    if (goesTo.kind === 'none' || relayed.has(at)) return
+    relayed.add(at)
+    fill(d => onNewLine(d, ask))
+  }, [at, goesTo.kind])
+  return null
+}
+
 // The left menu's full screen: the desk on a wide window, the panel's folding list on a phone or a narrow one.
 export function InboxScreen({ theme, layout, params, openSettings, host, navigation }: PluginScreenProps & { openSettings?: () => void }) {
   const [state, setState] = useState<TabState>(START)
@@ -1271,6 +1284,7 @@ export function InboxScreen({ theme, layout, params, openSettings, host, navigat
   const opener = useOpener(navigation)
   return (
     <OpenerContext.Provider value={opener}>
+      {params.ask && params.at ? <Relayed ask={params.ask} at={params.at} /> : null}
       <Inbox theme={theme} layout={layout} state={state} setState={setState} search={search} openSettings={openSettings} flash={flash} hostId={host.id} {...(layout.compact ? {} : { desk: props })} />
     </OpenerContext.Provider>
   )
