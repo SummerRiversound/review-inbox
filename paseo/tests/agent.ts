@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { allows, codexMcpOverrides, LOCKED, notOffered, paseoReviewer, reviewTools, submitTool, UNSUPPORTED } from '../server/agent'
+import { allows, codexMcpOverrides, LOCKED, paseoReviewer, reviewTools, submitTool, UNSUPPORTED } from '../server/agent'
 import { SUBMIT_TOOL } from '../shared/autoreview'
 
 test('the reviewer may answer, load a skill and read its run folder, and nothing outside it or else', () => {
@@ -18,16 +18,13 @@ test('the reviewer may answer, load a skill and read its run folder, and nothing
 })
 
 // A Paseo API whose one agent runs `turn` when waited on, and keeps what it was created with and answered.
-function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = [], offered?: string[], modes: { id: string }[] = []) {
+function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = [], modes: { id: string }[] = []) {
   const created: { config: { provider: string; thinkingOptionId?: string; modeId?: string; mcpServers?: Record<string, unknown>; options?: { disallowedTools?: string[]; extraArgs?: Record<string, string | null> } }; cwd: string }[] = []
   const answered: [string, string][] = []
   const archived: string[] = []
   let pending = permissions
   const api = {
-    providers: {
-      ...(offered ? { listModels: async () => ({ models: offered.map(id => ({ id, label: id })) }) } : {}),
-      listModes: async () => ({ modes }),
-    },
+    providers: { listModes: async () => ({ modes }) },
     agents: {
       create: async (options: (typeof created)[number]) => {
         created.push(options)
@@ -136,14 +133,11 @@ test('a review stopped while its agent reads archives the agent at once and give
   assert.equal(later.created.length, 0)
 })
 
-test('the reviewer starts on its model at the thinking level set, and a model the daemon no longer offers is refused by name', async () => {
-  const { paseo, created } = fakePaseo(() => undefined, [], ['claude-sonnet-5-5'])
+test('the reviewer starts on its model at the thinking level set', async () => {
+  const { paseo, created } = fakePaseo(() => undefined)
   await paseoReviewer(paseo)({ ...RUN, thinking: 'high', check: () => undefined })
   assert.equal(created[0]!.config.provider, 'claude/claude-sonnet-5-5')
   assert.equal(created[0]!.config.thinkingOptionId, 'high')
-  const gone = fakePaseo(() => undefined, [], ['claude-opus-5-5'])
-  assert.deepEqual(await paseoReviewer(gone.paseo)({ ...RUN, check: () => undefined }), { error: notOffered('claude/claude-sonnet-5-5') })
-  assert.equal(gone.created.length, 0)
 })
 
 const CODEX_TOML = '[mcp_servers.github]\nurl = "https://api.example.com/mcp"\n\n[mcp_servers."notion"]\ncommand = "npx"\n'
@@ -176,10 +170,10 @@ test('a Codex reviewer runs in a read-only sandbox with no approvals, web search
 
 test('a provider that extends Codex is held the same way, and one that cannot be held to reading is refused', async () => {
   const codexModes = [{ id: 'auto' }, { id: 'auto-review' }, { id: 'full-access' }]
-  const custom = fakePaseo(() => undefined, [], undefined, codexModes)
+  const custom = fakePaseo(() => undefined, [], codexModes)
   await paseoReviewer(custom.paseo, async () => null)({ ...RUN, provider: 'my-codex/gpt-5.5', check: () => undefined })
   assert.equal((custom.created[0]!.config.options as { sandbox_mode?: string }).sandbox_mode, 'read-only')
-  const other = fakePaseo(() => undefined, [], undefined, [{ id: 'build' }])
+  const other = fakePaseo(() => undefined, [], [{ id: 'build' }])
   assert.deepEqual(await paseoReviewer(other.paseo)({ ...RUN, provider: 'opencode/x', check: () => undefined }), { error: UNSUPPORTED })
   assert.equal(other.created.length, 0)
 })

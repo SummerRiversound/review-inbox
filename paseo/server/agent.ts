@@ -126,7 +126,6 @@ export function codexLaunch(tools: 'read' | 'all', configToml: string | null) {
 // Claude Code ends a run past --max-turns with this error, which Paseo passes on as the turn's.
 const OUT_OF_TURNS = /Reached maximum number of turns \(\d+\)/
 
-export const notOffered = (provider: string) => `${provider} is not among the models the daemon offers now; pick another reviewer in the auto review settings`
 // Another provider cannot be held to reading before its tools run, so auto review refuses it.
 export const UNSUPPORTED = 'auto review runs only on Claude or Codex, whose reviewer can be held to reading; pick one in the auto review settings'
 
@@ -137,17 +136,12 @@ export const paseoReviewer =
   async run => {
     const api = paseo()
     if (api === undefined) return { error: 'Paseo is not connected yet' }
-    const [provider = '', model = ''] = [run.provider.slice(0, run.provider.indexOf('/')), run.provider.slice(run.provider.indexOf('/') + 1)]
+    const provider = run.provider.slice(0, run.provider.indexOf('/'))
     // A provider that extends Codex is known by Codex's modes.
     const modes = isClaude(provider) ? undefined : await Promise.resolve().then(() => api.providers.listModes(provider)).then(r => r.modes, () => undefined)
     const codex = !isClaude(provider) && isCodexFamily(provider, modes)
     if (!isClaude(provider) && !codex) return { error: UNSUPPORTED }
     if (run.signal.aborted) return { error: STOPPED }
-    // A model the daemon no longer offers is said as such, rather than as whatever the provider says when it is asked for one.
-    const offered = await Promise.resolve()
-      .then(() => api.providers.listModels(provider))
-      .then(r => r.models?.map(m => m.id), () => undefined)
-    if (offered && offered.length > 0 && !offered.includes(model)) return { error: notOffered(run.provider) }
     const stopped = new Promise<'stopped'>(resolve => run.signal.addEventListener('abort', () => resolve('stopped'), { once: true }))
     const name = basename(run.folder)
     const slot: Waiting = { check: run.check }

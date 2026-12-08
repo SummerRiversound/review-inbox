@@ -1,4 +1,5 @@
 import { AUTO_SETTINGS, type AutoSettingKey } from './autoreview'
+import { AUTO } from './models'
 import { type InboxConfig, inboxSettings, REVIEWERS } from './settings'
 
 // The drawer's two settings tools, as the person's agents get them in Paseo, and as the setup request names them.
@@ -25,7 +26,8 @@ export const SETUP_FIELDS = Object.keys(DRAWER_KEY) as SetupField[]
 
 const drawer = (field: SetupField) => AUTO_SETTINGS.find(s => s.key === DRAWER_KEY[field])!
 // What each takes, in the drawer's words and choices: the settings screen offers the same.
-const takesOf = (field: SetupField) => drawer(field).takes
+// The reviewer also takes auto, the plugin's own: a Claude default with usage left.
+const takesOf = (field: SetupField) => (field === 'reviewer' ? `${AUTO} | ${drawer(field).takes}` : drawer(field).takes)
 const choicesOf = (field: SetupField) => (takesOf(field).includes(' | ') ? takesOf(field).split(' | ') : undefined)
 
 // A setting's value as the tools say it and take it back; the reviewer by the drawer's name for it.
@@ -58,7 +60,7 @@ export function applySetting(values: InboxConfig, setting: string, raw: string):
   const choices = choicesOf(field)
   if (choices && !choices.includes(text)) return { refused: `${field} takes ${takesOf(field)}` }
   const value = ((): unknown => {
-    if (field === 'reviewer') return REVIEWERS[text as keyof typeof REVIEWERS]
+    if (field === 'reviewer') return text === AUTO ? AUTO : REVIEWERS[text as keyof typeof REVIEWERS]
     if (text === 'unlimited') return null
     if (NUMBERS.includes(field)) return Number(text)
     if (choices?.length === 2 && choices[0] === 'on') return text === 'on'

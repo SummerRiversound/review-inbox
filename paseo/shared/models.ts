@@ -5,6 +5,7 @@ export type ProviderEntry = { provider: string; label?: string; enabled?: boolea
 export type ProviderModel = {
   id: string
   label: string
+  description?: string
   isSelectable?: boolean
   isDefault?: boolean
   thinkingOptions?: { id: string; label: string }[]
@@ -15,11 +16,15 @@ export type ModelChoice = {
   value: string
   provider: string
   label: string
+  // The model's own name and its provider's, and the provider's one line on it, for the model picker.
+  model: string
+  providerLabel: string
+  description?: string
   isDefault: boolean
   thinking: { id: string; label: string }[]
   defaultThinking?: string
-  // Whether auto review can run on it: a provider whose reviewer can be held to reading.
-  autoReview: boolean
+  // Whether a reviewer on it can be held to reading: Claude to the run folder, Codex to a read-only sandbox.
+  lockable: boolean
 }
 
 // Auto review runs with nobody to answer, so its reviewer runs only where it can be held to reading before a tool runs:
@@ -42,9 +47,12 @@ export function modelChoices(entries: readonly ProviderEntry[], models: Readonly
           value: `${e.provider}/${model.id}`,
           provider: e.provider,
           label: `${e.label ?? e.provider} · ${model.label}`,
+          model: model.label,
+          providerLabel: e.label ?? e.provider,
+          ...(model.description ? { description: model.description } : {}),
           isDefault: model.isDefault === true,
           thinking: model.thinkingOptions ?? [],
-          autoReview: canAutoReview(e.provider, e.modes),
+          lockable: canAutoReview(e.provider, e.modes),
           ...(model.defaultThinkingOptionId ? { defaultThinking: model.defaultThinkingOptionId } : {}),
         }))
         .sort((a, b) => Number(b.isDefault) - Number(a.isDefault)),
@@ -58,14 +66,54 @@ export const resolveThinking = (saved: string, choice: ModelChoice | undefined) 
 export type AgentModel = { provider: string; model: string | null; thinkingOptionId?: string | null; currentModeId?: string | null }
 export type AgentLaunch = { provider: string; thinkingOptionId?: string; modeId?: string }
 
-// What a new agent for a request starts on: the model the settings name, else my latest agent's model, thinking and mode,
-// else the reviewer's model when I have no agent yet or the latest one names no model (Paseo starts an agent only on a provider/model).
-export function launchFor(set: { model: string; thinking: string }, latest: AgentModel | undefined, reviewer: string): AgentLaunch {
-  if (set.model) return { provider: set.model, ...(set.thinking ? { thinkingOptionId: set.thinking } : {}) }
-  if (!latest?.model) return { provider: reviewer }
+// What a new agent for a request starts on: the model the settings name, else (auto) my latest agent's model, thinking and mode,
+// else `fallback`, auto's pick, when I have no agent yet or the latest one names no model (Paseo starts an agent only on a provider/model).
+export function launchFor(set: { model: string; thinking: string }, latest: AgentModel | undefined, fallback: string): AgentLaunch {
+  if (!isAuto(set.model)) return { provider: set.model, ...(set.thinking ? { thinkingOptionId: set.thinking } : {}) }
+  if (!latest?.model) return { provider: fallback }
   return {
     provider: `${latest.provider}/${latest.model}`,
     ...(latest.thinkingOptionId ? { thinkingOptionId: latest.thinkingOptionId } : {}),
     ...(latest.currentModeId ? { modeId: latest.currentModeId } : {}),
   }
 }
+
+// A setting's value that leaves the choice to the inbox; an empty one, as older settings stored it, means the same.
+export const AUTO = 'auto'
+export const isAuto = (value: string) => value === AUTO || value === ''
+
+// A provider's usage windows as Paseo reports them; one at 5% or less left, or marked danger, is out for now.
+export type UsageWindow = { remainingPct?: number | null; tone?: string }
+export type Usage = Readonly<Record<string, readonly UsageWindow[]>>
+const LOW_PCT = 5
+export const isExhausted = (windows: readonly UsageWindow[] | undefined) =>
+  (windows ?? []).some(w => w.tone === 'danger' || (typeof w.remainingPct === 'number' && w.remainingPct <= LOW_PCT))
+
+// What `auto` stands for: the default model of the first provider in `prefer`, then of any other, among the models `allowed` takes,
+// passing over a provider whose usage ran out while another has some left. `skipped` names the providers passed over for usage.
+export function pickAuto(choices: readonly ModelChoice[], usage: Usage, allowed: (choice: ModelChoice) => boolean, prefer: readonly string[] = []) {
+  const ok = choices.filter(allowed)
+  const fresh = ok.filter(c => !isExhausted(usage[c.provider]))
+  const pool = fresh.length > 0 ? fresh : ok
+  const skipped = [...new Set(ok.filter(c => !pool.includes(c)).map(c => c.provider))]
+  for (const provider of [...prefer, ...new Set(pool.map(c => c.provider))]) {
+    const choice = pool.find(c => c.provider === provider && c.isDefault) ?? pool.find(c => c.provider === provider)
+    if (choice) return { choice, skipped }
+  }
+  return { choice: undefined, skipped }
+}
+
+// A model setting as it stands now: `auto` picked afresh; a model set by name only while it is offered and allowed, else nothing,
+// so the caller says it cannot start rather than starting on a model nobody chose.
+export function resolvePick(saved: string, choices: readonly ModelChoice[], usage: Usage, allowed: (choice: ModelChoice) => boolean, prefer: readonly string[] = []) {
+  if (isAuto(saved)) return { ...pickAuto(choices, usage, allowed, prefer), auto: true }
+  const choice = choices.find(c => c.value === saved && allowed(c))
+  return { choice, skipped: [] as string[], auto: false }
+}
+
+// Providers the picker shows greyed, with why: turned off, or not ready (not installed, signed out, failing).
+export type ProviderNote = { provider: string; label: string; why: 'off' | 'not-ready'; error?: string }
+export const providerNotes = (entries: readonly (ProviderEntry & { error?: string })[]): ProviderNote[] =>
+  entries
+    .filter(e => e.enabled === false || e.status !== 'ready')
+    .map(e => ({ provider: e.provider, label: e.label ?? e.provider, why: e.enabled === false ? 'off' : 'not-ready', ...(e.error ? { error: e.error } : {}) }))

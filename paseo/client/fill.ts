@@ -2,7 +2,9 @@ import { type PluginClientContext, type PluginComposer, useComposers, usePaseo, 
 import { useToast } from '@getpaseo/plugin/client/ui'
 import { createContext, useContext } from 'react'
 import { openFolder, shortPath } from '../shared/link'
-import { launchFor } from '../shared/models'
+import { launchFor, pickAuto } from '../shared/models'
+import { REVIEWERS } from '../shared/settings'
+import { useModelChoices } from './models'
 import { DEFAULT_CONFIG, inboxSettings } from '../shared/settings'
 import { useInbox } from './inbox'
 import { useMessages } from './messages'
@@ -46,6 +48,7 @@ export function useFillTo(to: FillTo = { focused: true }) {
   const opener = useContext(OpenerContext)
   const settings = useSettings(inboxSettings)
   const home = useInbox().data?.home ?? ''
+  const models = useModelChoices()
   const [composer] = useComposers('folder' in to ? { agentId: '' } : to)
   const folder = openFolder('folder' in to ? to.folder : undefined, opener?.folder, home)
   const open = async (add: (draft: string) => string) => {
@@ -55,7 +58,9 @@ export function useFillTo(to: FillTo = { focused: true }) {
       const v = settings.status === 'ready' ? settings.values : DEFAULT_CONFIG
       // Set to follow my latest agent: the one I touched last, the inbox's own background reviewers left out by the list.
       const latest = v.agentModel ? undefined : (await paseo.agents.list({ sort: [{ key: 'updated_at', direction: 'desc' }], page: { limit: 1 } })).entries[0]?.agent
-      const agent = await paseo.agents.create({ config: launchFor({ model: v.agentModel, thinking: v.agentThinking }, latest, v.reviewer), cwd: folder })
+      // With no latest agent to follow, auto's pick: a provider default with usage left, Claude first; Sonnet before the models are read.
+      const fallback = (models.data && pickAuto(models.data.choices, models.data.usage, () => true, ['claude']).choice?.value) ?? REVIEWERS.sonnet
+      const agent = await paseo.agents.create({ config: launchFor({ model: v.agentModel, thinking: v.agentThinking }, latest, fallback), cwd: folder })
       opener.show(agent.id)
       for (let n = 0; n < TRIES; n++) {
         if (fillComposer(composersOf?.({ agentId: agent.id })[0], add)) return toast.show(t('agentOpened', { path }))

@@ -51,7 +51,7 @@ import {
   trackHeads,
   verifierPrompt,
 } from '../shared/autoreview'
-import { isClaude } from '../shared/models'
+import { isAuto, isClaude } from '../shared/models'
 import { type AutoAction, autoPost, checksHead, headArgs, writeArgs } from '../shared/direct'
 import type { Gh } from '../shared/fetch'
 import { type Language, MESSAGES } from '../shared/i18n'
@@ -88,6 +88,9 @@ export type ReviewDeps = {
   saveAuto: (config: InboxConfig, file: AutoReviewFile) => Promise<void>
   runsDir: string
   reviewer: Reviewer
+  // The provider/model a review runs on, from the reviewer setting it asks for, as it stands now; throws why none can run.
+  // `approved`: a person started this review from the card for its head.
+  pickModel: (wanted: string, approved: boolean) => Promise<string>
   // The folder of a skill the settings name, or undefined when it is not installed.
   skill: (name: string) => Promise<string | undefined>
   now: () => number
@@ -230,7 +233,7 @@ export function createAutoReview(deps: ReviewDeps) {
     return { status: 'done', reviewId: Number(id.trim()), contentKey: contentKey(files), carriedFrom: prev.headSha, prev: undefined, ...(prev.result ? { result: prev.result } : {}) }
   }
 
-  const run = async (config: InboxConfig, item: InboxItem, prev: AutoJob['prev'], isManual: boolean, signal: AbortSignal): Promise<Outcome> => {
+  const run = async (config: InboxConfig, item: InboxItem, prev: AutoJob['prev'], isManual: boolean, approved: boolean, signal: AbortSignal): Promise<Outcome> => {
     const m = MESSAGES[deps.language(config)]
     const key = itemKey(item)
     const head = item.headSha
@@ -331,14 +334,18 @@ export function createAutoReview(deps: ReviewDeps) {
         )
       ).filter((path): path is string => Boolean(path))
       const skills = copied.length > 0 ? `Before you review, read and follow these skills, copied into the run folder: ${copied.join(', ')}.` : ''
+      // A review I started from the card runs on the model for those; auto keeps the picked model's own thinking level.
+      const asked = approved ? config.manualReviewer : config.reviewer
+      const provider = await deps.pickModel(asked, approved)
+      const thinking = isAuto(asked) ? '' : approved ? config.manualReviewerThinking : config.reviewerThinking
       const ask = async (prompt: string, title: string): Promise<AutoResult> => {
         const out = await deps.reviewer({
           folder,
-          system: reviewerRules(rulesFor(config.reviewer, config.tools)),
+          system: reviewerRules(rulesFor(provider, config.tools)),
           prompt: [runFolderFirst(folder, config.tools), prompt, skills].filter(Boolean).join('\n'),
           title,
-          provider: config.reviewer,
-          thinking: config.reviewerThinking,
+          provider,
+          thinking,
           tools: config.tools,
           maxTurns: config.maxTurns,
           check,
@@ -416,7 +423,7 @@ export function createAutoReview(deps: ReviewDeps) {
 
     const stop = new AbortController()
     current = { key, head: item.headSha, stop }
-    const outcome = await run({ ...config, tools: toolsFor(config, job, item.headSha) }, item, job.prev, job.manual === true, stop.signal)
+    const outcome = await run({ ...config, tools: toolsFor(config, job, item.headSha) }, item, job.prev, job.manual === true, job.approvedHead === item.headSha, stop.signal)
       .catch((error: unknown): Outcome | undefined => {
         if (stop.signal.aborted) return undefined
         const attempts = (job.attempts ?? 0) + 1

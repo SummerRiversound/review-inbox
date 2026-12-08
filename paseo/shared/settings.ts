@@ -1,6 +1,7 @@
 import { defineSettings } from '@getpaseo/plugin'
 import { z } from 'zod'
 import { LANGUAGES } from './i18n'
+import { AUTO } from './models'
 
 // The drawer's fixed choices. A stored value that is not one of them reads as the default, as the drawer's /config only offers these.
 export const REFRESH_CHOICES = [5, 10, 15, 30, 60] as const
@@ -31,13 +32,16 @@ export const inboxSettings = defineSettings({
     // The mod's language: what summaries, the review style and auto reviews are written in; auto follows Claude Code's language, then the locale.
     language: oneOf(LANGUAGE_CHOICES, 'auto'),
     autoReview: z.boolean().default(false),
-    // The auto reviewer as Paseo's provider/model: a Claude or Codex model the daemon offers, the drawer's sonnet or opus among them.
-    // The settings list only those; the reviewer refuses any other provider by name when a review starts.
-    reviewer: z.string().regex(/^[^/]+\/.+/).catch(REVIEWERS.sonnet),
-    // The reviewer's thinking level, one its model offers; empty keeps the model's own.
+    // The reviewer of a review that starts by itself, as Paseo's provider/model, a Claude model, or auto: a Claude default with usage left.
+    // A model it does not offer is refused by name when a review starts.
+    reviewer: z.string().regex(/^(auto|[^/]+\/.+)$/).catch(AUTO),
+    // Its thinking level, one its model offers; empty keeps the model's own, and auto always does.
     reviewerThinking: z.string().default(''),
-    // The agent opened for a request no open agent can take, as provider/model; empty starts it as my latest agent runs.
-    agentModel: z.string().default(''),
+    // The reviewer of a review I started from the card for its head: any model that can be held to reading, Codex too, or auto.
+    manualReviewer: z.string().regex(/^(auto|[^/]+\/.+)$/).catch(AUTO),
+    manualReviewerThinking: z.string().default(''),
+    // The agent opened for a request no open agent can take, as provider/model; auto (or empty) starts it as my latest agent runs.
+    agentModel: z.string().default(AUTO),
     agentThinking: z.string().default(''),
     // Reviews started a day; null has no limit.
     daily: oneOf<number | null>(DAILY_CHOICES, 5),

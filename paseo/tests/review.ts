@@ -76,6 +76,8 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
     saveAuto: async (_, file) => void (auto = structuredClone(file)),
     runsDir,
     reviewer,
+    // As the daemon would answer with Claude ready: auto is Claude's default, a model set by name stands.
+    pickModel: async wanted => (wanted === 'auto' || wanted === '' ? 'claude/claude-sonnet-5-5' : wanted),
     skill: async name => (name === 'review-playbook' ? playbook : undefined),
     now: () => now,
     language: () => 'en',
@@ -881,17 +883,28 @@ test('Check all takes the posted reviews it showed out of Auto review done, and 
   assert.equal('posted' in s.auto(), false)
 })
 
-test('a reviewer on Codex is told to answer in its last message, read-only unless its head was approved for All tools', async () => {
-  for (const [start, tools, access] of [[undefined, 'read', /read-only sandbox/], [approvedOn(), 'all', /every tool of the person's own setup/]] as const) {
-    const seen: { system: string; tools: string; provider: string }[] = []
-    const reviewer: Reviewer = async run => (seen.push(run), { answer: ANSWER })
-    const s = setup([item(1)], { reviewer: 'codex/gpt-5.5', tools: 'all' }, github().gh, reviewer, start)
-    await s.tick()
-    assert.equal(seen[0]!.provider, 'codex/gpt-5.5')
-    assert.equal(seen[0]!.tools, tools)
-    assert.match(seen[0]!.system, access)
-    assert.match(seen[0]!.system, /Reply with one JSON object and nothing else/)
-    assert.doesNotMatch(seen[0]!.system, new RegExp(SUBMIT_TOOL))
-    assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+test('a review I started from the card runs on the model set for those, Codex too, answering in its last message; one that starts by itself runs on the auto reviewer', async () => {
+  const runs: { system: string; tools: string; provider: string; thinking: string }[] = []
+  const reviewer: Reviewer = async run => (runs.push(run), { answer: ANSWER })
+  const config = { reviewer: 'claude/claude-opus-5-5', reviewerThinking: 'high', manualReviewer: 'codex/gpt-5.5', manualReviewerThinking: 'low' }
+  for (const tools of ['read', 'all'] as const) await setup([item(1)], { ...config, tools }, github().gh, reviewer, approvedOn()).tick()
+  await setup([item(1)], { ...config, tools: 'all' }, github().gh, reviewer).tick()
+  assert.deepEqual(runs.map(r => [r.provider, r.thinking, r.tools]), [['codex/gpt-5.5', 'low', 'read'], ['codex/gpt-5.5', 'low', 'all'], ['claude/claude-opus-5-5', 'high', 'read']])
+  assert.match(runs[0]!.system, /read-only sandbox/)
+  assert.match(runs[1]!.system, /every tool of the person's own setup/)
+  for (const run of runs.slice(0, 2)) {
+    assert.match(run.system, /Reply with one JSON object and nothing else/)
+    assert.doesNotMatch(run.system, new RegExp(SUBMIT_TOOL))
   }
+  assert.match(runs[2]!.system, new RegExp(SUBMIT_TOOL))
+})
+
+test("auto keeps the picked model's own thinking level, and a reviewer that cannot be picked fails the job with why", async () => {
+  const runs: { provider: string; thinking: string }[] = []
+  const reviewer: Reviewer = async run => (runs.push(run), { answer: ANSWER })
+  await setup([item(1)], { reviewer: 'auto', reviewerThinking: 'high' }, github().gh, reviewer).tick()
+  assert.deepEqual(runs, [{ ...runs[0]!, provider: 'claude/claude-sonnet-5-5', thinking: '' }])
+  const s = setup([item(1)], {}, github().gh, reviewer, undefined, undefined, { pickModel: async () => { throw new Error('no model the reviewer can run on is offered now') } })
+  await s.tick()
+  assert.equal(s.auto().jobs['o/r#1']!.error, 'no model the reviewer can run on is offered now')
 })

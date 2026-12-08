@@ -27,8 +27,8 @@ import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, us
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
 import { Menu } from './menu'
-import { useModelChoices } from './models'
-import type { ModelChoice } from '../shared/models'
+import { type Models, useModelChoices } from './models'
+import { AUTO, isAuto, isClaude, pickAuto } from '../shared/models'
 
 const TABS = ['review', 'work', 'browse'] as const
 // `here`: This repo is chosen over All, while the tabs mix repositories. `sort`: the drawer's ⇅ order, kept as long as the drawer keeps it,
@@ -364,7 +364,12 @@ function Group({ s, c, title, folded, onFold, children }: { s: Styles; c: Plugin
 // option it runs with, the settings and Set up with Claude. Turning it on asks first, as it spends tokens and shows on others' pull
 // requests; the first time ever, the settings open after.
 // A model by the name its provider gives it, else by its id.
-const nameOf = (choices: readonly ModelChoice[] | undefined, value: string) => choices?.find(c => c.value === value)?.label ?? value.split('/').pop() ?? value
+// A model setting by the name its provider gives the model; auto as what it picks now, for a review that starts by itself, on Claude.
+const nameOf = (models: Models | undefined, value: string, autoName: (name: string) => string) => {
+  if (!isAuto(value)) return models?.choices.find(c => c.value === value)?.label ?? value.split('/').pop() ?? value
+  const picked = models && pickAuto(models.choices, models.usage, c => isClaude(c.provider), ['claude']).choice
+  return autoName(picked?.label ?? '…')
+}
 
 function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginTheme['colors']; view: InboxView; names: SeverityNames; openSettings?: () => void }) {
   const { m, t } = useMessages()
@@ -373,7 +378,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
   const fill = useFill()
   const setup = useAutoSetup()
   const models = useModelChoices()
-  const modelName = (value: string) => nameOf(models.data, value)
+  const modelName = (value: string) => nameOf(models.data, value, name => t('picker.autoName', { name }))
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState<number>()
   useEffect(() => {
@@ -951,8 +956,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     </Press>
   )
   // The model a new agent would start on, as the settings name it.
-  const agentModel = settings.status === 'ready' ? settings.values.agentModel : ''
-  const agentModelName = agentModel ? (models.data?.find(choice => choice.value === agentModel)?.label ?? agentModel) : t('settings.agentLatest')
+  const agentModel = settings.status === 'ready' ? settings.values.agentModel : AUTO
+  const agentModelName = isAuto(agentModel) ? t('settings.agentLatest') : (models.data?.choices.find(choice => choice.value === agentModel)?.label ?? agentModel)
   const bulkConfirm = <BulkConfirm s={s} c={c} ask={ask} goesTo={focused.goesTo} model={agentModelName} onClose={() => setAsk(undefined)} onConfirm={() => (ask ? focused.fill(ask.add) : undefined, setAsk(undefined))} />
   const toolbar = (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
