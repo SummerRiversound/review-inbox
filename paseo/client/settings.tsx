@@ -7,7 +7,7 @@ import type { Language } from '../shared/i18n'
 import { isAuto, type ModelChoice, pickAuto } from '../shared/models'
 import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
-import { onNewLine, useFill } from './fill'
+import { onNewLine, OpenerContext, useFill, useOpener } from './fill'
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
 import { ModelPicker } from './model-picker'
@@ -25,7 +25,16 @@ const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRe
 // In the order the inbox is set up and used: what the list reads, auto review (its options only while it is on), what cards and
 // new agents do, then Advanced folded. A choice or a switch applies at once; text fields wait for their section's Save, which shows
 // only while a field there is changed, as Paseo's field reports each keystroke and a half-typed scope or account would start a fetch.
-export function InboxSettings({ theme }: PluginSurfaceProps) {
+// With no agent on screen, Set up with Claude and the add buttons open one in the home folder for their request, as a card's buttons do.
+export function InboxSettings({ theme, navigation }: PluginSurfaceProps) {
+  return (
+    <OpenerContext.Provider value={useOpener(navigation)}>
+      <Settings theme={theme} />
+    </OpenerContext.Provider>
+  )
+}
+
+function Settings({ theme }: Pick<PluginSurfaceProps, 'theme'>) {
   const { m, t } = useMessages()
   const c = theme.colors
   const state = useSettings(inboxSettings)

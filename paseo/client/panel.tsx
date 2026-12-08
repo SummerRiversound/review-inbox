@@ -22,7 +22,7 @@ import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
-import { type FillTo, type GoesTo, onNewLine, OpenerContext, useFill, useFillTo } from './fill'
+import { type FillTo, type GoesTo, onNewLine, OpenerContext, useFill, useFillTo, useOpener } from './fill'
 import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePlaces, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
@@ -1230,9 +1230,6 @@ function useSearch(focus = '') {
   return { query, setQuery }
 }
 
-// What the panel and the screen hand a request no agent can take: the agent opened for it is shown, and with no folder of its own it opens here.
-const useOpener = (navigation: PluginScreenProps['navigation'], folder?: string) =>
-  useMemo(() => (navigation ? { show: (agentId: string) => navigation.openAgent({ agentId }), ...(folder ? { folder } : {}) } : undefined), [navigation, folder])
 
 export function InboxPanel({ theme, layout, tab, openSettings, host, workspaceId, navigation }: PluginWorkspacePanelProps & { openSettings?: () => void }) {
   const [state, setState] = useTabState(tab, tabState, START)
