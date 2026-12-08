@@ -57,8 +57,8 @@ test('the set tool refuses a setting or a value the list does not have', () => {
 })
 
 test('a stored value the drawer does not offer reads as its default, so the settings never fail to load', () => {
-  const read = inboxSettings.schema.parse({ refreshMinutes: 7, maxTurns: 50, daily: 2, settleMinutes: 45, reviewer: 'codex/gpt-5.5', language: 'xx' })
+  const read = inboxSettings.schema.parse({ refreshMinutes: 7, maxTurns: 50, daily: 2, settleMinutes: 45, reviewer: 'no-slash', language: 'xx' })
   assert.deepEqual([read.refreshMinutes, read.maxTurns, read.daily, read.settleMinutes, read.reviewer, read.language], [10, 40, 5, 30, 'claude/claude-sonnet-5-5', 'auto'])
-  const kept = inboxSettings.schema.parse({ refreshMinutes: 60, maxTurns: 120, daily: null, settleMinutes: 0, reviewer: 'claude/claude-opus-5-5', language: 'ko' })
-  assert.deepEqual([kept.refreshMinutes, kept.maxTurns, kept.daily, kept.settleMinutes, kept.reviewer, kept.language], [60, 120, null, 0, 'claude/claude-opus-5-5', 'ko'])
+  const kept = inboxSettings.schema.parse({ refreshMinutes: 60, maxTurns: 120, daily: null, settleMinutes: 0, reviewer: 'codex/gpt-5.5', language: 'ko' })
+  assert.deepEqual([kept.refreshMinutes, kept.maxTurns, kept.daily, kept.settleMinutes, kept.reviewer, kept.language], [60, 120, null, 0, 'codex/gpt-5.5', 'ko'])
 })

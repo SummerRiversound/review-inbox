@@ -880,3 +880,18 @@ test('Check all takes the posted reviews it showed out of Auto review done, and 
   await s.check([3])
   assert.equal('posted' in s.auto(), false)
 })
+
+test('a reviewer on Codex is told to answer in its last message, read-only unless its head was approved for All tools', async () => {
+  for (const [start, tools, access] of [[undefined, 'read', /read-only sandbox/], [approvedOn(), 'all', /every tool of the person's own setup/]] as const) {
+    const seen: { system: string; tools: string; provider: string }[] = []
+    const reviewer: Reviewer = async run => (seen.push(run), { answer: ANSWER })
+    const s = setup([item(1)], { reviewer: 'codex/gpt-5.5', tools: 'all' }, github().gh, reviewer, start)
+    await s.tick()
+    assert.equal(seen[0]!.provider, 'codex/gpt-5.5')
+    assert.equal(seen[0]!.tools, tools)
+    assert.match(seen[0]!.system, access)
+    assert.match(seen[0]!.system, /Reply with one JSON object and nothing else/)
+    assert.doesNotMatch(seen[0]!.system, new RegExp(SUBMIT_TOOL))
+    assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+  }
+})
