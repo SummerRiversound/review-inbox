@@ -1,6 +1,6 @@
-import { type PluginClientContext, type PluginComposer, useComposers, usePaseo, useSettings } from '@getpaseo/plugin/client'
+import { type PluginClientContext, type PluginComposer, type PluginSurfaceProps, useComposers, usePaseo, useSettings } from '@getpaseo/plugin/client'
 import { useToast } from '@getpaseo/plugin/client/ui'
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import { openFolder, shortPath } from '../shared/link'
 import { launchFor, pickAuto } from '../shared/models'
 import { REVIEWERS } from '../shared/settings'
@@ -24,10 +24,14 @@ export const onNewLine = (draft: string, text: string) => `${draft === '' || dra
 let composersOf: PluginClientContext['composers'] | undefined
 export const readComposers = (read: PluginClientContext['composers']) => void (composersOf = read)
 
-// How the panel and the screen show an agent they opened, and the folder used when a request names none: the panel's own workspace.
-// Left out, as on the settings screen, a request with no agent to take it says to open one.
+// How the panel, the screen and the settings screen show an agent they opened, and the folder used when a request names none: the
+// panel's own workspace. Left out, on a host with no navigation, a request with no agent to take it says to open one.
 export type Opener = { show: (agentId: string) => void; folder?: string }
 export const OpenerContext = createContext<Opener | undefined>(undefined)
+
+// The opener for a surface: the agent opened for a request is shown, and with no folder of its own it opens in `folder`, else home.
+export const useOpener = (navigation: PluginSurfaceProps['navigation'], folder?: string) =>
+  useMemo(() => (navigation ? { show: (agentId: string) => navigation.openAgent({ agentId }), ...(folder ? { folder } : {}) } : undefined), [navigation, folder])
 
 // A new agent's composer shows up a moment after it is created.
 const WAIT_MS = 200
