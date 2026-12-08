@@ -157,12 +157,13 @@ function FillButton({ s, label, main = false, to = { focused: true }, add, has }
 type Writes = { actions: DirectAction[]; suggested?: DirectAction; run?: 'retry' | 'start' }
 type CardTarget = { key: string; repo: string; number: number; title: string; sha?: string }
 type Out = { ok: boolean; message: string }
-function WriteRow({ s, c, card, offer, login }: { s: Styles; c: PluginTheme['colors']; card: CardTarget; offer: Writes; login?: string }) {
+// With All tools set, a run by hand is asked on the card too, naming the commit it lets the reviewer run under my own setup.
+function WriteRow({ s, c, card, offer, login, allTools = false }: { s: Styles; c: PluginTheme['colors']; card: CardTarget; offer: Writes; login?: string; allTools?: boolean }) {
   const { m, t } = useMessages()
   const auto = useAuto()
   const direct = useDirect()
   const toast = useToast()
-  const [asking, setAsking] = useState<{ action: AskedAction; at: number }>()
+  const [asking, setAsking] = useState<{ action: AskedAction | 'run'; at: number }>()
   const [result, setResult] = useState<{ action: DirectAction | 'run'; phase: 'sending' | 'done' | 'failed'; message: string; undo?: boolean }>()
   useEffect(() => {
     if (asking === undefined) return
@@ -192,12 +193,15 @@ function WriteRow({ s, c, card, offer, login }: { s: Styles; c: PluginTheme['col
     direct.mutate({ key: card.key, action: 'assign', undo: true }, { onSuccess: (out: Out) => setResult(out.ok ? undefined : { action: 'assign', phase: 'failed', message: out.message }), onError: error => failed('assign', error) })
   if (asking !== undefined) {
     const { action, at } = asking
+    const target = `${card.repo}#${card.number} "${card.title}"`
+    const runs = m.direct.allTools(target, (card.sha ?? '').slice(0, 7))
+    const text = action === 'run' ? runs : action === 'review-again' && allTools ? `${m.direct.ask[action](target, login || '…')} · ${runs}` : m.direct.ask[action](target, login || '…')
     return (
       <View style={{ marginTop: 10 }}>
-        <Text style={s.warn} accessibilityLiveRegion="polite">{m.direct.ask[action](`${card.repo}#${card.number} "${card.title}"`, login || '…')}</Text>
+        <Text style={s.warn} accessibilityLiveRegion="polite">{text}</Text>
         <View style={s.buttons}>
           <Button s={s} label={m.direct.cancel} onPress={() => setAsking(undefined)} />
-          <Button s={s} main label={m.direct.confirm[action]} onPress={() => {
+          <Button s={s} main label={action === 'run' ? m.direct.confirmRun : m.direct.confirm[action]} onPress={() => {
             if (Date.now() - at < CONFIRM_GUARD_MS) return
             setAsking(undefined)
             send(action)
@@ -217,7 +221,7 @@ function WriteRow({ s, c, card, offer, login }: { s: Styles; c: PluginTheme['col
         <View style={s.buttons}><View style={s.buttonGroup}>
           {result?.undo ? <Button s={s} label={m.activity.undo} onPress={undo} /> : null}
           {shown.map(a => <Button key={a} s={s} main={a === offer.suggested} label={m.direct.label[a]} onPress={() => press(a)} />)}
-          {run && result?.phase !== 'sending' ? <Button s={s} label={run} onPress={() => send('run')} /> : null}
+          {run && result?.phase !== 'sending' ? <Button s={s} label={run} onPress={() => (allTools ? setAsking({ action: 'run', at: Date.now() }) : send('run'))} /> : null}
         </View></View>
       ) : null}
       {result?.phase === 'sending' ? <Text style={s.note(c.foregroundMuted)}>{m.direct.sending}</Text> : null}
@@ -491,6 +495,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const shows = (part: DisplayPart) => !hiddenParts.includes(part)
   // Direct GitHub actions are off until the settings say otherwise; an auto review's writes show either way.
   const directOn = settings.status === 'ready' && settings.values.directActions
+  const allTools = settings.status === 'ready' && settings.values.tools === 'all'
   // What the four severities are called, wherever a review's findings show: my names when I set all four, else the language's.
   const names = parseSeverityNames(settings.status === 'ready' ? settings.values.severityNames : '', m.auto.severities)
   const setDisplay = (next: DisplayPart[]) => {
@@ -650,7 +655,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
           </View></View>
           {actionsRow(key, 'review', { ...reviewVars(item), RepoPath: pathOf(item.repo) })}
           {noteEditor(noteKey)}
-          <WriteRow s={s} c={c} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} />
+          <WriteRow s={s} c={c} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} allTools={allTools} />
         </>
       ),
     }

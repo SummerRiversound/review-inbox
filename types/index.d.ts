@@ -64,6 +64,8 @@ export type AutoJob = {
   headSha: string
   firstSeenAt: number
   manual?: true
+  // The head a person started by hand from the Paseo card, which lets the All tools setting apply to it; a new head has none.
+  approvedHead?: string
   // Absent while it waits; a job that failed under the attempt limit goes back to waiting.
   // closed: posted or discarded from the card; this head is not reviewed again.
   // stale: my pending review is on an older commit with other content, `reviewId` on `staleFrom`.

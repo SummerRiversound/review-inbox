@@ -268,6 +268,8 @@ export const zhCN: Messages = {
     merge: "合并",
     confirm: { approve: "确认批准", ready: "确认可审查", 'update-branch': "确认更新分支", 'post-comment': "确认发布", 'post-approve': "确认发布", 'post-changes': "确认发布", 'discard': "确认丢弃", 'review-again': "确认重新审查" },
     cancel: "取消",
+    confirmRun: "确认开始审查",
+    allTools: (target, sha) => `用全部工具审查：${target}，提交 ${sha} — 审查者可以用你的权限运行这段代码`,
     ask: { approve: (target, login) => `批准 ${target}，身份 ${login} —（无评论）`, ready: (target, login) => `将 ${target} 标记为可审查，身份 ${login} — 会请代码所有者审查`, 'update-branch': (target, login) => `更新 ${target} 的分支，身份 ${login} — 合并基础分支`, 'post-comment': (target, login) => `发布 ${target} 的自动审查，身份 ${login} — 作为评论`, 'post-approve': (target, login) => `发布 ${target} 的自动审查，身份 ${login} — 并批准`, 'post-changes': (target, login) => `发布 ${target} 的自动审查，身份 ${login} — 并请求更改`, 'discard': (target, login) => `删除 ${target} 上 ${login} 的待提交审查 — 还没有人看过`, 'review-again': (target, login) => `删除 ${target} 上 ${login} 针对旧提交的待提交审查，并审查新的 head` },
     sending: "正在发送到 GitHub…",
     done: { approve: "已批准", ready: "已标记为可审查", 'update-branch': "分支已更新", rerun: "正在重新运行失败的任务", assign: "已分配给你", 'post-comment': "已发布", 'post-approve': "已发布并批准", 'post-changes': "已发布并请求更改", 'discard': "已删除待提交审查", 'review-again': "已请求新的审查" },
