@@ -7,7 +7,7 @@ import { modelResolver } from './server/models'
 import { gh, ghEnv, git, gitOut } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { createAnnouncer, type Notice } from './server/notify'
-import { actionsPath, languageOf, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, loadStyle, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown, saveStyle } from './server/store'
+import { actionsPath, languageOf, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, loadStyle, clonesDir, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown, saveStyle } from './server/store'
 import { createDirect } from './server/direct'
 import { createNotes } from './server/notes'
 import { createPlaces } from './server/places'
@@ -63,7 +63,7 @@ export default function contribute(server: PluginServerContext) {
   // shortcut: auto review waits for the first RPC or hook after the plugin starts; Paseo in use always sends one.
   let api: PluginHandlerContext['paseo'] | undefined
   const keep = (paseo: PluginHandlerContext['paseo']) => void (api ??= paseo)
-  const review = createAutoReview({ gh, git, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), reviewer: paseoReviewer(() => api), pickModel: modelResolver(() => api), skill: name => findSkill(name), now: Date.now, language: languageOf, style: async c => learnedStyle(await loadStyle(c)), ...(announcer ? { announce: announcer.reviewed } : {}) })
+  const review = createAutoReview({ gh, git, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), clonesDir: clonesDir(), reviewer: paseoReviewer(() => api), pickModel: modelResolver(() => api), skill: name => findSkill(name), now: Date.now, language: languageOf, style: async c => learnedStyle(await loadStyle(c)), ...(announcer ? { announce: announcer.reviewed } : {}) })
   const startReview = () => void review.tick().catch(error => console.error('[review-inbox] auto review failed:', error))
   const tick = () => {
     fetch(false)

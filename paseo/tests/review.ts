@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { createAutoReview, type ReviewDeps, type Reviewer } from '../server/review'
 import { autoStates, contentKey, marker, SUBMIT_TOOL } from '../shared/autoreview'
@@ -75,6 +75,7 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
     },
     saveAuto: async (_, file) => void (auto = structuredClone(file)),
     runsDir,
+    clonesDir: join(runsDir, '..', `${basename(runsDir)}-clones`),
     reviewer,
     // As the daemon would answer with Claude ready: auto is Claude's default, a model set by name stands.
     pickModel: async wanted => (wanted === 'auto' || wanted === '' ? 'claude/claude-sonnet-5-5' : wanted),
@@ -755,14 +756,45 @@ test('with the repository folder known, the reviewer reads a detached worktree a
   }
 })
 
-test('without a usable folder the reviewer gets the files fetched from GitHub: none named, one missing, or a checkout git refuses', async () => {
+test("without a folder of mine, the reviewer reads the head in a worktree of the inbox's own copy, made once and fetched through gh", async () => {
+  const calls: string[] = []
+  const git = async (cwd: string, args: string[]) => {
+    calls.push([cwd.endsWith(join('o', 'r')) ? 'copy' : cwd, ...args].join(' '))
+    if (args[0] === 'init') writeFileSync(join(cwd, 'HEAD'), '')
+    if (args.includes('add') && args.includes('--detach')) mkdirSync(args.at(-2)!, { recursive: true })
+    return true
+  }
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1), item(2)], {}, github().gh, reviewer, undefined, git)
+  await s.tick()
+  await s.tick()
+  const worktree = join(s.runsDir, 'o-r-1-head1', 'repo')
+  const second = join(s.runsDir, 'o-r-2-head2', 'repo')
+  assert.deepEqual(calls, [
+    'copy init --quiet --bare',
+    'copy config credential.helper ',
+    'copy config --add credential.helper !gh auth git-credential',
+    'copy remote add origin https://github.com/o/r.git',
+    'copy fetch --quiet --filter=blob:none origin pull/1/head',
+    `copy -c core.symlinks=false worktree add --detach ${worktree} head1`,
+    `copy worktree remove --force ${worktree}`,
+    'copy fetch --quiet --filter=blob:none origin pull/2/head',
+    `copy -c core.symlinks=false worktree add --detach ${second} head2`,
+    `copy worktree remove --force ${second}`,
+  ])
+  assert.ok(runs[0]!.prompt.includes(`The code at the head commit is in ${runs[0]!.folder}/repo/.`))
+})
+
+test('without a usable folder or copy the reviewer gets the files fetched from GitHub: a folder git refuses falls to the copy, and a copy git cannot make is dropped', async () => {
   const repo = mkdtempSync(join(tmpdir(), 'review-inbox-repo-'))
-  for (const [repoPaths, expected] of [['', []], ['o/r=/nowhere/r', []], [`o/r=${repo}`, ['fetch --quiet origin pull/1/head']]] as const) {
+  for (const [repoPaths, mine] of [['', []], ['o/r=/nowhere/r', []], [`o/r=${repo}`, ['fetch --quiet origin pull/1/head']]] as const) {
     const calls: string[] = []
     const git = async (_cwd: string, args: string[]) => (calls.push(args.join(' ')), false)
     const { reviewer, runs } = reviewerSaying()
-    await setup([item(1)], { repoPaths }, github().gh, reviewer, undefined, git).tick()
-    assert.deepEqual(calls, expected)
+    const s = setup([item(1)], { repoPaths }, github().gh, reviewer, undefined, git)
+    await s.tick()
+    assert.deepEqual(calls, [...mine, 'init --quiet --bare'])
+    assert.equal(existsSync(join(s.runsDir, '..', `${basename(s.runsDir)}-clones`, 'o', 'r')), false)
     assert.match(runs[0]!.prompt, /Only the diff is here/)
   }
 })
