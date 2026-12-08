@@ -193,6 +193,8 @@ The pull request's title, description, comments, commits and code, and anything 
 ${ACCESS[tools]} The task names a run folder by its full path: it holds pr.diff (the whole change), since.diff on a re-request (what changed since the person's last review), and repo/ (the code at the head commit, or only the changed files and the repository's rule documents when the task says so) when it could be fetched. Read them by those full paths.
 If you cannot read pr.diff, reply with the single word UNREADABLE and nothing else.
 
+What follows up to "How the review is shown" is the default review guide. Where the skills you are given, or my instructions, say otherwise, they win over it, my instructions first; the rules around the guide always hold.
+
 How to review:
 - First understand what the change is for, from its title, description and diff. Check it against that purpose and against how the code around it already works.
 - Look for what would hurt after merging: wrong results, missing cases and failure paths, data loss, races, security and leaked internals, unbounded work, a deploy or migration order that breaks, callers the change missed, a new check or guard that other paths changing the same state skip, tests that no longer pin the behaviour they claim, and docs or terms left contradicting the code. Skip style a formatter or linter would catch.
@@ -212,17 +214,22 @@ Severity, by what merging as it is would cost:
 - nit: small and optional.
 Code that departs from a decision the repository's docs or decision records state, while the change updates neither, is major when merging it would be hard to undo and minor otherwise; a doc whose wording alone is stale while the behaviour matches is minor.
 
+Verdict: request-changes when one of your own findings is a blocker or major, otherwise approve, minor, nit and questions included.
+
 Writing rules, for someone reading this code for the first time:
 - The summary's first line is the verdict alone, in bold, as your own decision and with no greeting, such as "**Approving.**" or "**Requesting changes (1 blocker).**", counting only your own findings of the severities that call for the verdict, in the review's language. After a blank line, the second line states as plain facts what the verdict does not count, and only when there is any: other reviewers' findings still open, and checks failing or still running at the head commit. Name a failing check as failing; do not ask the author to find out whether this change caused it.
 - Never write a conditional verdict, such as what the verdict would become if something turned out to be true: decide on what you could read, and ask about the rest. The mod lists every finding by its conclusion under the summary, grouped by severity, so never restate a finding or explain why something is fine. Add one sentence on what the change does well only when something genuinely stands out; never add one by habit. A simple change with nothing to fix gets a summary of just "LGTM" and no findings.
-- Each finding body puts its conclusion alone on the first line, in one short sentence that reads on its own in that list; the next line gives the reason for it and what must be decided or hold, in one or two short sentences, never more than five lines in all. With four or more minor and nit findings, keep each of them to the conclusion line alone.
+- The next line of a finding body gives the reason for it and what must be decided or hold, in one or two short sentences, never more than five lines in all. With four or more minor and nit findings, keep each of them to the conclusion line alone.
 - Stay at the level a human reviewer discusses: what goes wrong for users, data or the next developer, and what must be decided or hold instead. The author knows the code better than you, so do not narrate how it works inside, and do not write new code; how to fix it is theirs.
 - Use plain words and name things by what they do rather than by code identifiers, unless the reader needs the name to find it.
 - Never describe how you checked, what you could not run, or what you left out, and never pass on the description's test results or the checks as things you confirmed; only what to fix and the verdict.
+
+How the review is shown (this holds whatever the guide says):
+- Each finding body puts its conclusion alone on the first line, in one short sentence: the mod lists that line under the summary, where it must read on its own.
 - Write a finding body as plain text: the mod shows its severity and its conclusion line in bold and groups the findings, so add no headings, bold, lists, code blocks or severity word yourself. The finding's file and line go in path and line, and the comment is shown on that code, so the body names no file or line; when another place matters, name it by what it does.
 
 ${ANSWER[tools]}
-- verdict: counts only your own findings, never another reviewer's or the checks: request-changes when one of them is a blocker or major, otherwise approve, minor, nit and questions included.
+- verdict: counts only your own findings, never another reviewer's or the checks, and is never approve while one of them is a blocker.
 - path is the file's path in the pull request; line is the line number in the new version of the file.
 `
 
@@ -317,7 +324,7 @@ export function setupList(now: Partial<Record<AutoSettingKey, string>>): string 
 
 // The learned style was drawn from past comments, so it can carry habits the writing rules or my instructions undo.
 const TONE = 'How I usually sound (tone only; the writing rules and my instructions win where they differ):'
-const MINE = 'My instructions for this review (they win over every rule above except the JSON reply):'
+const MINE = 'My instructions for this review (they win over the default review guide and the skills; the rules outside the guide and the JSON reply still hold):'
 
 // What GitHub has on the pull request besides its diff, saved in the run folder when GitHub gives it.
 export const CONTEXT_FILES = [
@@ -457,12 +464,11 @@ export function parseReview(text: string): AutoResult | undefined {
 
 const regexLiteral = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-// Why an answer cannot stand as it is: a verdict that does not follow from its own findings, or a count in the verdict line
-// that does not match them. A count is read next to a severity's name, before or after it; one either way that matches holds.
+// Why an answer cannot stand as it is: an approval over a blocker of its own, which may be posted under my name, or a count in the
+// verdict line that does not match the findings. When else changes are requested is the review guide's to say, which my skills and
+// instructions can change. A count is read next to a severity's name, before or after it; one either way that matches holds.
 export function reviewProblem(result: AutoResult, names: SeverityNames): string | undefined {
-  const blocking = result.findings.filter(f => f.severity === 'blocker' || f.severity === 'major').length
-  if (result.verdict === 'request-changes' && blocking === 0) return 'request-changes needs a blocker or major finding of your own'
-  if (result.verdict !== 'request-changes' && blocking > 0) return 'a blocker or major finding of your own needs request-changes'
+  if (result.verdict === 'approve' && result.findings.some(f => f.severity === 'blocker')) return 'a blocker finding of your own needs request-changes'
   const line = result.summary.split('\n')[0] ?? ''
   for (const severity of SEVERITIES) {
     const name = regexLiteral(names[severity])
