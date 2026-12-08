@@ -80,9 +80,6 @@ export const inboxSettings = defineSettings({
     unchangedRerequests: z.enum(['show', 'quiet', 'hide']).default('show'),
     // The mod's directActions: cards get buttons that write to GitHub themselves, as the gh account above.
     directActions: z.boolean().default(false),
-    // The mod's mergeApprover and mergeDoorLabel: the merge rule in docs/merge-rule.md.
-    approver: z.string().default(''),
-    doorLabel: z.string().default(''),
     // The mod's refreshMinutes: minutes between fetches from GitHub, one of 5, 10, 15, 30 or 60.
     refreshMinutes: oneOf<number>(REFRESH_CHOICES, 10),
     // The mod's repoPaths: where work on each repository happens, `owner/repo=path` or `owner/*=path/*`, comma-separated; read through parseRepoPaths.

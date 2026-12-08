@@ -50,7 +50,8 @@ export function createSync(deps: SyncDeps) {
     try {
       env = await deps.env(config.githubUser)
       const [tabs, found, activity, fetched] = await Promise.all([
-        fetchTabs(deps.gh, config.scope, env, file.issues ?? [], save, { approver: config.approver, doorLabel: config.doorLabel }),
+        // Who must approve is GitHub's to say (branch protection, CODEOWNERS); the mod's approver and door line are a house rule the plugin leaves out.
+        fetchTabs(deps.gh, config.scope, env, file.issues ?? [], save),
         fetchGroups(deps.gh, groups, env, deps.timeout(config)).then(async found => (await save({ groups: found }), found)),
         fetchActivity(deps.gh, env, file.activity, deps.now(), deps.timeout(config)).then(async found => (await save({ activity: found }), found)),
         fetchInbox(deps.gh, [config.scope, config.reviewScope], env, file.items, deps.summarizer(env, config), () => save({})).then(async found => (await save({ items: found.items }), found)),
