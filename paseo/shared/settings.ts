@@ -60,6 +60,9 @@ export const inboxSettings = defineSettings({
     // The mod's autoReviewTools: read holds the reviewer to the run folder's files; all starts it with the person's own setup for a review
     // started from the card for its head; always, which the settings screen sets only once I agree to it, for every review.
     tools: z.enum(['read', 'all', 'always']).default('read'),
+    // A run with every tool starts in the mode that asks nothing (Claude bypassPermissions, Codex full-access), set only once I agree;
+    // off, it asks, and with nobody to answer, only what my own settings already allow runs.
+    skipApprovals: z.boolean().default(false),
     // Four names, blocker to nit, comma-separated; empty keeps the language's own.
     severityNames: z.string().default(''),
     // The mod's unchangedRerequests: a request again on the very commit I reviewed.

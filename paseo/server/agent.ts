@@ -83,12 +83,13 @@ export const LOCKED = {
     },
   },
 } as const
-// The person's own setup, for the `all` tools setting, as the mod's `all` runs: their mode, settings files, tools, skills and MCP servers.
+// The person's own setup, for the `all` tools setting, as the mod's `all` runs: their settings files, tools, skills and MCP servers, in
+// Paseo's default mode (Always Ask, so only what their settings allow runs unattended), or bypassPermissions with approvals skipped.
 // Both setups hide the helpers and hold the reviewer to its turns; Paseo's provider options take no maxTurns, so it goes as Claude Code's flag.
-export function launchConfig(tools: 'read' | 'all', maxTurns: number) {
+export function launchConfig(tools: 'read' | 'all', maxTurns: number, skipApprovals = false) {
   const turns = { 'max-turns': String(maxTurns) }
   return tools === 'all'
-    ? { options: { disallowedTools: [...HIDDEN], extraArgs: turns } }
+    ? { ...(skipApprovals ? { modeId: 'bypassPermissions' } : {}), options: { disallowedTools: [...HIDDEN], extraArgs: turns } }
     : { modeId: LOCKED.modeId, options: { disallowedTools: [...HIDDEN], extraArgs: { ...LOCKED.options.extraArgs, ...turns } } }
 }
 // Takes the place of Paseo's own MCP server, which Paseo adds unless an agent names one `paseo`: the command exits at once, so a
@@ -115,9 +116,9 @@ const readCodexConfig = () => readFile(join(process.env.CODEX_HOME || join(homed
 
 // How a Codex reviewer is started: held to reading by its read-only sandbox (no file written, no network), asking nothing, with no
 // web search, no Paseo tools and none of the person's MCP servers. Unlike Claude's lock it can read files outside the run folder.
-// With All tools it runs as the person set Codex up.
-export function codexLaunch(tools: 'read' | 'all', configToml: string | null) {
-  if (tools === 'all') return {}
+// With All tools it runs as the person set Codex up, in Default Permissions, or full-access with approvals skipped.
+export function codexLaunch(tools: 'read' | 'all', configToml: string | null, skipApprovals = false) {
+  if (tools === 'all') return skipApprovals ? { modeId: 'full-access' } : {}
   return {
     options: { sandbox_mode: 'read-only', approval_policy: 'never', web_search: 'disabled' },
     mcpServers: { ...(configToml ? codexMcpOverrides(configToml) : {}), ...PASEO_MCP_OFF },
@@ -152,7 +153,7 @@ export const paseoReviewer =
           provider: run.provider,
           ...(run.thinking ? { thinkingOptionId: run.thinking } : {}),
           systemPrompt: run.system,
-          ...(codex ? codexLaunch(run.tools, await codexConfig()) : launchConfig(run.tools, run.maxTurns)),
+          ...(codex ? codexLaunch(run.tools, await codexConfig(), run.skipApprovals) : launchConfig(run.tools, run.maxTurns, run.skipApprovals)),
         },
         cwd: run.folder,
         title: run.title,
