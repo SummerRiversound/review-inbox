@@ -882,8 +882,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const hits = query ? (found => ({ review: sorted(found.review), mine: sorted(found.mine), issues: sorted(found.issues) }))(search(view, query)) : undefined
   // All actions over the results: the matching ready requests, without drafts or cards put away.
   const foundReady = hits ? hits.review.filter(i => !i.isDraft && !away.review(i)) : []
-  // Right above the list: All actions over the ready requests shown on the left, the ⇅ order and the card parts shown on the right, each a small
-  // menu over the list rather than a row that pushes it down.
+  // Right above the list, held in place while the list scrolls (on the desk, atop its middle column): All actions over the ready requests shown
+  // on the left, the ⇅ order and the card parts shown on the right, each a small menu over the list rather than a row that pushes it down.
   const allCards = hits ? foundReady : state.tab === 'review' ? readyRequests : []
   const iconTrigger = (id: string, label: string, icon: string, isOn: boolean) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} aria-expanded={menu === id} onPress={() => setMenu(menu === id ? '' : id)} hitSlop={8} style={{ minWidth: layout.compact ? 44 : 28, minHeight: layout.compact ? 44 : 28, alignItems: 'center', justifyContent: 'center' }}>
@@ -891,7 +891,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     </Pressable>
   )
   const toolbar = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6, zIndex: 10 }}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
       {allCards.length > 0 ? (
         <Menu c={c} compact={layout.compact} title={m.buttons.all} open={menu === 'all'} onClose={closeMenu} items={allItems(allCards)}
           trigger={
@@ -1011,7 +1011,6 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         {found ? null : autoBar}
         {found ? null : scopeRow}
         {found ? null : tabBar}
-        {toolbar}
         <View style={s.desk} onLayout={e => desk.measure(e.nativeEvent.layout.width)}>
           {found ? null : <View style={s.sections}><ScrollView>
             {groups.map((group, n) => (
@@ -1031,7 +1030,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
             ))}
           </ScrollView></View>}
           {/* Each tab's list starts at its top, as the drawer draws a tab from its first card. */}
-          {wide || !open ? <View style={wide ? s.list : s.detail}><ScrollView key={found ? 'search' : state.tab} ref={listRef}><Appear id={found ? 'search' : state.tab}>
+          {wide || !open ? <View style={wide ? s.list : s.detail}>{toolbar}<ScrollView key={found ? 'search' : state.tab} ref={listRef}><Appear id={found ? 'search' : state.tab}>
             {found
               ? found.map((card, n) => rowOf(card, n === 0))
               : shown.map(x => (
