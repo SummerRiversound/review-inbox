@@ -360,7 +360,7 @@ export function createAutoReview(deps: ReviewDeps) {
           }),
         )
       ).filter((path): path is string => Boolean(path))
-      const skills = copied.length > 0 ? `Before you review, read and follow these skills, copied into the run folder: ${copied.join(', ')}.` : ''
+      const skills = copied.length > 0 ? `Before you review, read and follow these skills, copied into the run folder: ${copied.join(', ')}. Where they differ from the default review guide, they win.` : ''
       // A review I started from the card runs on the model for those; auto keeps the picked model's own thinking level.
       const asked = approved ? config.manualReviewer : config.reviewer
       const provider = await deps.pickModel(asked)
