@@ -2,6 +2,7 @@ import { type PluginClientContext, type PluginComposer, useComposers, usePaseo, 
 import { useToast } from '@getpaseo/plugin/client/ui'
 import { createContext, useContext } from 'react'
 import { openFolder, shortPath } from '../shared/link'
+import { launchFor } from '../shared/models'
 import { DEFAULT_CONFIG, inboxSettings } from '../shared/settings'
 import { useInbox } from './inbox'
 import { useMessages } from './messages'
@@ -51,8 +52,10 @@ export function useFillTo(to: FillTo = { focused: true }) {
     if (opener === undefined || folder === undefined) return toast.show(t('noAgent'))
     const path = shortPath(folder, home)
     try {
-      // The reviewer setting's Claude model: the inbox's requests are written for Claude.
-      const agent = await paseo.agents.create({ config: { provider: settings.status === 'ready' ? settings.values.reviewer : DEFAULT_CONFIG.reviewer }, cwd: folder })
+      const v = settings.status === 'ready' ? settings.values : DEFAULT_CONFIG
+      // Set to follow my latest agent: the one I touched last, the inbox's own background reviewers left out by the list.
+      const latest = v.agentModel ? undefined : (await paseo.agents.list({ sort: [{ key: 'updated_at', direction: 'desc' }], page: { limit: 1 } })).entries[0]?.agent
+      const agent = await paseo.agents.create({ config: launchFor({ model: v.agentModel, thinking: v.agentThinking }, latest, v.reviewer), cwd: folder })
       opener.show(agent.id)
       for (let n = 0; n < TRIES; n++) {
         if (fillComposer(composersOf?.({ agentId: agent.id })[0], add)) return toast.show(t('agentOpened', { path }))

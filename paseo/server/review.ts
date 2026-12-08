@@ -66,6 +66,8 @@ export type Reviewer = (run: {
   prompt: string
   title: string
   provider: string
+  // The model's thinking level; empty keeps the model's own.
+  thinking: string
   tools: InboxConfig['tools']
   maxTurns: number
   check: (answer: AutoResult) => string | undefined
@@ -330,6 +332,7 @@ export function createAutoReview(deps: ReviewDeps) {
           prompt: [runFolderFirst(folder, config.tools), prompt, skills].filter(Boolean).join('\n'),
           title,
           provider: config.reviewer,
+          thinking: config.reviewerThinking,
           tools: config.tools,
           maxTurns: config.maxTurns,
           check,

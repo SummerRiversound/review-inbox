@@ -1,6 +1,7 @@
 import { defineSettings } from '@getpaseo/plugin'
 import { z } from 'zod'
 import { LANGUAGES } from './i18n'
+import { isClaude } from './models'
 
 // The drawer's fixed choices. A stored value that is not one of them reads as the default, as the drawer's /config only offers these.
 export const REFRESH_CHOICES = [5, 10, 15, 30, 60] as const
@@ -31,8 +32,13 @@ export const inboxSettings = defineSettings({
     // The mod's language: what summaries, the review style and auto reviews are written in; auto follows Claude Code's language, then the locale.
     language: oneOf(LANGUAGE_CHOICES, 'auto'),
     autoReview: z.boolean().default(false),
-    // The drawer's sonnet or opus, as Paseo's provider/model.
-    reviewer: oneOf<string>(Object.values(REVIEWERS), REVIEWERS.sonnet),
+    // The auto reviewer as Paseo's provider/model: any Claude model the daemon offers, the drawer's sonnet or opus among them.
+    reviewer: z.string().refine(value => isClaude(value.slice(0, value.indexOf('/')))).catch(REVIEWERS.sonnet),
+    // The reviewer's thinking level, one its model offers; empty keeps the model's own.
+    reviewerThinking: z.string().default(''),
+    // The agent opened for a request no open agent can take, as provider/model; empty starts it as my latest agent runs.
+    agentModel: z.string().default(''),
+    agentThinking: z.string().default(''),
     // Reviews started a day; null has no limit.
     daily: oneOf<number | null>(DAILY_CHOICES, 5),
     settleMinutes: oneOf<number>(SETTLE_CHOICES, 30),

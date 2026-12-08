@@ -27,6 +27,8 @@ import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, us
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, MotionOff, Press, Pulse } from './motion'
 import { Menu } from './menu'
+import { useModelChoices } from './models'
+import type { ModelChoice } from '../shared/models'
 
 const TABS = ['review', 'work', 'browse'] as const
 // `here`: This repo is chosen over All, while the tabs mix repositories. `sort`: the drawer's ⇅ order, kept as long as the drawer keeps it,
@@ -223,10 +225,10 @@ function WriteRow({ s, c, card, offer, login, allTools = false }: { s: Styles; c
 
 // An All actions press, asked before it fills: what goes in, for which pull requests, and where it goes.
 type BulkAsk = { title: string; cards: InboxItem[]; notes: string[]; add: (draft: string) => string }
-function BulkConfirm({ s, c, ask, goesTo, onClose, onConfirm }: { s: Styles; c: PluginTheme['colors']; ask: BulkAsk | undefined; goesTo: GoesTo; onClose: () => void; onConfirm: () => void }) {
+function BulkConfirm({ s, c, ask, goesTo, model, onClose, onConfirm }: { s: Styles; c: PluginTheme['colors']; ask: BulkAsk | undefined; goesTo: GoesTo; model: string; onClose: () => void; onConfirm: () => void }) {
   const { m, t } = useMessages()
   const count = ask?.cards.length ?? 0
-  const where = goesTo.kind === 'agent' ? { icon: 'MessageSquare', text: t('bulk.toAgent') } : goesTo.kind === 'new' ? { icon: 'SquarePlus', text: t('bulk.toNew', { path: goesTo.path }) } : { icon: 'CircleAlert', text: t('noAgent') }
+  const where = goesTo.kind === 'agent' ? { icon: 'MessageSquare', text: t('bulk.toAgent') } : goesTo.kind === 'new' ? { icon: 'SquarePlus', text: `${t('bulk.toNew', { path: goesTo.path })} · ${model}` } : { icon: 'CircleAlert', text: t('noAgent') }
   const line = (icon: string, text: string, key: string) => (
     <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Icon name={icon} size={14} color={c.foregroundMuted} />
@@ -361,12 +363,17 @@ function Group({ s, c, title, folded, onFold, children }: { s: Styles; c: Plugin
 // drawer band's line: the review running, how long it has run and how many more wait, else the next one to start. It folds open to every
 // option it runs with, the settings and Set up with Claude. Turning it on asks first, as it spends tokens and shows on others' pull
 // requests; the first time ever, the settings open after.
+// A model by the name its provider gives it, else by its id.
+const nameOf = (choices: readonly ModelChoice[] | undefined, value: string) => choices?.find(c => c.value === value)?.label ?? value.split('/').pop() ?? value
+
 function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginTheme['colors']; view: InboxView; names: SeverityNames; openSettings?: () => void }) {
   const { m, t } = useMessages()
   const settings = useSettings(inboxSettings)
   const toast = useToast()
   const fill = useFill()
   const setup = useAutoSetup()
+  const models = useModelChoices()
+  const modelName = (value: string) => nameOf(models.data, value)
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState<number>()
   useEffect(() => {
@@ -379,7 +386,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
   const today = view.autoToday ?? 0
   const focus = v.autoReview ? focusLine(view.auto, view.items, m, Date.now(), names) : undefined
   const summary = v.autoReview
-    ? [t('status.on'), v.reviewer.split('/').pop() ?? v.reviewer, v.daily === null ? t('status.todayAll', { count: today }) : t('status.today', { count: today, limit: v.daily })]
+    ? [t('status.on'), modelName(v.reviewer), v.daily === null ? t('status.todayAll', { count: today }) : t('status.today', { count: today, limit: v.daily })]
     : [t('status.off')]
   const turn = (isOn: boolean) =>
     void settings.save({ ...v, autoReview: isOn }, settings.revision).then(async saved => {
@@ -390,7 +397,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
   const setupWithClaude = () => fill(d => onNewLine(d, m.prompt.autoSetup(SETTING_TOOLS.list, SETTING_TOOLS.set)))
   const post = { pending: t('settings.postPending'), comment: t('settings.postComment'), verdict: t('settings.postVerdict') }[v.post]
   const rows: [string, string][] = [
-    [t('settings.reviewer'), v.reviewer],
+    [t('settings.reviewer'), modelName(v.reviewer)],
     [t('settings.daily'), v.daily === null ? t('status.noLimit') : String(v.daily)],
     [t('settings.settle'), String(v.settleMinutes)],
     [t('settings.post'), post],
@@ -479,6 +486,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const closeMenu = () => setMenu('')
   const [ask, setAsk] = useState<BulkAsk>()
   const focused = useFillTo()
+  const models = useModelChoices()
   // The card whose note is being written, one at a time as in the drawer.
   const [editing, setEditing] = useState('')
   const c = theme.colors
@@ -942,7 +950,10 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {value ? <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{value}</Text> : null}
     </Press>
   )
-  const bulkConfirm = <BulkConfirm s={s} c={c} ask={ask} goesTo={focused.goesTo} onClose={() => setAsk(undefined)} onConfirm={() => (ask ? focused.fill(ask.add) : undefined, setAsk(undefined))} />
+  // The model a new agent would start on, as the settings name it.
+  const agentModel = settings.status === 'ready' ? settings.values.agentModel : ''
+  const agentModelName = agentModel ? (models.data?.find(choice => choice.value === agentModel)?.label ?? agentModel) : t('settings.agentLatest')
+  const bulkConfirm = <BulkConfirm s={s} c={c} ask={ask} goesTo={focused.goesTo} model={agentModelName} onClose={() => setAsk(undefined)} onConfirm={() => (ask ? focused.fill(ask.add) : undefined, setAsk(undefined))} />
   const toolbar = (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
       {allCards.length > 0 ? (

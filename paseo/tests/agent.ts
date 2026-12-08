@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { allows, LOCKED, ONLY_CLAUDE, paseoReviewer, reviewTools, submitTool } from '../server/agent'
+import { allows, LOCKED, notOffered, ONLY_CLAUDE, paseoReviewer, reviewTools, submitTool } from '../server/agent'
 import { SUBMIT_TOOL } from '../shared/autoreview'
 
 test('the reviewer may answer, load a skill and read its run folder, and nothing outside it or else', () => {
@@ -18,12 +18,13 @@ test('the reviewer may answer, load a skill and read its run folder, and nothing
 })
 
 // A Paseo API whose one agent runs `turn` when waited on, and keeps what it was created with and answered.
-function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = []) {
-  const created: { config: { provider: string; modeId?: string; options?: { disallowedTools?: string[]; extraArgs?: Record<string, string | null> } }; cwd: string }[] = []
+function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = [], offered?: string[]) {
+  const created: { config: { provider: string; thinkingOptionId?: string; modeId?: string; options?: { disallowedTools?: string[]; extraArgs?: Record<string, string | null> } }; cwd: string }[] = []
   const answered: [string, string][] = []
   const archived: string[] = []
   let pending = permissions
   const api = {
+    ...(offered ? { providers: { listModels: async () => ({ models: offered.map(id => ({ id, label: id })) }) } } : {}),
     agents: {
       create: async (options: (typeof created)[number]) => {
         created.push(options)
@@ -48,7 +49,7 @@ function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { i
   return { paseo: () => api as never, created, answered, archived }
 }
 
-const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', tools: 'read' as const, maxTurns: 40, signal: new AbortController().signal }
+const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, maxTurns: 40, signal: new AbortController().signal }
 const call = (input: unknown, cwd: string) => submitTool.execute(input as never, { agent: { cwd } as never, paseo: undefined as never, signal: new AbortController().signal })
 
 test('the answer is what the reviewer submits through the tool, after the run check refuses a verdict its findings do not bear out', async () => {
@@ -137,4 +138,14 @@ test('a review stopped while its agent reads archives the agent at once and give
   const later = fakePaseo(() => undefined)
   assert.deepEqual(await paseoReviewer(later.paseo)({ ...RUN, signal: stop.signal, check: () => undefined }), { error: 'the review was stopped' })
   assert.equal(later.created.length, 0)
+})
+
+test('the reviewer starts on its model at the thinking level set, and a model the daemon no longer offers is refused by name', async () => {
+  const { paseo, created } = fakePaseo(() => undefined, [], ['claude-sonnet-5-5'])
+  await paseoReviewer(paseo)({ ...RUN, thinking: 'high', check: () => undefined })
+  assert.equal(created[0]!.config.provider, 'claude/claude-sonnet-5-5')
+  assert.equal(created[0]!.config.thinkingOptionId, 'high')
+  const gone = fakePaseo(() => undefined, [], ['claude-opus-5-5'])
+  assert.deepEqual(await paseoReviewer(gone.paseo)({ ...RUN, check: () => undefined }), { error: notOffered('claude/claude-sonnet-5-5') })
+  assert.equal(gone.created.length, 0)
 })
