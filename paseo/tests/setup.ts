@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ModelChoice } from '../shared/models'
 import { DEFAULT_CONFIG, inboxSettings } from '../shared/settings'
-import { applySetting, inboxFacts, type SetupContext, SETUP_FIELDS, setupList } from '../shared/setup'
+import { inboxFacts } from '../shared/autoreview'
+import { applySetting, type SetupContext, SETUP_FIELDS, setupList } from '../shared/setup'
 import type { InboxItem } from '../shared/types'
 
 const model = (value: string, lockable: boolean, thinking: string[] = []): ModelChoice => ({

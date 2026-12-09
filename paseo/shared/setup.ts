@@ -1,7 +1,6 @@
-import { AUTO_SETTINGS, type AutoSettingKey, MAX_FILES, MAX_LINES } from './autoreview'
+import { AUTO_SETTINGS, type AutoSettingKey } from './autoreview'
 import { AUTO, type ModelChoice } from './models'
 import { type InboxConfig, inboxSettings, skillNames } from './settings'
-import type { InboxItem } from './types'
 
 // The drawer's two settings tools, as the person's agents get them in Paseo, and as the setup request names them.
 export const SETTING_TOOLS = { list: 'auto_review_settings', set: 'set_auto_review_setting' } as const
@@ -100,13 +99,3 @@ export function applySetting(values: InboxConfig, setting: string, raw: string, 
 }
 
 export const shownValue = (values: InboxConfig, field: SetupField) => shown(field, values) || 'empty'
-
-// The inbox in one line for the setup's recommendations: the review requests waiting, of me or my teams, how many are large, and how
-// many were asked in the last week.
-export function inboxFacts(items: readonly InboxItem[], now: number): string {
-  if (items.length === 0) return 'My inbox now: no review requests waiting.'
-  const direct = items.filter(i => i.team === undefined).length
-  const large = items.filter(i => i.files > MAX_FILES || i.additions + i.deletions > MAX_LINES).length
-  const week = items.filter(i => now - Date.parse(i.requestedAt) <= 7 * 86_400_000).length
-  return `My inbox now: ${items.length} review requests waiting, ${direct} asked of me directly and ${items.length - direct} of my teams; ${large} large (over ${MAX_FILES} files or ${MAX_LINES.toLocaleString('en')} changed lines); ${week} asked in the last 7 days.`
-}
