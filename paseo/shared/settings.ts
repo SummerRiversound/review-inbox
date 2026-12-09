@@ -80,6 +80,8 @@ export const inboxSettings = defineSettings({
     skipApprovals: z.boolean().default(false),
     // Four names, blocker to nit, comma-separated; empty keeps the language's own.
     severityNames: z.string().default(''),
+    // Rule files on this machine, comma-separated (~ is my home), copied into each auto review's run folder for the reviewer to hold the change to.
+    ruleFiles: z.string().default(''),
     // The mod's unchangedRerequests: a request again on the very commit I reviewed.
     unchangedRerequests: z.enum(['show', 'quiet', 'hide']).default('show'),
     // The mod's directActions: cards get buttons that write to GitHub themselves, as the gh account above.
