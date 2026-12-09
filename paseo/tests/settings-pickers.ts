@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseRepoPaths, setRepoPath } from '../shared/sessions'
 import { skillNames } from '../shared/settings'
+import { folderKind, skillGroups } from '../shared/pickers'
 
 test('the skills setting reads as names: trimmed, a leading slash dropped, each once', () => {
   assert.deepEqual(skillNames(' /review-playbook, harness-skills:design-check,,review-playbook '), ['review-playbook', 'harness-skills:design-check'])
@@ -17,4 +18,20 @@ test("a repository's folder picked in the settings replaces its own entry and ke
 test("Auto drops a repository's own entry, leaving the rest as written", () => {
   assert.equal(setRepoPath('my-org/*=~/code/*, my-org/api=~/old/api', 'my-org/api', undefined), 'my-org/*=~/code/*')
   assert.equal(setRepoPath('', 'my-org/api', '~/code/api'), 'my-org/api=~/code/api')
+})
+
+test('skills are grouped by where they come from: my own first, then each plugin by name, a picked one no longer installed apart', () => {
+  const installed = [{ name: 'zeta:a', description: '' }, { name: 'mine', description: '' }, { name: 'alpha:b', description: '' }, { name: 'alpha:c', description: '' }]
+  assert.deepEqual(
+    skillGroups(installed, ['alpha:c', 'gone']).map(g => [g.source, g.skills.map(s => s.name), g.picked]),
+    [['missing', ['gone'], 1], ['', ['mine'], 0], ['alpha', ['alpha:b', 'alpha:c'], 1], ['zeta', ['zeta:a'], 0]],
+  )
+})
+
+test("a repository's folder reads as picked, gone, found by Auto, still being read, or not found", () => {
+  assert.equal(folderKind('~/code/api', undefined, false), 'picked')
+  assert.equal(folderKind(null, '/home/me/api', false), 'gone')
+  assert.equal(folderKind(undefined, '/home/me/api', true), 'auto')
+  assert.equal(folderKind(undefined, undefined, true), 'reading')
+  assert.equal(folderKind(undefined, undefined, false), 'missing')
 })

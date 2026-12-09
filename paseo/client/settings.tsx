@@ -11,7 +11,7 @@ import { onNewLine, OpenerContext, RelayContext, useFill, useOpener } from './fi
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
 import { ModelPicker } from './model-picker'
-import { FoldersRows, SkillsRow } from './setting-pickers'
+import { FoldersRow, SkillsRow } from './setting-pickers'
 import { useModelChoices } from './models'
 
 type ModelKey = 'reviewer' | 'manualReviewer' | 'agentModel'
@@ -165,7 +165,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
           {modelRow('agentModel', t('settings.agentModel'), t('settings.agentModelHint'))}
           <SkillsRow c={c} compact={layout.compact} value={v.skills} onSave={apply('skills')} />
           {/* A folder picked here saves at once and drops a typed draft of the rules, which would otherwise save over it. */}
-          <FoldersRows c={c} compact={layout.compact} hostId={host.id} value={v.repoPaths}
+          <FoldersRow c={c} compact={layout.compact} hostId={host.id} value={v.repoPaths}
             onSave={text => void state.save({ ...v, repoPaths: text }, state.revision).then(ok => ok && setDraft(({ repoPaths: _, ...rest }) => rest))} />
           <ButtonsRow small={small} />
         </SettingsCard>
