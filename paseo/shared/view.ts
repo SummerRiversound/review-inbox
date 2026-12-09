@@ -42,7 +42,7 @@ export function postedOf(file: AutoReviewFile | undefined): PostedReview[] {
     typeof p.repo === 'string' && typeof p.number === 'number' && typeof p.title === 'string' && typeof p.url === 'string' && typeof p.at === 'number' && p.at >= from && VERDICTS.includes(p.verdict as string)
   return list
     .filter((p): p is PostedReview => typeof p === 'object' && p !== null && ok(p))
-    .map(({ repo, number, title, url, verdict, at }) => ({ repo, number, title, url, verdict, at }))
+    .map(({ repo, number, title, url, verdict, at, notRun }) => ({ repo, number, title, url, verdict, at, ...(typeof notRun === 'number' && notRun > 0 ? { notRun } : {}) }))
     .reverse()
 }
 

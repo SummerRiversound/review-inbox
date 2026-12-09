@@ -338,6 +338,7 @@ export const zhCN: Messages = {
     verdicts: { comment: '评论', approve: '批准', 'request-changes': '请求更改' },
     severities: { blocker: '阻断', major: '重要', minor: '次要', nit: '细节' },
     noFindings: '无需修改',
+    notRun: '尚未运行',
     tokens: (k: number) => `约 ${k}k token`,
     pending: '自动审查：你的待提交审查已在 GitHub 上',
     failed: (reason: string) => `自动审查失败：${reason}`,

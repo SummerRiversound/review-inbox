@@ -20,6 +20,8 @@ import {
   type GhReview,
   isLockPath,
   jsonLines,
+  logNotRun,
+  notRunCount,
   LOCK_MS,
   lockArgs,
   lockPath,
@@ -390,18 +392,20 @@ export function createAutoReview(deps: ReviewDeps) {
       const draft = await ask(reviewerPrompt(item, facts), `Auto review ${item.repo} #${item.number}`)
       // As the mod: a draft with findings goes to a second reviewer first, and its answer is the one stored.
       const result = config.verify && draft.findings.length > 0 ? await ask(verifierPrompt(draft, facts), `Check auto review ${item.repo} #${item.number}`) : draft
+      // A run stopped while it read is not a finished review.
+      if (!signal.aborted) await edit(config, file => logNotRun(file, key, head, result.findings, deps.now()))
 
       // A pending review of mine that appeared while the reviewer read is adopted: GitHub allows one a PR.
       const now = await mine()
       if (now) return { status: 'done', result, ...(now.kind === 'pending' ? { reviewId: now.id } : {}) }
       // A run stopped while it read stores nothing.
       signal.throwIfAborted()
-      const { comments, rest } = placeFindings(files, result.findings, names)
-      const body = reviewBody(result.summary, result.findings, rest, head, contentKey(files), names)
+      const { comments, rest } = placeFindings(files, result.findings, names, m.auto.notRun)
+      const body = reviewBody(result.summary, result.findings, rest, head, contentKey(files), names, m.auto.notRun)
       const id = Number((await deps.gh(createArgs(item), env, createInput(head, body, comments))).trim())
       // Posted by itself as the setting says. A head that moved while the reviewer read, or a post GitHub refuses,
       // leaves it my pending review on the head it read, as the mod leaves it; the next head's run replaces it.
-      const post = autoPost(config.post, result.verdict)
+      const post = autoPost(config.post, result)
       if (!post) return { status: 'done', result, reviewId: id }
       const target = { repo: item.repo, number: item.number, title: item.title, sha: head, reviewId: id }
       const refused = await (async () => {
@@ -411,7 +415,8 @@ export function createAutoReview(deps: ReviewDeps) {
       })().catch((error: unknown) => (error instanceof Error && error.message) || String(error))
       if (refused !== undefined) return { status: 'done', result, reviewId: id, refused }
       const verdict = post === 'post-comment' ? 'comment' : result.verdict
-      return { status: 'closed', reviewId: undefined, result: undefined, posted: { repo: item.repo, number: item.number, title: item.title, url: item.url, verdict, at: deps.now() } }
+      const notRun = notRunCount(result.findings)
+      return { status: 'closed', reviewId: undefined, result: undefined, posted: { repo: item.repo, number: item.number, title: item.title, url: item.url, verdict, at: deps.now(), ...(notRun > 0 ? { notRun } : {}) } }
     } finally {
       await removeRun(folder, held, env)
     }

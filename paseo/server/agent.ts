@@ -27,7 +27,7 @@ const waiting = new Map<string, Waiting>()
 const ANSWER = z.object({
   verdict: z.enum(['approve', 'request-changes']),
   summary: z.string().min(1),
-  findings: z.array(z.object({ severity: z.enum(['blocker', 'major', 'minor', 'nit']), path: z.string().min(1), line: z.number().int().positive(), body: z.string().min(1) })),
+  findings: z.array(z.object({ severity: z.enum(['blocker', 'major', 'minor', 'nit']), path: z.string().min(1), line: z.number().int().positive(), body: z.string().min(1), needsRun: z.boolean().optional() })),
   note: z.string().optional(),
 })
 

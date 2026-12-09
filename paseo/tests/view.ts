@@ -101,3 +101,15 @@ test('a finished auto review shows its findings counted by my severity names, wi
   assert.match(line.text, /1 Decision needed/)
   assert.deepEqual(line.findings, ['Decision needed · a.ts:3 · Drops the last row'])
 })
+
+test('a finished auto review whose major needs a run suggests a comment and counts the findings not run yet', () => {
+  const names = MESSAGES.en.auto.severities
+  const result = { verdict: 'approve' as const, summary: 's', findings: [{ severity: 'major' as const, path: 'a.ts', line: 3, body: 'May run twice', needsRun: true }] }
+  const line = autoLine({ kind: 'done', result, reviewId: 7 }, MESSAGES.en, 0, names)!
+  assert.match(line.text, /^Auto review suggests Comment · 1 major · not run yet · 1/)
+})
+
+test('a posted review keeps how many of its findings were not run yet', () => {
+  const posted = { repo: 'o/r', number: 1, title: 'PR 1', url: 'u1', verdict: 'comment' as const, at: 5, notRun: 2 }
+  assert.deepEqual(postedOf({ jobs: {}, postedFrom: 1, posted: [posted] }), [posted])
+})

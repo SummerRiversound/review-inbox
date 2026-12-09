@@ -1,4 +1,4 @@
-import { bandFocus, severityCounts, topFindings, type SeverityNames } from './autoreview'
+import { bandFocus, notRunCount, postedVerdict, severityCounts, topFindings, type SeverityNames } from './autoreview'
 import type { Messages } from './i18n'
 import { itemKey } from './inbox'
 import type { AutoState, InboxItem } from './types'
@@ -14,10 +14,12 @@ export function autoLine(state: AutoState | undefined, m: Messages, now: number,
       return { text: m.auto.running(Math.max(0, Math.floor((now - state.since) / 60_000))), tone: 'warning' }
     case 'done': {
       if (!state.result) return { text: state.reviewId ? m.auto.pending : m.auto.reviewed, tone: 'subtle' }
-      // The mod's line: the verdict it suggests, the findings by severity, and the tokens it took.
+      // The mod's line: the verdict it suggests, the findings by severity, how many are not run yet, and the tokens it took.
       const counts = severityCounts(state.result.findings).map(c => `${c.count} ${names[c.severity]}`)
-      const head = [m.auto.suggests(m.auto.verdicts[state.result.verdict]), counts.length > 0 ? counts.join(', ') : m.auto.noFindings, state.tokens ? m.auto.tokens(Math.round(state.tokens / 1000)) : '']
-      const tone = state.result.verdict === 'request-changes' ? 'error' : state.result.verdict === 'approve' ? 'success' : 'suggestion'
+      const verdict = postedVerdict(state.result)
+      const notRun = notRunCount(state.result.findings)
+      const head = [m.auto.suggests(m.auto.verdicts[verdict]), counts.length > 0 ? counts.join(', ') : m.auto.noFindings, notRun > 0 ? `${m.auto.notRun} · ${notRun}` : '', state.tokens ? m.auto.tokens(Math.round(state.tokens / 1000)) : '']
+      const tone = verdict === 'request-changes' ? 'error' : verdict === 'approve' ? 'success' : 'suggestion'
       // A review moved to a new head with the same content, by no model call, says where from.
       return { text: head.filter(Boolean).join(' · '), tone, findings: topFindings(state.result.findings, names), ...(state.carriedFrom ? { note: m.auto.carried(state.carriedFrom.slice(0, 7)) } : {}) }
     }
