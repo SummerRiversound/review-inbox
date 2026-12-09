@@ -38,7 +38,7 @@ paseo plugin add summerriversound/review-inbox
 
 Requer Paseo 0.17.5 ou posterior e `gh` com login na máquina que roda o daemon do Paseo; os resumos usam o comando `claude` dessa máquina. O painel, a mesa e as configurações vêm nos mesmos nove idiomas. [A visão geral do plugin](paseo/OVERVIEW.md) diz o que ele lê, grava e envia.
 
-As revisões automáticas que começam sozinhas só leem. Quando um achado só pode ser confirmado rodando código, o revisor pede para rodá-lo em vez de supor, e nada é publicado enquanto isso. O pedido espera em Pedidos de permissão, no topo de Para revisar, com o commit do pull request, o autor (marcado quando é de fora da equipe) e as palavras do próprio revisor. Permitir deixa essa revisão seguir com todas as ferramentas para aquele commit; Recusar a deixa terminar sem rodar nada. Ações para todos, na lista, permite todos depois de uma confirmação, ou recusa todos.
+As revisões automáticas que começam sozinhas só leem. Quando um achado só pode ser confirmado rodando código, o revisor pede para rodá-lo em vez de supor, e nada é publicado enquanto isso. O pedido espera em Pedidos de permissão, no topo de Para revisar, com o commit do pull request, o autor (marcado quando é de fora da equipe) e as palavras do próprio revisor. Permitir deixa essa revisão seguir com todas as ferramentas para aquele commit; Recusar a deixa terminar sem rodar nada. Permitir todos, abaixo da lista, permite todos depois de uma confirmação; Recusar todos recusa todos na hora.
 
 ## Requisitos
 
