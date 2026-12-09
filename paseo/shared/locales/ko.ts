@@ -357,6 +357,8 @@ export const ko: Messages = {
     finished: (verdict: string) => `자동 리뷰 완료, 제안: ${verdict}`,
     posted: verdict => `자동 리뷰를 게시했습니다: ${verdict}`,
     postFailed: error => `자동 리뷰를 임시 리뷰로 남겼습니다. 게시에 실패했습니다: ${error}`,
+    permission: '코드를 실행해도 되는지 내 허락을 기다리는 중',
+    permissionAsked: '자동 리뷰가 코드 실행을 요청했습니다',
   },
   prompt: {
     addButton: (path, names) => `리뷰 인박스에 버튼을 하나 추가해 줘. ${path}를 고치고, 없으면 {"buttons": []}로 만들어. 항목은 {"id", "name", "scope": "review" | "pr" | "issue", "prompt"} 모양이고, prompt에는 {{.이름}} 형태로 ${names}를 쓸 수 있어. 먼저 버튼이 무엇을 할지 나에게 물어봐.`,

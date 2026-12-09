@@ -38,6 +38,8 @@ paseo plugin add summerriversound/review-inbox
 
 Necesita Paseo 0.17.5 o posterior y `gh` con sesión iniciada en la máquina que ejecuta el daemon de Paseo; los resúmenes usan allí el comando `claude`. El panel, el escritorio y los ajustes vienen en los mismos nueve idiomas. [La descripción del complemento](paseo/OVERVIEW.md) explica qué lee, escribe y envía.
 
+Las revisiones automáticas que se inician solas solo leen. Cuando un hallazgo solo se puede confirmar ejecutando código, quien revisa pide ejecutarlo en vez de suponer, y mientras tanto no se publica nada. La solicitud espera en Solicitudes de permiso, arriba de Por revisar, con el commit del pull request, su autor (marcado si es de fuera del equipo) y las palabras de quien revisa. Permitir deja que esa revisión siga con todas las herramientas para ese commit; Rechazar la deja terminar sin ejecutar nada. Acciones para todas, en la lista, las permite todas tras una confirmación, o las rechaza todas.
+
 ## Requisitos
 
 - Claude Code 2.1.287 o posterior, las primeras compilaciones con mods (plugins de hooks de función). Probado en 2.1.334. Los mods están en acceso anticipado y su API puede cambiar entre versiones.

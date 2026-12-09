@@ -2,7 +2,7 @@ import { defineRpc, defineSubscription } from '@getpaseo/plugin'
 import { z } from 'zod'
 import type { Places } from './link'
 import type { InboxConfig } from './settings'
-import type { Actions, Activity, AutoState, Capped, GroupResult, InboxItem, IssueItem, MyPr, Note, PostedReview, Settling } from './types'
+import type { Actions, Activity, AutoState, Capped, GroupResult, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, Settling } from './types'
 
 // The fetched lists as the mod keeps them: the panel draws them with the mod's own rules from ./shared.
 // They come from this plugin's own server, so they are typed here and not checked field by field.
@@ -28,6 +28,8 @@ export const inboxView = z.object({
   autoToday: z.number().optional(),
   // Auto reviews posted by themselves and not checked yet, newest first: the Auto review done group.
   posted: z.custom<PostedReview[]>(),
+  // Run requests waiting for my decision, oldest first.
+  permissions: z.custom<PermissionRequest[]>(),
   // What I hid, by hide key, until the card changes.
   hidden: z.record(z.string(), z.string()),
   // My notes and snoozes, by the same key as a hide.
@@ -96,6 +98,14 @@ export const threadRpc = defineRpc({
   name: 'inbox.thread',
   input: z.object({ id: z.string(), action: z.enum(['done', 'unsubscribe']), undo: z.boolean().optional() }),
   output: z.object({}),
+})
+
+// Grant or Deny on run requests, one or all at once: each `sha` is the head its row showed, and a request whose head moved or that is no
+// longer waiting is left as it is. `decided` counts the ones taken.
+export const permissionRpc = defineRpc({
+  name: 'inbox.permission',
+  input: z.object({ decision: z.enum(['grant', 'deny']), requests: z.array(z.object({ key: z.string(), sha: z.string() })).min(1).max(200) }),
+  output: z.object({ decided: z.number() }),
 })
 
 // Check all on Auto review done: the posted reviews it showed, by when each was posted, leave the group; one posted since stays.

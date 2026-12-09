@@ -38,6 +38,8 @@ paseo plugin add summerriversound/review-inbox
 
 It needs Paseo 0.17.5 or later and a signed-in `gh` on the machine that runs the Paseo daemon; summaries use the `claude` command there. The panel, the desk and the settings come in the same nine languages. [The plugin's overview](paseo/OVERVIEW.md) says what it reads, writes and sends.
 
+Auto reviews that start by themselves only read. When a finding can be settled only by running code, the reviewer asks to run it instead of guessing, and nothing is posted meanwhile. The request waits under Permission requests atop To review, with the pull request's commit, its author (marked when outside the team) and the reviewer's own words. Grant lets that review go on with every tool for that commit; Deny lets it finish without running anything. All actions on the list grants them all after one confirm, or denies them all.
+
 ## Requirements
 
 - Claude Code 2.1.287 or later, the first builds with mods (function-hook plugins). Tested on 2.1.334. Mods are in early access, and their API may change between releases.

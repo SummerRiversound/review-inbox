@@ -20,10 +20,10 @@ import { DISPLAY_PARTS, parseHidden, plainLine, toggled, type DisplayPart } from
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
-import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
+import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
 import { type FillTo, type GoesTo, onNewLine, OpenerContext, useFill, useFillTo, useOpener } from './fill'
-import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePlaces, useRefresh, useSeen, useThread } from './inbox'
+import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePermission, usePlaces, useRefresh, useSeen, useThread } from './inbox'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 import { Menu } from './menu'
@@ -257,6 +257,30 @@ function BulkConfirm({ s, c, ask, goesTo, model, onClose, onConfirm }: { s: Styl
   )
 }
 
+// Grant all, asked first: every pull request whose code it lets run, with its head and author, an author outside the team marked.
+function GrantAllConfirm({ s, c, list, onClose, onConfirm }: { s: Styles; c: PluginTheme['colors']; list: PermissionRequest[] | undefined; onClose: () => void; onConfirm: () => void }) {
+  const { m, t } = useMessages()
+  return (
+    <Modal title={t('perm.grantAll')} open={list !== undefined} onOpenChange={open => (open ? undefined : onClose())}>
+      <Modal.Content>
+        <Text style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{t('perm.confirmLead')}</Text>
+        <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 8, backgroundColor: c.surface1 }}>
+          {(list ?? []).map((p, n) => (
+            <View key={p.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: n === 0 ? 0 : 1, borderTopColor: c.border }}>
+              <Text style={{ flex: 1, color: c.foreground, fontSize: 12 }} numberOfLines={1}>{`${p.repo} #${p.number} · ${p.head.slice(0, 7)} · ${p.author}`}</Text>
+              {p.outside ? <Text style={{ color: c.statusWarning, fontSize: 12, fontWeight: '600' }}>{t('perm.outside')}</Text> : null}
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+          <Button s={s} label={m.direct.cancel} onPress={onClose} />
+          <Button s={s} main label={t('perm.confirm', { count: list?.length ?? 0 })} onPress={onConfirm} />
+        </View>
+      </Modal.Content>
+    </Modal>
+  )
+}
+
 // My note on a card, as the drawer writes it above the title: its text and the day its snooze ends.
 function noteText(note: Note | undefined, m: Messages): string | undefined {
   const until = note?.until === undefined ? undefined : new Date(note.until)
@@ -472,6 +496,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const settings = useSettings(inboxSettings)
   const markSeen = useSeen()
   const checkAuto = useAutoCheck()
+  const decide = usePermission()
   // When the inbox was last closed, as it read on opening: a card stays marked until the inbox closes again.
   const seenAt = useRef<number | undefined>(undefined)
   useEffect(() => markSeen, [])
@@ -490,6 +515,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const [menu, setMenu] = useState('')
   const closeMenu = () => setMenu('')
   const [ask, setAsk] = useState<BulkAsk>()
+  // Grant all asks first, over the requests listed when it was pressed.
+  const [granting, setGranting] = useState<PermissionRequest[]>()
   const focused = useFillTo()
   const models = useModelChoices()
   // The card whose note is being written, one at a time as in the drawer.
@@ -900,6 +927,36 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       <Button s={s} label={m.auto.checkAll} onPress={() => checkAuto.mutate(view.posted.map(p => p.at), { onError: () => toast.show(m.toast.retry) })} />
     </View></View>
   )
+  // Run requests: a reviewer held to reading asked to run code, and its review waits for me. A row shows what the plugin read itself, then
+  // the reviewer's words, marked as its own; Grant and Deny decide it, and the list's All actions menu decides them all, Grant all after a confirm.
+  const decideOn = (decision: 'grant' | 'deny', list: PermissionRequest[]) =>
+    decide.mutate({ decision, requests: list.map(p => ({ key: p.key, sha: p.head })) }, { onError: () => toast.show(m.toast.retry) })
+  const permissionCard = (p: PermissionRequest): Card => ({
+    key: `permission:${p.key}`, where: `${p.repo} #${p.number}`, tag: p.outside ? t('perm.outside') : '', tagColor: c.statusWarning, strong: p.outside, name: p.title,
+    label: `${p.title}, ${p.repo} #${p.number}${p.outside ? `, ${t('perm.outside')}` : ''}`,
+    detail: (
+      <View style={{ gap: 4 }}>
+        <Text style={s.note(c.foregroundMuted)}>{t('perm.facts', { sha: p.head.slice(0, 7), author: p.author })}</Text>
+        <Text style={s.note(c.foregroundMuted)}>{t('perm.words')}</Text>
+        <Text style={s.note(c.foreground)}>{t('perm.what', { what: p.what })}</Text>
+        <Text style={s.note(c.foreground)}>{t('perm.why', { why: p.why })}</Text>
+        <View style={s.buttons}><View style={s.buttonGroup}>
+          <Button s={s} main label={t('perm.grant')} onPress={() => decideOn('grant', [p])} />
+          <Button s={s} label={t('perm.deny')} onPress={() => decideOn('deny', [p])} />
+          <Button s={s} label={t('github')} onPress={() => void openExternalUrl(p.url)} />
+        </View></View>
+      </View>
+    ),
+  })
+  const permissionsHead = `${t('perm.group')} ${view.permissions.length}`
+  const permissionMenu = (
+    <View key="permission-menu" style={[s.buttons, { marginTop: 0, padding: 10 }]}>
+      <Menu c={c} compact={layout.compact} title={m.buttons.all} open={menu === 'permissions'} onClose={closeMenu}
+        items={[{ key: 'grant', label: t('perm.grantAll'), onPress: () => setGranting(view.permissions) }, { key: 'deny', label: t('perm.denyAll'), onPress: () => decideOn('deny', view.permissions) }]}
+        trigger={<Button s={s} label={m.buttons.allOf(view.permissions.length)} expanded={menu === 'permissions'} onPress={() => setMenu(menu === 'permissions' ? '' : 'permissions')} />} />
+    </View>
+  )
+  const grantAll = <GrantAllConfirm s={s} c={c} list={granting} onClose={() => setGranting(undefined)} onConfirm={() => (granting ? decideOn('grant', granting) : undefined, setGranting(undefined))} />
   // The drawer's This repo N and All N above the tabs, while the tabs mix this workspace's repository with others; Browse has none.
   const tabCounts = state.tab === 'review' ? scoped.counts.review : scoped.counts.work
   const scopeRow =
@@ -1016,6 +1073,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     // Each tab's sections in blocks, a gap between them on the left; a block with a heading names it there, as Browse names its two lists.
     const tabs: Record<(typeof TABS)[number], { heading?: string; sections: Section[] }[]> = {
       review: [{ sections: [
+        ...(view.permissions.length > 0 ? [{ id: 'permissions', title: t('perm.group'), head: permissionsHead, cards: view.permissions.map(permissionCard), tone: c.statusWarning, notes: [permissionMenu] }] : []),
         { id: 'auto', title: t('auto.done'), head: m.sections.autoDone(view.posted.length), cards: view.posted.map(postedCard), ...(view.posted.length > 0 ? { notes: [checkAll] } : {}) },
         reviewSection('session', sorted(review.session)),
         reviewSection('direct', sorted(review.direct)),
@@ -1083,6 +1141,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         {found ? null : scopeRow}
         {found ? null : tabBar}
         {bulkConfirm}
+      {grantAll}
         <View style={s.desk} onLayout={e => desk.measure(e.nativeEvent.layout.width)}>
           {found ? null : <View style={s.sections}><ScrollView>
             {groups.map((group, n) => (
@@ -1165,10 +1224,14 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {found ? null : scopeRow}
       {found ? null : tabBar}
       {bulkConfirm}
+      {grantAll}
       {toolbar}
       <ScrollView key={found ? 'search' : state.tab}><Appear id={found ? 'search' : state.tab}>
         {found ?? (state.tab === 'review' ? (
           <>
+            {view.permissions.length > 0 ? (
+              <Group s={s} c={c} folded={state.folded.includes('permissions')} onFold={() => foldGroup('permissions')} title={permissionsHead}>{[...view.permissions.map((p, n) => row(permissionCard(p), n === 0)), permissionMenu]}</Group>
+            ) : null}
             <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...view.posted.map((p, n) => row(postedCard(p), n === 0)), checkAll] : []}</Group>
             {group('session', m.sections.session(review.session.length), sorted(review.session).map(reviewCard))}
             {group('direct', m.sections.direct(review.direct.length), sorted(review.direct).map(reviewCard))}

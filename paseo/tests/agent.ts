@@ -229,3 +229,16 @@ test('a Codex reviewer asks for data in its last message, and its next last mess
   assert.deepEqual(sent, ['Fetched.'])
   assert.deepEqual(out, { answer: '{"verdict":"approve"}' })
 })
+
+test('a Claude reviewer asks to run code through the request tool, and that request is its answer: no follow-up, the run ends', async () => {
+  const replies: { isError?: boolean; text?: string }[] = []
+  const { paseo, sent } = fakePaseo(async cwd => {
+    replies.push(await ask({ items: ITEMS, run: { what: 'npm test', why: 'x' } }, cwd))
+    replies.push(await ask({ run: { what: 'npm test', why: 'The empty case may throw', notes: 'One blocker' } }, cwd))
+  })
+  const out = await paseoReviewer(paseo)({ ...RUN, check: () => undefined, followUp: async () => undefined })
+  assert.equal(replies[0]!.isError, true, 'items and a run at once are refused')
+  assert.match(replies[1]!.text!, /waits for the person/)
+  assert.deepEqual(sent, [])
+  assert.deepEqual('answer' in out && JSON.parse(out.answer), { request: 'run', what: 'npm test', why: 'The empty case may throw', notes: 'One blocker' })
+})

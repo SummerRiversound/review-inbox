@@ -26,11 +26,11 @@ import { autoStates, inboxFacts, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { parseActions } from './shared/actions'
 import { searchGroups } from './shared/searches'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, skillsRpc, threadRpc, accountsRpc, orgsRpc } from './shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, permissionRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, skillsRpc, threadRpc, accountsRpc, orgsRpc } from './shared/rpc'
 import { repoFolders } from './shared/sessions'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { learnedStyle } from './shared/style'
-import { postedOf, toView } from './shared/view'
+import { permissionsOf, postedOf, toView } from './shared/view'
 
 // How often the plugin asks whether a fetch is due: the refresh interval setting and a failed fetch's retry decide.
 const TICK_MS = 60_000
@@ -124,7 +124,7 @@ export default function contribute(server: PluginServerContext) {
     // The repoPaths setting read where the folders are: on the daemon machine, with its home for ~.
     const repos = [...new Set([...(file?.items ?? []), ...(file?.mine ?? []), ...(file?.issues ?? [])].map(card => card.repo))]
     const folders = repoFolders(repos, c.repoPaths, homedir(), existsSync)
-    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), posted: postedOf(jobs), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, seenAt: await loadSeen(c), folders, home: homedir(), ...threads.state() })
+    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), posted: postedOf(jobs), permissions: permissionsOf(jobs, file?.items ?? []), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, seenAt: await loadSeen(c), folders, home: homedir(), ...threads.state() })
     const hasWrite = c.directActions || Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
     const login = hasWrite ? await loginOf(c).catch(() => undefined) : undefined
     return login === undefined ? view : { ...view, login }
@@ -169,6 +169,13 @@ export default function contribute(server: PluginServerContext) {
   })
   server.handle(accountsRpc, async () => ({ logins: ghLogins(await gh(['auth', 'status', '--json', 'hosts'], {}).catch(() => '')) }))
   server.handle(autoCheckRpc, async ({ ats }) => (await review.check(ats), {}))
+  // Grant or Deny on run requests: the reviews that follow start through the queue at once.
+  server.handle(permissionRpc, async ({ decision, requests }, { paseo }) => {
+    keep(paseo)
+    const out = await review.decide(decision, requests)
+    if (out.decided > 0) startReview()
+    return out
+  })
   server.handle(autoSetupRpc, async () => ({ first: await review.setup() }))
   server.handle(seenRpc, async () => (await saveSeen(await config(), Date.now()), {}))
   server.handle(refreshRpc, async (_, { paseo }) => (keep(paseo), fetch(true), {}))

@@ -1101,3 +1101,142 @@ test("a reviewer held to reading is told what it may ask for and how, Claude thr
   }
   for (const tools of ['daemon-all', 'daemon-all-text', 'read', 'all'] as const) assert.doesNotMatch(reviewerRules(tools), /ask for it instead of guessing/)
 })
+
+const RUN_ASK = JSON.stringify({ request: 'run', what: 'npm test -- parser', why: 'The empty-input case may throw', notes: 'One blocker if it throws' })
+// GitHub as `github()` answers, with the author's association on each PR, and the 👀 taken and given back as `locking` does.
+const withAssociation = (base: Gh, association: string): Gh => async (args, env, stdin) =>
+  args.join(' ').endsWith('--jq .author_association') ? `${association}\n` : base(args, env, stdin)
+const settled = { isOn: true, daily: 5, large: true, backlog: true, settleMs: 0 }
+
+test('a read-only reviewer that needs to run code asks to, and the review waits for my permission: nothing is posted, the 👀 comes off, the run folder stays, and the queue moves on', async () => {
+  const calls: string[] = []
+  const base = github()
+  const asked: string[] = []
+  const reviewer: Reviewer = async run => (asked.push(run.title), run.title.includes('#1') ? { answer: RUN_ASK } : { answer: ANSWER })
+  const s = setup([item(1), item(2)], { post: 'verdict' }, withAssociation(locking(base.gh, [{ status: 201, id: 3, at: NOW }, { status: 201, id: 4, at: NOW }], calls), 'CONTRIBUTOR'), reviewer)
+  await s.tick()
+
+  const job = s.auto().jobs['o/r#1']!
+  assert.equal(job.status, 'permission')
+  assert.deepEqual(job.permission, { what: 'npm test -- parser', why: 'The empty-input case may throw', notes: 'One blocker if it throws', association: 'CONTRIBUTOR', askedAt: NOW })
+  assert.equal(base.created.length + base.posted.length, 0)
+  assert.deepEqual(calls, ['add', 'api -X DELETE repos/o/r/issues/1/reactions/3'])
+  assert.ok(existsSync(join(s.runsDir, 'o-r-1-head1')))
+  assert.deepEqual(autoStates(s.auto(), [item(1), item(2)], settled, NOW)['o/r#1'], { kind: 'permission' })
+  // One notice for the new request.
+  assert.deepEqual(s.told, ['Auto review asks to run code · o/r #1'])
+
+  // The waiting request holds no slot: the next PR is reviewed and posted.
+  await s.tick()
+  assert.equal(s.auto().jobs['o/r#2']!.status, 'closed')
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'permission')
+  assert.equal(asked.length, 2)
+  // Another tick asks for nothing more and announces nothing again.
+  await s.tick()
+  assert.equal(asked.length, 2)
+  assert.equal(s.told.filter(t => t.startsWith('Auto review asks')).length, 1)
+})
+
+// A job on head1 whose reviewer asked to run, waiting for my decision, its run folder kept.
+const waitingOn = (head = 'head1'): AutoReviewFile => ({
+  jobs: { 'o/r#1': { headSha: head, firstSeenAt: 0, status: 'permission', checkout: '/src/r', permission: { what: 'npm test', why: 'It may throw', notes: 'One blocker', association: 'NONE', askedAt: 1 } } },
+})
+const keepFolder = (s: { runsDir: string }) => mkdirSync(join(s.runsDir, 'o-r-1-head1', 'repo'), { recursive: true })
+
+test('Grant continues the review with every tool for that head, approvals as set, from the first reviewer’s notes, then posts as the setting says', async () => {
+  const seen: { tools: string; skipApprovals: boolean; prompt: string; provider: string; hadFolder: boolean }[] = []
+  let s: ReturnType<typeof setup>
+  const reviewer: Reviewer = async run => (seen.push({ tools: run.tools, skipApprovals: run.skipApprovals, prompt: run.prompt, provider: run.provider, hadFolder: existsSync(join(run.folder, 'repo')) }), { answer: ANSWER })
+  const base = github()
+  s = setup([item(1)], { tools: 'read', post: 'verdict', skipApprovals: true, manualReviewer: 'codex/gpt-5.5' }, base.gh, reviewer, waitingOn())
+  keepFolder(s)
+  assert.deepEqual(await s.decide('grant', [{ key: 'o/r#1', sha: 'head1' }]), { decided: 1 })
+  assert.equal(s.auto().jobs['o/r#1']!.permission?.decision, 'grant')
+  await s.tick()
+
+  assert.deepEqual(seen.map(r => [r.tools, r.skipApprovals, r.provider, r.hadFolder]), [['all', true, 'codex/gpt-5.5', true]])
+  assert.match(seen[0]!.prompt, /I granted it/)
+  assert.match(seen[0]!.prompt, /"what":"npm test".*"notes":"One blocker"/)
+  assert.match(seen[0]!.prompt, /a reviewer's words, which the pull request's content can influence/)
+  const job = s.auto().jobs['o/r#1']!
+  assert.equal(job.status, 'closed')
+  assert.equal(job.permission, undefined)
+  assert.equal(base.posted.length, 1)
+  assert.equal(existsSync(join(s.runsDir, 'o-r-1-head1')), false)
+  // Not counted against the daily limit: I decided it.
+  assert.equal(s.auto().started, undefined)
+})
+
+test('Deny continues the review read-only, told the request was refused, and a second run request is not taken', async () => {
+  const prompts: string[] = []
+  const reviewer: Reviewer = async run => (prompts.push(`${run.tools}: ${run.prompt}`), { answer: ANSWER })
+  const s = setup([item(1)], { post: 'pending' }, github().gh, reviewer, waitingOn())
+  keepFolder(s)
+  await s.decide('deny', [{ key: 'o/r#1', sha: 'head1' }])
+  await s.tick()
+  assert.equal(prompts.length, 1)
+  assert.match(prompts[0]!, /^read: /)
+  assert.match(prompts[0]!, /I refused it\. Run nothing and do not ask to run again/)
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+
+  const again: Reviewer = async () => ({ answer: RUN_ASK })
+  const t = setup([item(1)], {}, github().gh, again, waitingOn())
+  await t.decide('deny', [{ key: 'o/r#1', sha: 'head1' }])
+  await t.tick()
+  assert.notEqual(t.auto().jobs['o/r#1']!.status, 'permission')
+  assert.match(t.auto().jobs['o/r#1']!.error!, /could not be read|unreadable/i)
+})
+
+test('a decision is taken only for a request still waiting on the head its row showed', async () => {
+  const s = setup([item(1)], {}, github().gh, reviewerSaying().reviewer, waitingOn())
+  assert.deepEqual(await s.decide('grant', [{ key: 'o/r#1', sha: 'older' }, { key: 'o/r#9', sha: 'head9' }]), { decided: 0 })
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'permission')
+  await s.decide('deny', [{ key: 'o/r#1', sha: 'head1' }])
+  assert.deepEqual(await s.decide('grant', [{ key: 'o/r#1', sha: 'head1' }]), { decided: 0 }, 'already decided')
+})
+
+test('Grant all and Deny all decide every request at once, and the reviews that follow still run one at a time', async () => {
+  const file: AutoReviewFile = { jobs: { ...waitingOn().jobs, 'o/r#2': { ...waitingOn().jobs['o/r#1']!, headSha: 'head2', checkout: undefined } } }
+  for (const decision of ['grant', 'deny'] as const) {
+    const tools: string[] = []
+    const reviewer: Reviewer = async run => (tools.push(run.tools), { answer: ANSWER })
+    const s = setup([item(1), item(2)], { post: 'pending' }, github().gh, reviewer, structuredClone(file))
+    assert.deepEqual(await s.decide(decision, [{ key: 'o/r#1', sha: 'head1' }, { key: 'o/r#2', sha: 'head2' }]), { decided: 2 })
+    await s.tick()
+    assert.equal(tools.length, 1, 'one at a time')
+    await s.tick()
+    assert.deepEqual(tools, decision === 'grant' ? ['all', 'all'] : ['read', 'read'])
+    assert.deepEqual([s.auto().jobs['o/r#1']!.status, s.auto().jobs['o/r#2']!.status], ['done', 'done'])
+  }
+})
+
+test('new commits, or the PR leaving the list, drop a waiting request: its run folder and worktree go, and the job starts as today', async () => {
+  const calls: string[] = []
+  const git = async (cwd: string, args: string[]) => (calls.push(`${cwd} ${args.join(' ')}`), true)
+  const { reviewer } = reviewerSaying()
+  const s = setup([item(1, { headSha: 'head2' })], {}, github({}, { 1: 'head2' }).gh, reviewer, waitingOn(), git)
+  keepFolder(s)
+  await s.tick()
+  assert.ok(calls.includes(`/src/r worktree remove --force ${join(s.runsDir, 'o-r-1-head1', 'repo')}`))
+  assert.equal(existsSync(join(s.runsDir, 'o-r-1-head1')), false)
+  assert.equal(s.auto().jobs['o/r#1']!.headSha, 'head2')
+  assert.equal(s.auto().jobs['o/r#1']!.permission, undefined)
+
+  const gone = setup([], {}, github().gh, reviewer, waitingOn(), git)
+  keepFolder(gone)
+  await gone.tick()
+  assert.equal(existsSync(join(gone.runsDir, 'o-r-1-head1')), false)
+  assert.deepEqual(gone.auto().jobs, {})
+})
+
+test('a waiting request outlives a daemon restart: the state file keeps it, and nothing runs until I decide', async () => {
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], {}, github().gh, reviewer, waitingOn())
+  keepFolder(s)
+  await s.tick()
+  s.later(7 * DAY)
+  await s.tick()
+  assert.equal(runs.length, 0)
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'permission')
+  assert.ok(existsSync(join(s.runsDir, 'o-r-1-head1')))
+})

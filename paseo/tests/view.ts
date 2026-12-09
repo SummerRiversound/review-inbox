@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { issueHide, prHide } from '../shared/tabs'
 import type { InboxItem, IssueItem, MyPr } from '../shared/types'
-import { postedOf, reviewGroups, counted, workGroups } from '../shared/view'
+import { permissionsOf, postedOf, reviewGroups, counted, workGroups } from '../shared/view'
 import { bandFocus, parseSeverityNames, topFindings } from '../shared/autoreview'
 import { MESSAGES } from '../shared/i18n'
 import { autoLine, focusLine } from '../shared/autoline'
@@ -100,4 +100,21 @@ test('a finished auto review shows its findings counted by my severity names, wi
   const line = autoLine({ kind: 'done', result, reviewId: 7 }, MESSAGES.en, 0, names)!
   assert.match(line.text, /1 Decision needed/)
   assert.deepEqual(line.findings, ['Decision needed · a.ts:3 · Drops the last row'])
+})
+
+test('run requests are listed oldest first with facts the plugin read, only while their PR is on the list at that head, and an author off the team is marked', () => {
+  const asked = (askedAt: number, association: string) => ({ what: 'npm test', why: 'It may throw', association, askedAt })
+  const file = {
+    jobs: {
+      'o/r#1': { headSha: 'h1', firstSeenAt: 0, status: 'permission' as const, permission: asked(2, 'MEMBER') },
+      'o/r#2': { headSha: 'h2', firstSeenAt: 0, status: 'permission' as const, permission: asked(1, 'FIRST_TIME_CONTRIBUTOR') },
+      'o/r#3': { headSha: 'old', firstSeenAt: 0, status: 'permission' as const, permission: asked(0, 'OWNER') },
+      'o/r#4': { headSha: 'h4', firstSeenAt: 0, status: 'permission' as const, permission: asked(3, '') },
+      'o/r#5': { headSha: 'h5', firstSeenAt: 0, permission: { ...asked(0, 'OWNER'), decision: 'grant' as const } },
+    },
+  }
+  const list = permissionsOf(file, [item(1), item(2, { author: 'stranger' }), item(3), item(4), item(5)])
+  assert.deepEqual(list.map(p => [p.number, p.author, p.head, p.outside]), [[2, 'stranger', 'h2', true], [1, 'ann', 'h1', false], [4, 'ann', 'h4', true]])
+  assert.deepEqual(Object.keys(list[0]!).sort(), ['askedAt', 'author', 'head', 'key', 'number', 'outside', 'repo', 'title', 'url', 'what', 'why'])
+  assert.deepEqual(autoLine({ kind: 'permission' }, MESSAGES.en, 0, MESSAGES.en.auto.severities), { text: 'Waiting for your permission to run code', tone: 'warning' })
 })

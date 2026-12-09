@@ -1,7 +1,7 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxView } from '../shared/rpc'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, skillsRpc, threadRpc, accountsRpc, orgsRpc } from '../shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, permissionRpc, placesRpc, refreshRpc, seenRpc, skillsRpc, threadRpc, accountsRpc, orgsRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -68,6 +68,13 @@ export const useSeen = () => {
     client.setQueryData<InboxView>(KEY, view => view && { ...view, seenAt: Date.now() })
     void mark({}).catch(() => undefined)
   }
+}
+
+// Grant or Deny on run requests, one or all; the lists are read again at once, so the decided ones leave the group.
+export const usePermission = () => {
+  const decide = useRpc(permissionRpc)
+  const client = useQueryClient()
+  return useMutation({ mutationFn: (input: Parameters<typeof decide>[0]) => decide(input), onSettled: () => client.invalidateQueries({ queryKey: KEY }) })
 }
 
 // Check all on Auto review done; the lists are read again at once, so the group goes.

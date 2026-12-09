@@ -361,6 +361,8 @@ export const ptBR: Messages = {
     finished: (verdict: string) => `Revisão automática pronta, sugere: ${verdict}`,
     posted: verdict => `Revisão automática publicada como ${verdict}`,
     postFailed: error => `A revisão automática ficou como sua revisão pendente; a publicação falhou: ${error}`,
+    permission: 'Aguardando sua permissão para rodar código',
+    permissionAsked: 'A revisão automática pede para rodar código',
   },
   prompt: {
     addButton: (path: string, names: string) => `Adicione um botão à minha caixa de revisões editando ${path}; crie como {"buttons": []} se não existir. Cada entrada é {"id", "name", "scope": "review" | "pr" | "issue", "prompt"}, e o prompt pode usar ${names} como {{.Name}}. Primeiro me pergunte o que o botão deve fazer.`,
