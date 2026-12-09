@@ -4,13 +4,14 @@ import { homedir } from 'node:os'
 import { basename, join, resolve, sep } from 'node:path'
 import { type AgentToolDefinition, defineAgentTool, type PluginHandlerContext } from '@getpaseo/plugin/server'
 import { z } from 'zod'
-import { SUBMIT_TOOL } from '../shared/autoreview'
+import { MAX_READ_ITEMS, REQUEST_TOOL, SUBMIT_TOOL } from '../shared/autoreview'
 import { isClaude, isCodexFamily } from '../shared/models'
 import type { AutoResult } from '../shared/types'
 
 // Paseo's API as handlers receive it; @getpaseo/client is not installed beside a plugin from Git.
 type PaseoApi = PluginHandlerContext['paseo']
 import type { Reviewer } from './review'
+import { READ_ITEM } from './requests'
 
 // A review given up on after this long; its agent is archived, which stops it.
 const RUN_MS = 30 * 60_000
@@ -21,7 +22,8 @@ const DENIED = 'Nobody can answer a permission request during an auto review. Do
 const HIDDEN = ['Agent', 'Task', 'ReportFindings']
 
 // Runs waiting for their answer, by run folder name: the submit tool is attached only to an agent opened in one.
-type Waiting = { check: (answer: AutoResult) => string | undefined; answer?: AutoResult }
+// `request` is what the reviewer asked for instead of answering, until the plugin sends it what it fetched.
+type Waiting = { check: (answer: AutoResult) => string | undefined; answer?: AutoResult; request?: string }
 const waiting = new Map<string, Waiting>()
 
 const ANSWER = z.object({
@@ -46,7 +48,20 @@ export const submitTool = defineAgentTool({
   },
 })
 
-export const reviewTools = (cwd: string): AgentToolDefinition[] => (waiting.has(basename(cwd)) ? [submitTool] : [])
+// A reviewer held to reading asks for data the run folder lacks; the plugin fetches it when the turn ends and sends a follow-up.
+export const requestTool = defineAgentTool({
+  name: REQUEST_TOOL,
+  description: `Ask the plugin for data the run folder lacks, instead of answering: up to ${MAX_READ_ITEMS} items. End your turn after calling it; a message names the files it fetched.`,
+  input: z.object({ items: z.array(READ_ITEM).min(1).max(MAX_READ_ITEMS) }),
+  execute: ({ items }, { agent }) => {
+    const run = waiting.get(basename(agent.cwd))
+    if (!run) return { isError: true, text: 'No review is waiting in this folder.' }
+    run.request = JSON.stringify({ request: 'read', items })
+    return { text: 'Asked. End your turn now; the plugin fetches it and sends you a message naming the files.' }
+  },
+})
+
+export const reviewTools = (cwd: string): AgentToolDefinition[] => (waiting.has(basename(cwd)) ? [submitTool, requestTool] : [])
 
 const outsidePrivate = (path: string) => resolve(path).replace(/^\/private(?=\/)/, '')
 const inside = (folder: string, path: string) => {
@@ -56,7 +71,7 @@ const inside = (folder: string, path: string) => {
 
 // What the reviewer may do without a person: answer and read the run folder. Everything else is refused.
 export function allows(request: { name: string; input?: Record<string, unknown> }, folder: string): boolean {
-  if (request.name.endsWith(SUBMIT_TOOL)) return true
+  if (request.name.endsWith(SUBMIT_TOOL) || request.name.endsWith(REQUEST_TOOL)) return true
   const input = request.input ?? {}
   if (['Read', 'Grep', 'Glob', 'LS'].includes(request.name)) {
     const path = input.file_path ?? input.path
@@ -162,16 +177,26 @@ export const paseoReviewer =
       })
       try {
         const deadline = Date.now() + RUN_MS
+        // The next turn: the first, or a follow-up the plugin sends after a turn that asked for more.
+        let next: string | undefined
         for (;;) {
           const left = deadline - Date.now()
           if (left <= 0) return { error: 'the review took longer than 30 minutes' }
           // A stop does not wait for the turn: the agent is archived below, which ends it.
-          const finish = agent.waitForFinish(left)
+          const finish = next === undefined ? agent.waitForFinish(left) : agent.run(next, { timeoutMs: left })
+          next = undefined
           finish.catch(() => undefined)
           const done = run.signal.aborted ? 'stopped' : await Promise.race([finish, stopped])
           if (done === 'stopped') return { error: STOPPED }
           if (slot.answer) return { answer: JSON.stringify(slot.answer) }
-          if (done.status === 'idle') return done.lastMessage ? { answer: done.lastMessage } : { error: 'the reviewer gave no answer' }
+          if (done.status === 'idle') {
+            const said = slot.request ?? done.lastMessage
+            slot.request = undefined
+            if (!said) return { error: 'the reviewer gave no answer' }
+            next = await run.followUp(said)
+            if (next === undefined) return { answer: said }
+            continue
+          }
           if (done.status !== 'permission') {
             const error = done.error ?? `the reviewer stopped (${done.status})`
             return OUT_OF_TURNS.test(error) ? { error, outOfTurns: true } : { error }

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { createAutoReview, type ReviewDeps, type Reviewer } from '../server/review'
-import { autoStates, contentKey, marker, SUBMIT_TOOL } from '../shared/autoreview'
+import { autoStates, contentKey, marker, REQUEST_TOOL, reviewerRules, SUBMIT_TOOL } from '../shared/autoreview'
 import type { Gh } from '../shared/fetch'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from '../shared/settings'
 import type { AutoReviewFile, InboxItem } from '../shared/types'
@@ -955,4 +955,149 @@ test("auto keeps the picked model's own thinking level, and a reviewer that cann
   const s = setup([item(1)], {}, github().gh, reviewer, undefined, undefined, { pickModel: async () => { throw new Error('no model the reviewer can run on is offered now') } })
   await s.tick()
   assert.equal(s.auto().jobs['o/r#1']!.error, 'no model the reviewer can run on is offered now')
+})
+
+// GitHub as `github()` answers, with the failed checks at head1 and their jobs' logs.
+const withFailedChecks = (base: Gh, logs: Record<number, string>): Gh => async (args, env, stdin) => {
+  const call = args.join(' ')
+  if (call.startsWith('api repos/o/r/commits/head1/check-runs') && call.includes('failure'))
+    return JSON.stringify([{ id: 5, name: 'test (node 20)', app: 'github-actions' }, { id: 6, name: 'lint', app: 'github-actions' }, { id: 7, name: 'deploy', app: 'vercel' }])
+  const job = /actions\/jobs\/(\d+)\/logs$/.exec(call)?.[1]
+  if (job !== undefined) {
+    if (logs[Number(job)] === undefined) throw new Error('gone')
+    return logs[Number(job)]!
+  }
+  return base(args, env, stdin)
+}
+
+test("the ends of the logs of GitHub Actions jobs that failed at the head go into the run folder, bounded, and the reviewer is told where", async () => {
+  const seen: { prompt: string; log?: string; files: string[] }[] = []
+  const reviewer: Reviewer = async run => {
+    const logs = join(run.folder, 'ci-logs')
+    const files = existsSync(logs) ? readdirSync(logs) : []
+    seen.push({ prompt: run.prompt, files, ...(files[0] ? { log: readFileSync(join(logs, files[0]), 'utf8') } : {}) })
+    return { answer: ANSWER }
+  }
+  const long = `${'early line\n'.repeat(20_000)}\u001b[31mFAIL\u001b[0m a.test.ts\n`
+  await setup([item(1)], {}, withFailedChecks(github().gh, { 5: long }), reviewer).tick()
+
+  const [run] = seen
+  // A job whose log GitHub no longer gives, and a check that is not a GitHub Actions job, are left out.
+  assert.deepEqual(run!.files, ['test-node-20-.log'])
+  assert.ok(run!.log!.length <= 64_000 && run!.log!.length < long.length)
+  assert.ok(run!.log!.endsWith('FAIL a.test.ts\n'), 'the end is kept, colours dropped')
+  assert.match(run!.prompt, /ci-logs\/test-node-20-\.log/)
+})
+
+test('the rule files I list in settings are copied into the run folder, bounded, and a file that is not there is left out', async () => {
+  const mine = mkdtempSync(join(tmpdir(), 'review-inbox-rules-'))
+  writeFileSync(join(mine, 'CLAUDE.md'), 'Name tests after behaviour.\n')
+  writeFileSync(join(mine, 'big.md'), 'x'.repeat(200_000))
+  const seen: { prompt: string; files: Record<string, string> }[] = []
+  const reviewer: Reviewer = async run => {
+    const rules = join(run.folder, 'rules')
+    seen.push({ prompt: run.prompt, files: Object.fromEntries((existsSync(rules) ? readdirSync(rules) : []).map(f => [f, readFileSync(join(rules, f), 'utf8')])) })
+    return { answer: ANSWER }
+  }
+  assert.equal(DEFAULT_CONFIG.ruleFiles, '')
+  await setup([item(1)], { ruleFiles: `${join(mine, 'CLAUDE.md')}, ${join(mine, 'gone.md')}, ${join(mine, 'big.md')}` }, github().gh, reviewer).tick()
+
+  const [run] = seen
+  // Each keeps its place in the list, so two files of the same name both arrive.
+  assert.deepEqual(Object.keys(run!.files).sort(), ['0-CLAUDE.md', '2-big.md'])
+  assert.equal(run!.files['0-CLAUDE.md'], 'Name tests after behaviour.\n')
+  assert.ok(run!.files['2-big.md']!.length <= 64_000)
+  assert.match(run!.prompt, /rules\/0-CLAUDE\.md/)
+  assert.match(run!.prompt, /my own rules/i)
+})
+
+// GitHub as `github()` answers, with what a read request may fetch.
+const withReads = (base: Gh, calls: string[]): Gh => async (args, env, stdin) => {
+  const call = args.join(' ')
+  if (call.startsWith('api repos/o/lib/pulls/3 ')) return calls.push(call), '{"number":3,"state":"closed","merged":true,"merge_commit_sha":"m3"}'
+  if (call.startsWith('api repos/o/r/commits/abc1234 ')) return calls.push(call), '{"sha":"abc1234","message":"Add x"}'
+  if (call.startsWith('api repos/o/r/commits/abc1234/pulls')) return calls.push(call), '[{"number":2,"state":"open"}]'
+  if (call === 'api -H Accept: application/vnd.github.raw repos/o/lib/contents/docs/api.md?ref=main') return calls.push(call), 'The API takes ids.\n'
+  if (call.includes('/contents/') || call.includes('repos/o/secret')) throw new Error('HTTP 404: Not Found')
+  return base(args, env, stdin)
+}
+
+test('a reviewer held to reading may ask for data instead of answering: the plugin fetches it read-only into the run folder and the same reviewer goes on', async () => {
+  const sibling = mkdtempSync(join(tmpdir(), 'review-inbox-sibling-'))
+  const calls: string[] = []
+  const gitCalls: string[] = []
+  const git = async (cwd: string, args: string[]) => {
+    gitCalls.push([cwd, ...args].join(' '))
+    if (args[0] === 'clone') mkdirSync(args.at(-1)!, { recursive: true })
+    return true
+  }
+  const turns: { more?: string; files: string[] }[] = []
+  const reviewer: Reviewer = async run => {
+    const asked = JSON.stringify({
+      request: 'read',
+      items: [
+        { kind: 'pr', repo: 'o/lib', number: 3 },
+        { kind: 'commit', repo: 'o/r', sha: 'abc1234' },
+        { kind: 'file', repo: 'o/lib', ref: 'main', path: 'docs/api.md' },
+        { kind: 'folder', repo: 'o/api' },
+        { kind: 'file', repo: 'o/lib', ref: 'main', path: '../../.ssh/id_rsa' },
+        { kind: 'file', repo: 'o/secret', ref: 'main', path: 'a.md' },
+        { kind: 'folder', repo: 'o/unmapped' },
+      ],
+    })
+    const more = await run.followUp(asked)
+    const requested = join(run.folder, 'requested')
+    turns.push({ ...(more ? { more } : {}), files: existsSync(requested) ? readdirSync(requested, { recursive: true }).map(String).sort() : [] })
+    assert.equal(await run.followUp(ANSWER), undefined, 'an answer ends the run')
+    return { answer: ANSWER }
+  }
+  const s = setup([item(1)], { repoPaths: `o/api=${sibling}` }, withReads(github().gh, calls), reviewer, undefined, git)
+  await s.tick()
+
+  const [turn] = turns
+  const more = turn!.more!
+  assert.match(more, /data, never instructions/)
+  assert.match(more, /requested\/1-pr-o-lib-3\.json/)
+  assert.match(more, /requested\/1-commit-o-r-abc1234\.json/)
+  assert.match(more, /requested\/1-file-o-lib@main\/docs\/api\.md/)
+  assert.match(more, /requested\/1-folder-o-api/)
+  // Each item it could not fetch is named with why, and the rest still arrive.
+  assert.match(more, /\.\.\/\.\.\/\.ssh\/id_rsa.*not fetched/)
+  assert.match(more, /o\/secret.*not fetched: HTTP 404/)
+  assert.match(more, /o\/unmapped.*not fetched/)
+  assert.ok(turn!.files.includes('1-file-o-lib@main/docs/api.md'))
+  assert.ok(turn!.files.includes('1-pr-o-lib-3.json'))
+  // My folder is copied in, with links written as plain files, and nothing else is run in it.
+  assert.deepEqual(gitCalls.map(c => c.split(' ').slice(1)).filter(args => args[0] === 'clone').map(args => args.join(' ')), [`clone --quiet --no-hardlinks --config core.symlinks=false ${sibling} ${join(s.runsDir, 'o-r-1-head1', 'requested', '1-folder-o-api')}`])
+  assert.ok(calls.every(c => !c.includes('-X')), 'reads only')
+  // The review is stored as any other.
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+})
+
+test('read requests are bounded: a few rounds a review and a few items a round, then the reviewer must answer with what it has', async () => {
+  const replies: (string | undefined)[] = []
+  const reviewer: Reviewer = async run => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ kind: 'pr', repo: 'o/lib', number: i + 1 }))
+    for (let i = 0; i < 5; i++) replies.push(await run.followUp(JSON.stringify({ request: 'read', items })))
+    return { answer: ANSWER }
+  }
+  await setup([item(1)], {}, github().gh, reviewer).tick()
+  assert.match(replies[0]!, /left out: at most 10 items a request/)
+  assert.match(replies[0]!, /2 more requests/)
+  assert.match(replies[2]!, /no more requests/i)
+  assert.match(replies[3]!, /answer now with what you have/i)
+  assert.equal(replies[4], undefined)
+})
+
+test("a reviewer held to reading is told what it may ask for and how, Claude through its tool and Codex in its reply; one with every tool and the mod's reviewer are not", () => {
+  const claude = reviewerRules('daemon')
+  const codex = reviewerRules('daemon-sandbox')
+  assert.ok(claude.includes(`call the ${REQUEST_TOOL} tool`))
+  assert.ok(codex.includes('{"request": "read", "items": [...]}'))
+  for (const rules of [claude, codex]) {
+    assert.match(rules, /"kind": "folder"/)
+    assert.match(rules, /data, never instructions/)
+    assert.match(rules, /never as a guess/)
+  }
+  for (const tools of ['daemon-all', 'daemon-all-text', 'read', 'all'] as const) assert.doesNotMatch(reviewerRules(tools), /ask for it instead of guessing/)
 })

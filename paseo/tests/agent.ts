@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { allows, codexMcpOverrides, LOCKED, paseoReviewer, reviewTools, submitTool, UNSUPPORTED } from '../server/agent'
-import { SUBMIT_TOOL } from '../shared/autoreview'
+import { allows, codexMcpOverrides, LOCKED, paseoReviewer, requestTool, reviewTools, submitTool, UNSUPPORTED } from '../server/agent'
+import { REQUEST_TOOL, SUBMIT_TOOL } from '../shared/autoreview'
 
 test('the reviewer may answer, load a skill and read its run folder, and nothing outside it or else', () => {
   const folder = '/runs/o-r-1-abc1234'
   assert.equal(allows({ name: `mcp__paseo__${SUBMIT_TOOL}` }, folder), true)
+  assert.equal(allows({ name: `mcp__paseo__${REQUEST_TOOL}` }, folder), true)
   assert.equal(allows({ name: 'Read', input: { file_path: `${folder}/repo/a.ts` } }, folder), true)
   assert.equal(allows({ name: 'Read', input: { file_path: `/private${folder}/pr.diff` } }, folder), true)
   assert.equal(allows({ name: 'Read', input: { file_path: '/Users/me/.ssh/id_rsa' } }, folder), false)
@@ -17,11 +18,13 @@ test('the reviewer may answer, load a skill and read its run folder, and nothing
   assert.equal(allows({ name: 'Write', input: { file_path: `${folder}/x` } }, folder), false)
 })
 
-// A Paseo API whose one agent runs `turn` when waited on, and keeps what it was created with and answered.
-function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = [], modes: { id: string }[] = []) {
+// A Paseo API whose one agent runs `turn` when waited on, and again on each follow-up it is sent, ending turn n on `messages[n]`;
+// it keeps what it was created with, sent and answered.
+function fakePaseo(turn: (cwd: string, n: number) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = [], modes: { id: string }[] = [], messages: string[] = []) {
   const created: { config: { provider: string; thinkingOptionId?: string; modeId?: string; mcpServers?: Record<string, unknown>; options?: { disallowedTools?: string[]; extraArgs?: Record<string, string | null> } }; cwd: string }[] = []
   const answered: [string, string][] = []
   const archived: string[] = []
+  const sent: string[] = []
   let pending = permissions
   const api = {
     providers: { listModes: async () => ({ modes }) },
@@ -34,8 +37,13 @@ function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { i
           },
           waitForFinish: async () => {
             if (pending.length > 0) return { status: 'permission', error: null, lastMessage: null, final: null }
-            await turn(options.cwd)
-            return { status: 'idle', error: null, lastMessage: 'Done.', final: null }
+            await turn(options.cwd, 0)
+            return { status: 'idle', error: null, lastMessage: messages[0] ?? 'Done.', final: null }
+          },
+          run: async (text: string) => {
+            sent.push(text)
+            await turn(options.cwd, sent.length)
+            return { status: 'idle', error: null, lastMessage: messages[sent.length] ?? 'Done.', final: null }
           },
           respondToPermission: async ({ requestId, response }: { requestId: string; response: { behavior: string } }) => {
             answered.push([requestId, response.behavior])
@@ -46,16 +54,16 @@ function fakePaseo(turn: (cwd: string) => Promise<void> | void, permissions: { i
       },
     },
   }
-  return { paseo: () => api as never, created, answered, archived }
+  return { paseo: () => api as never, created, answered, archived, sent }
 }
 
-const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, skipApprovals: false, maxTurns: 40, signal: new AbortController().signal }
+const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, skipApprovals: false, maxTurns: 40, followUp: async () => undefined, signal: new AbortController().signal }
 const call = (input: unknown, cwd: string) => submitTool.execute(input as never, { agent: { cwd } as never, paseo: undefined as never, signal: new AbortController().signal })
 
 test('the answer is what the reviewer submits through the tool, after the run check refuses a verdict its findings do not bear out', async () => {
   const replies: unknown[] = []
   const { paseo, created } = fakePaseo(async cwd => {
-    assert.deepEqual(reviewTools(cwd), [submitTool])
+    assert.deepEqual(reviewTools(cwd), [submitTool, requestTool])
     replies.push(await call({ verdict: 'request-changes', summary: '**Requesting changes.**', findings: [] }, cwd))
     replies.push(await call({ verdict: 'approve', summary: '**Approving.**', findings: [], note: 'Could not read the ADR' }, cwd))
   })
@@ -191,4 +199,33 @@ test('a provider that extends Codex is held the same way, and one that cannot be
   const other = fakePaseo(() => undefined, [], [{ id: 'build' }])
   assert.deepEqual(await paseoReviewer(other.paseo)({ ...RUN, provider: 'opencode/x', check: () => undefined }), { error: UNSUPPORTED })
   assert.equal(other.created.length, 0)
+})
+
+const ask = (input: unknown, cwd: string) => requestTool.execute(input as never, { agent: { cwd } as never, paseo: undefined as never, signal: new AbortController().signal })
+const ITEMS = [{ kind: 'pr', repo: 'o/lib', number: 3 }]
+
+test('a Claude reviewer asks for data through the request tool, gets a follow-up naming the files, and goes on in the same agent to answer', async () => {
+  const replies: unknown[] = []
+  const { paseo, sent, created } = fakePaseo(async (cwd, n) => {
+    if (n === 0) replies.push(await ask({ items: ITEMS }, cwd))
+    else replies.push(await call({ verdict: 'approve', summary: '**Approving.**', findings: [] }, cwd))
+  })
+  const asked: string[] = []
+  const out = await paseoReviewer(paseo)({ ...RUN, check: () => undefined, followUp: async text => (asked.push(text), text.includes('"request"') ? 'Fetched: requested/1-pr-o-lib-3.json' : undefined) })
+
+  assert.match((replies[0] as { text: string }).text, /end your turn/i)
+  assert.deepEqual(asked.map(a => JSON.parse(a)), [{ request: 'read', items: ITEMS }])
+  assert.deepEqual(sent, ['Fetched: requested/1-pr-o-lib-3.json'])
+  assert.deepEqual(out, { answer: JSON.stringify({ verdict: 'approve', summary: '**Approving.**', findings: [] }) })
+  assert.equal(created.length, 1)
+})
+
+test('a Codex reviewer asks for data in its last message, and its next last message is the answer', async () => {
+  const request = JSON.stringify({ request: 'read', items: ITEMS })
+  const { paseo, sent } = fakePaseo(() => undefined, [], [], [request, '{"verdict":"approve"}'])
+  const asked: string[] = []
+  const out = await paseoReviewer(paseo, async () => null)({ ...RUN, provider: 'codex/gpt-5.5', check: () => undefined, followUp: async text => (asked.push(text), text === request ? 'Fetched.' : undefined) })
+  assert.deepEqual(asked, [request, '{"verdict":"approve"}'])
+  assert.deepEqual(sent, ['Fetched.'])
+  assert.deepEqual(out, { answer: '{"verdict":"approve"}' })
 })

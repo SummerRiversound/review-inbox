@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import {
   autoStates,
   type AutoSettings,
@@ -59,6 +59,7 @@ import { itemKey } from '../shared/inbox'
 import { mappedPath, parseRepoPaths } from '../shared/sessions'
 import { type InboxConfig, skillNames } from '../shared/settings'
 import type { AutoJob, AutoResult, AutoReviewFile, InboxFile, InboxItem, PostedReview } from '../shared/types'
+import { answerReads, parseReadRequest } from './requests'
 
 // One review run handed to an agent: its answer, the last message of its turn, or why there is none.
 // `check` says why an answer cannot stand, so the reviewer can correct it before its turn ends; `outOfTurns` says the turn limit stopped it.
@@ -75,6 +76,8 @@ export type Reviewer = (run: {
   skipApprovals: boolean
   maxTurns: number
   check: (answer: AutoResult) => string | undefined
+  // Called with each answer the reviewer ends a turn on: a follow-up to send the same reviewer, which goes on, or undefined when that answer stands.
+  followUp: (answer: string) => Promise<string | undefined>
   // Aborted when the PR got new commits, closed or stopped asking for me: the reviewer stops and gives no answer.
   signal: AbortSignal
 }) => Promise<{ answer: string } | { error: string; outOfTurns?: true }>
@@ -162,6 +165,21 @@ export const myCommentsArgs = (repo: string, number: number, login: string) => [
 ]
 // The lower pull requests of a stack whose comments of mine are read: the nearest ones.
 const STACK_READS = 5
+// The failed GitHub Actions jobs at the head whose logs are read, and how much of each log's end is kept.
+const CI_LOGS = 5
+const CI_LOG_BYTES = 64_000
+export const failedJobsArgs = (repo: string, head: string) => [
+  'api',
+  `repos/${repo}/commits/${head}/check-runs`,
+  '--jq',
+  '[.check_runs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | {id, name, app: .app.slug}]',
+]
+// gh refuses to print a log with terminal colours unless allowed; they are dropped here, with the other control characters.
+const logArgs = (repo: string, job: number) => ['api', '--allow-escape-sequences', `repos/${repo}/actions/jobs/${job}/logs`]
+const plainText = (text: string) => text.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+// The rule files I list, at most this many, each cut to this many bytes.
+const RULE_FILES = 10
+const RULE_FILE_BYTES = 64_000
 
 // The mod's auto review, run by the Paseo daemon: one review at a time, under the daily limit, by an agent
 // that has every tool of the person's setup. The plugin, not the agent, makes the pending review.
@@ -323,6 +341,39 @@ export function createAutoReview(deps: ReviewDeps) {
         await writeFile(join(folder, 'stack.json'), JSON.stringify({ below: lower, above: above.map(card) }, null, 2))
         return true
       })().catch(() => false)
+      // The ends of the logs of the GitHub Actions jobs that failed at the head, where most failures print.
+      const ciLogs = await (async () => {
+        const failed = (JSON.parse(await deps.gh(failedJobsArgs(item.repo, head), env)) as { id: number; name: string; app: string }[]).filter(j => j.app === 'github-actions')
+        const saved = await inTurns(
+          failed.slice(0, CI_LOGS).map(job => async () => {
+            const log = plainText(await deps.gh(logArgs(item.repo, job.id), env).catch(() => ''))
+            if (!log) return undefined
+            const path = `ci-logs/${job.name.replace(/[^\w.-]+/g, '-')}.log`
+            await mkdir(join(folder, 'ci-logs'), { recursive: true })
+            await writeFile(join(folder, path), log.slice(-CI_LOG_BYTES))
+            return path
+          }),
+        )
+        return saved.filter((path): path is string => path !== undefined)
+      })().catch(() => [])
+      // The rule files I list; one that is not there is left out.
+      const ownerRules = (
+        await Promise.all(
+          config.ruleFiles
+            .split(',')
+            .map(p => p.trim().replace(/^~(?=\/|$)/, homedir()))
+            .filter(Boolean)
+            .slice(0, RULE_FILES)
+            .map(async (from, i) => {
+              const text = await readFile(from, 'utf8').catch(() => undefined)
+              if (text === undefined) return undefined
+              const path = `rules/${i}-${basename(from)}`
+              await mkdir(join(folder, 'rules'), { recursive: true })
+              await writeFile(join(folder, path), text.slice(0, RULE_FILE_BYTES))
+              return path
+            }),
+        )
+      ).filter((path): path is string => path !== undefined)
       const names = parseSeverityNames(config.severityNames, m.auto.severities)
       const check = (answer: AutoResult) => reviewProblem(answer, names)
       const instructions = config.instructions.trim()
@@ -341,6 +392,8 @@ export function createAutoReview(deps: ReviewDeps) {
         hasCheckout: checkout !== undefined,
         hasFiles: fetched.some(Boolean),
         context: [...context, ...(stack ? ['stack.json'] : [])],
+        ciLogs,
+        ownerRules,
         repos,
         language: m.model.language,
         severities: names,
@@ -363,6 +416,16 @@ export function createAutoReview(deps: ReviewDeps) {
       const asked = approved ? config.manualReviewer : config.reviewer
       const provider = await deps.pickModel(asked)
       const thinking = isAuto(asked) ? '' : approved ? config.manualReviewerThinking : config.reviewerThinking
+      // A read request instead of an answer is fetched into the run folder and the same reviewer goes on; counted across the whole review.
+      let rounds = 0
+      const folderOf = (repo: string) => {
+        const path = mappedPath(repo, parseRepoPaths(config.repoPaths), homedir())
+        return path !== undefined && existsSync(path) ? path : undefined
+      }
+      const followUp = async (text: string) => {
+        const items = signal.aborted ? undefined : parseReadRequest(text)
+        return items && answerReads({ gh: deps.gh, git: deps.git, env, folder, folderOf }, items, ++rounds)
+      }
       const ask = async (prompt: string, title: string): Promise<AutoResult> => {
         const out = await deps.reviewer({
           folder,
@@ -375,6 +438,7 @@ export function createAutoReview(deps: ReviewDeps) {
           skipApprovals: config.skipApprovals,
           maxTurns: config.maxTurns,
           check,
+          followUp,
           signal,
         })
         if ('error' in out) throw out.outOfTurns ? new OutOfTurns(out.error) : new Error(out.error)

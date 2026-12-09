@@ -21,10 +21,10 @@ type ModelKey = 'reviewer' | 'manualReviewer' | 'agentModel'
 
 // The languages by their own names, as the panel's language list reads.
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ko: '한국어', ja: '日本語', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français' }
-type TextKey = 'defaultSearch' | 'githubUser' | 'instructions' | 'severityNames' | 'repoPaths'
+type TextKey = 'defaultSearch' | 'githubUser' | 'instructions' | 'severityNames' | 'repoPaths' | 'ruleFiles'
 
 // What Advanced holds, folded until opened: its header counts the ones moved off their default, so a change there is never out of sight.
-const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'repoPaths', 'settleMinutes', 'severityNames', 'large', 'backlog', 'maxTurns'] as const
+const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'repoPaths', 'settleMinutes', 'severityNames', 'ruleFiles', 'large', 'backlog', 'maxTurns'] as const
 
 // In the order the inbox is set up and used: what the list reads, auto review (its options only while it is on), what cards and
 // new agents do, then Advanced folded. A choice or a switch applies at once; text fields wait for their section's Save, which shows
@@ -199,7 +199,10 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
                 options={options(TURN_CHOICES, DEFAULT_CONFIG.maxTurns)} onValueChange={number('maxTurns')} />
               <SeverityRow key={v.severityNames} c={c} label={t('settings.severityNames')} hint={t('settings.severityNamesHint')} initialValue={draft.severityNames ?? v.severityNames}
                 fallback={SEVERITIES.map(s => m.auto.severities[s])} onChangeText={set('severityNames')} />
-              {saveRow(['severityNames'])}
+              {/* One file a line, saved as the setting's comma-separated list. */}
+              <TextAreaRow key={v.ruleFiles} c={c} label={t('settings.ruleFiles')} hint={t('settings.ruleFilesHint')} initialValue={rulesAsLines(draft.ruleFiles ?? v.ruleFiles)}
+                placeholder="~/.claude/CLAUDE.md" onChangeText={lines => set('ruleFiles')(linesAsRules(lines))} />
+              {saveRow(['severityNames', 'ruleFiles'])}
             </SettingsCard>
           </View>
         )}
