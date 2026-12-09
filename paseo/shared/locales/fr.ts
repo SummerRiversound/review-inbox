@@ -311,6 +311,7 @@ export const fr: Messages = {
     settingNames: {
       autoReviewPost: 'Une fois terminée',
       autoReviewModel: 'Modèle',
+      autoReviewEffort: 'Effort',
       autoReviewVerify: 'Seconde vérification',
       autoReviewDaily: 'Revues par jour',
       autoReviewSettleMinutes: 'Minutes après le dernier commit',
@@ -325,6 +326,7 @@ export const fr: Messages = {
     settingHelp: {
       autoReviewPost: 'pending laisse la revue à publier vous-même ; comment la publie en commentaire ; verdict la publie avec son approbation ou sa demande de modifications.',
       autoReviewModel: 'opus relit plus en profondeur que sonnet et coûte plus cher.',
+      autoReviewEffort: 'À quel point le relecteur réfléchit. default laisse le modèle décider ; plus haut réfléchit plus longtemps et coûte plus cher.',
       autoReviewVerify: 'on fait vérifier chaque remarque contre le code par un second relecteur, qui retire ce qui ne tient pas ; une revue avec remarques coûte environ le double.',
       autoReviewDaily: 'Nombre maximal de revues lancées par jour. Réessayer depuis une carte ne compte pas.',
       autoReviewSettleMinutes: 'Délai après le dernier commit avant la revue, car les auteurs poussent souvent à nouveau juste après la demande. 0 démarre tout de suite.',

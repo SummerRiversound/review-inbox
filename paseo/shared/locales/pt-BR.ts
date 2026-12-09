@@ -312,6 +312,7 @@ export const ptBR: Messages = {
     settingNames: {
       autoReviewPost: 'Ao terminar',
       autoReviewModel: 'Modelo',
+      autoReviewEffort: 'Esforço',
       autoReviewVerify: 'Segunda checagem',
       autoReviewDaily: 'Revisões por dia',
       autoReviewSettleMinutes: 'Minutos após o último commit',
@@ -326,6 +327,7 @@ export const ptBR: Messages = {
     settingHelp: {
       autoReviewPost: 'pending deixa a revisão para você publicar; comment publica como comentário; verdict publica com a aprovação ou o pedido de alterações.',
       autoReviewModel: 'opus revisa mais a fundo que sonnet e custa mais.',
+      autoReviewEffort: 'Quanto o revisor pensa. default deixa com o modelo; mais alto pensa por mais tempo e custa mais.',
       autoReviewVerify: 'on faz um segundo revisor conferir cada apontamento com o código e retirar o que não se sustenta; uma revisão com apontamentos custa cerca do dobro.',
       autoReviewDaily: 'Máximo de revisões iniciadas por dia. Tentar de novo pelo card não conta.',
       autoReviewSettleMinutes: 'Quanto esperar após o último commit para revisar, porque autores costumam fazer push de novo logo após pedir. 0 começa na hora.',

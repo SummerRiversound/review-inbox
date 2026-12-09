@@ -66,6 +66,7 @@ import {
   parseDaily,
   parseSettle,
   parseTools,
+  parseEffort,
   parseTurns,
   ranOutOfTurns,
   TURNS_DEFAULT,
@@ -260,6 +261,7 @@ type Options = {
   reviewSkill?: string
   autoReview?: string
   autoReviewModel?: string
+  autoReviewEffort?: string
   autoReviewVerify?: string
   autoReviewPost?: string
   autoReviewDaily?: string
@@ -282,7 +284,7 @@ const TONE_COLOR: Record<Tone, 'error' | 'warning' | 'success' | 'suggestion' | 
 // A band count that goes down shows in the success color this long; no tween, nothing moves.
 const FLASH_MS = 250
 
-let config = { scope: '', reviewScope: '', defaultSearch: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
+let config = { scope: '', reviewScope: '', defaultSearch: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoEffort: '', autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
 // Off by the motion option, or under auto by Claude Code's prefersReducedMotion setting.
 let isStill = false
 let lastBand: BandCounts | undefined
@@ -921,7 +923,10 @@ async function startRun($: EngineInterface, key: string) {
     await setJob($, key, { folder, contentKey: contentKey(files), heartbeatAt: Date.now() }, item.headSha)
     const checkout = await addCheckout($, item, folder)
     if (checkout) await setJob($, key, { checkout, heartbeatAt: Date.now() }, item.headSha)
-    await $.agent.register(reviewerSpec(config.autoModel, config.autoSkills, config.autoTurns, config.autoTools))
+    // A Claude Code that does not take the effort field still gets the reviewer, at the model's own effort.
+    await $.agent
+      .register(reviewerSpec(config.autoModel, config.autoSkills, config.autoTurns, config.autoTools, config.autoEffort))
+      .catch(error => (config.autoEffort ? $.agent.register(reviewerSpec(config.autoModel, config.autoSkills, config.autoTurns, config.autoTools)) : Promise.reject(error)))
     const name = agentName('auto-review', key, item.headSha)
     const spawned = await $.agent.spawn({
       name,
@@ -1586,6 +1591,7 @@ export const register: Register = (on, options) => {
     autoSkills: parseSkills(opts.autoReviewSkills),
     autoTurns: parseTurns(opts.autoReviewMaxTurns),
     autoTools: parseTools(opts.autoReviewTools),
+    autoEffort: parseEffort(opts.autoReviewEffort),
     autoInstructions: (opts.autoReviewInstructions ?? '').trim(),
     autoSeverityNames: opts.autoReviewSeverityNames ?? '',
   }

@@ -311,6 +311,7 @@ export const es: Messages = {
     settingNames: {
       autoReviewPost: 'Al terminar',
       autoReviewModel: 'Modelo',
+      autoReviewEffort: 'Esfuerzo',
       autoReviewVerify: 'Segunda revisión',
       autoReviewDaily: 'Revisiones al día',
       autoReviewSettleMinutes: 'Minutos tras el último commit',
@@ -325,6 +326,7 @@ export const es: Messages = {
     settingHelp: {
       autoReviewPost: 'pending deja la revisión para que la publiques tú; comment la publica como comentario; verdict la publica con su aprobación o petición de cambios.',
       autoReviewModel: 'opus revisa más a fondo que sonnet y cuesta más.',
+      autoReviewEffort: 'Cuánto piensa el revisor. default lo deja al modelo; más alto piensa más tiempo y cuesta más.',
       autoReviewVerify: 'on hace que un segundo revisor compruebe cada hallazgo contra el código y quite lo que no se sostiene; una revisión con hallazgos cuesta casi el doble.',
       autoReviewDaily: 'Máximo de revisiones iniciadas al día. Reintentar desde una tarjeta no cuenta.',
       autoReviewSettleMinutes: 'Cuánto esperar tras el último commit antes de revisar, porque los autores suelen volver a hacer push justo después de pedirla. 0 empieza enseguida.',

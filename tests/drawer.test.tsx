@@ -1502,10 +1502,12 @@ const autoGithub = (g: Github) => (args: string, stdin?: string) => {
 }
 // The spawn as the Agent tool's call spells it.
 type Spawned = { subagent_type?: string; cwd?: string; model?: string; name?: string; run_in_background?: boolean; prompt?: string }
-function agents(on: On, live: () => string[] = () => []) {
+// `refuses` stands for a Claude Code that throws on a registration it does not take.
+function agents(on: On, live: () => string[] = () => [], refuses: (spec: object) => boolean = () => false) {
   const got = { specs: [] as { tools?: readonly string[]; name: string }[], spawns: [] as Spawned[] }
   on('agent.register', async ($, e) => {
     got.specs.push(e)
+    if (refuses(e)) throw new Error('invalid_definition: $.agent.register')
     return { value: { agent: `review-inbox:${e.name}` } }
   })
   on('agent.spawn', async ($, e) => {
@@ -1935,6 +1937,24 @@ test('a reviewer that runs out of turns fails at once, the card naming the turn 
 
   expect(got.spawns).toHaveLength(1)
   expect(await shown(ui, /Auto review failed: the reviewer used all 80 turns before it answered/)).toBe(true)
+  await ui.unmount()
+})
+
+test('the effort setting registers the reviewer with that thinking effort, and the model default registers none', { options: { autoReview: 'on', autoReviewEffort: 'high' } }, async ($, on) => {
+  const got = agents(on, () => [`a${got.spawns.length}`])
+  const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub({}) })
+  await tick()
+  expect((got.specs[0] as { effort?: string }).effort).toBe('high')
+  expect(got.spawns).toHaveLength(1)
+  await ui.unmount()
+})
+
+test('a Claude Code that refuses the effort field still gets the reviewer, registered without it', { options: { autoReview: 'on', autoReviewEffort: 'max' } }, async ($, on) => {
+  const got = agents(on, () => [`a${got.spawns.length}`], spec => 'effort' in spec)
+  const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub({}) })
+  await tick()
+  expect(got.specs.map(s => 'effort' in s)).toEqual([true, false])
+  expect(got.spawns).toHaveLength(1)
   await ui.unmount()
 })
 

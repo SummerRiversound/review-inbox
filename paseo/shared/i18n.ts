@@ -320,6 +320,7 @@ const en = {
     settingNames: {
       autoReviewPost: 'When done',
       autoReviewModel: 'Model',
+      autoReviewEffort: 'Effort',
       autoReviewVerify: 'Second check',
       autoReviewDaily: 'Reviews a day',
       autoReviewSettleMinutes: 'Minutes after last commit',
@@ -334,6 +335,7 @@ const en = {
     settingHelp: {
       autoReviewPost: 'pending leaves the review for you to post; comment posts it as a comment; verdict posts it with its approve or request changes.',
       autoReviewModel: 'opus reviews deeper than sonnet and costs more.',
+      autoReviewEffort: 'How hard the reviewer thinks. default leaves it to the model; higher thinks longer and costs more.',
       autoReviewVerify: 'on has a second reviewer check each finding against the code and drop what does not hold; a review with findings costs about twice as much.',
       autoReviewDaily: 'The most reviews started in a day. Trying again from a card does not count.',
       autoReviewSettleMinutes: 'How long after the latest commit a review starts, since authors often push again right after asking. 0 starts at once.',

@@ -32,6 +32,7 @@ import {
   reviewBody,
   reviewerPrompt,
   reviewerSpec,
+  parseEffort,
   reviewProblem,
   ruleDocPaths,
   stackOf,
@@ -277,6 +278,12 @@ test('the reviewer reads and searches only, keeps CLAUDE.md, and preloads the li
   expect(spec.skills).toEqual(['review-playbook'])
   expect('skills' in reviewerSpec('opus', [])).toBe(false)
   expect([spec.maxTurns, reviewerSpec('opus', [], 80).maxTurns]).toEqual([40, 80])
+  expect('effort' in spec).toBe(false)
+  expect(reviewerSpec('opus', [], 40, 'read', 'high').effort).toBe('high')
+})
+
+test("the effort setting keeps the levels a Claude Code agent takes and reads anything else as the model's own", () => {
+  expect(['low', 'medium', 'high', 'max', ' high ', 'default', 'xhigh', undefined].map(parseEffort)).toEqual(['low', 'medium', 'high', 'max', 'high', '', '', ''])
 })
 
 test('with the tools setting at all, the reviewer gets every tool my session has; anything else keeps it to reading', () => {
@@ -401,7 +408,7 @@ test('my own instructions go into the task, winning over the built-in rules, whe
 test('the setup list names every auto review setting but on and off, which the switch keeps, with what it does, what it takes, its default and its value now, an unset one as its default', () => {
   const list = setupList({ autoReviewModel: 'opus', autoReviewInstructions: 'Check the SQL first.' })
   const keys = list.split('\n').map(line => line.slice(2, line.indexOf(':')))
-  expect(keys).toEqual(['autoReviewPost', 'autoReviewModel', 'autoReviewVerify', 'autoReviewDaily', 'autoReviewSettleMinutes', 'autoReviewSkills', 'autoReviewInstructions', 'autoReviewSeverityNames', 'autoReviewLarge', 'autoReviewMaxTurns', 'autoReviewTools', 'autoReviewBacklog'])
+  expect(keys).toEqual(['autoReviewPost', 'autoReviewModel', 'autoReviewEffort', 'autoReviewVerify', 'autoReviewDaily', 'autoReviewSettleMinutes', 'autoReviewSkills', 'autoReviewInstructions', 'autoReviewSeverityNames', 'autoReviewLarge', 'autoReviewMaxTurns', 'autoReviewTools', 'autoReviewBacklog'])
   expect(list.includes('- autoReviewModel: the model the reviewer runs on; opus reviews deeper and costs more. Takes sonnet | opus; default sonnet; now opus')).toBe(true)
   expect(list.includes('default empty; now Check the SQL first.')).toBe(true)
   expect(list.includes('default 5; now 5 (default)')).toBe(true)

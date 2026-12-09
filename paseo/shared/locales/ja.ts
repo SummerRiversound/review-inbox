@@ -308,6 +308,7 @@ export const ja: Messages = {
     settingNames: {
       autoReviewPost: '完了後',
       autoReviewModel: 'モデル',
+      autoReviewEffort: '思考レベル',
       autoReviewVerify: '二次チェック',
       autoReviewDaily: '1日のレビュー数',
       autoReviewSettleMinutes: '最終コミット後の待ち時間（分）',
@@ -322,6 +323,7 @@ export const ja: Messages = {
     settingHelp: {
       autoReviewPost: 'pending は自分で投稿するよう残し、comment はコメントとして投稿し、verdict は承認や変更リクエストの判定まで投稿します。',
       autoReviewModel: 'opus は sonnet より深くレビューしますが、費用が多くかかります。',
+      autoReviewEffort: 'レビュアーがどれだけ深く考えるか。default はモデルに任せ、高いほど長く考えて費用が多くかかります。',
       autoReviewVerify: 'on にすると 2 人目のレビュアーが指摘ごとにコードと照らし合わせ、成り立たないものを外します。指摘のあるレビューは費用が約 2 倍です。',
       autoReviewDaily: '1 日に始めるレビューの上限です。カードからの再試行は数えません。',
       autoReviewSettleMinutes: '最後のコミットからこれだけ待ってレビューを始めます。作成者は依頼の直後にまたプッシュすることが多いためです。0 ですぐに始めます。',
