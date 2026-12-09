@@ -72,6 +72,13 @@ export function parseRepoPaths(text: string): Record<string, string> {
   )
 }
 
+// The repoPaths setting with one repository's own entry set to `path`, or dropped for undefined (Auto); every other entry stays as written.
+export function setRepoPath(text: string, repo: string, path: string | undefined): string {
+  const own = (entry: string) => entry.slice(0, entry.indexOf('=')).trim().toLowerCase() === repo.toLowerCase()
+  const kept = text.split(',').map(entry => entry.trim()).filter(entry => entry !== '' && !own(entry))
+  return [...kept, ...(path === undefined ? [] : [`${repo}=${path}`])].join(', ')
+}
+
 // An exact name wins over its owner's wildcard; `*` in the path is the repository's name and a leading ~ is home.
 export function mappedPath(repo: string, paths: Record<string, string>, home: string): string | undefined {
   const [owner = '', name = ''] = repo.toLowerCase().split('/')

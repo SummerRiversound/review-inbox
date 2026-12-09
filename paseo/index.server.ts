@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { paseoReviewer } from './server/agent'
-import { modelResolver } from './server/models'
+import { modelResolver, offeredModels } from './server/models'
 import { gh, ghEnv, git, gitOut } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { createAnnouncer, type Notice } from './server/notify'
@@ -13,19 +13,21 @@ import { createNotes } from './server/notes'
 import { createPlaces } from './server/places'
 import { createThreads } from './server/threads'
 import { autoSettings, createAutoReview } from './server/review'
-import { findSkill } from './server/skills'
+import { findSkill, listSkills } from './server/skills'
 import { summarizer } from './server/summarize'
 import { createSettingsBridge } from './server/setter'
 import { createStyle } from './server/style'
 import { createSync } from './server/sync'
 import { settingTools, toolsFor } from './server/tools'
+import { inboxFacts } from './shared/setup'
+import { ghLogins } from './shared/pickers'
 import { PASEO_ENV } from './shared/host'
 import { UNDO_MS } from './shared/activity'
 import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { parseActions } from './shared/actions'
 import { searchGroups } from './shared/searches'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, threadRpc } from './shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, skillsRpc, threadRpc, accountsRpc } from './shared/rpc'
 import { repoFolders } from './shared/sessions'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { learnedStyle } from './shared/style'
@@ -93,7 +95,15 @@ export default function contribute(server: PluginServerContext) {
   const setup = settingTools(async () => {
     const state = await settings.read()
     return state.status === 'ready' ? state : { status: 'invalid', error: state.error }
-  }, bridge.save)
+  }, bridge.save, async () => {
+    // Each part is a hint: one that cannot be read leaves its choices open rather than failing the tool.
+    const [models, skills, inbox] = await Promise.all([
+      api === undefined ? undefined : offeredModels(api).catch(() => undefined),
+      listSkills().then(list => list.map(s => s.name), () => undefined),
+      config().then(loadInbox).then(file => (file ? inboxFacts(file.items, Date.now()) : undefined), () => undefined),
+    ])
+    return { models, skills, inbox }
+  })
 
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
   // An auto reviewer opened in its run folder gets the tool it answers with; my own agents get the settings tools.
@@ -150,6 +160,9 @@ export default function contribute(server: PluginServerContext) {
   // A workspace is matched to its repository by its git remotes, read on the daemon machine where its folder is.
   const places = createPlaces({ git: gitOut, home: homedir() })
   server.handle(placesRpc, async ({ dirs }) => ({ places: await places(dirs) }))
+  server.handle(skillsRpc, async () => ({ skills: await listSkills() }))
+  // shortcut: gh exits non-zero when any of its accounts fails, which lists none here and leaves the account as a text field; read stdout too if that shows.
+  server.handle(accountsRpc, async () => ({ logins: ghLogins(await gh(['auth', 'status', '--json', 'hosts'], {}).catch(() => '')) }))
   server.handle(autoCheckRpc, async ({ ats }) => (await review.check(ats), {}))
   server.handle(autoSetupRpc, async () => ({ first: await review.setup() }))
   server.handle(seenRpc, async () => (await saveSeen(await config(), Date.now()), {}))

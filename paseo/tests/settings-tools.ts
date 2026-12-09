@@ -5,6 +5,7 @@ import { settingTools, toolsFor } from '../server/tools'
 import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
 
 const context = { agent: {} as never, paseo: undefined as never, signal: new AbortController().signal }
+const none = async () => ({ models: undefined, skills: undefined, inbox: undefined })
 
 // A bridge whose timers run only when `fire` is called.
 function bridge() {
@@ -53,6 +54,7 @@ test("the agent's settings tools read the settings and save one change with the 
   const [list, set] = settingTools(
     async () => ({ status: 'ready', revision: 'r7', values }),
     async (next, revision) => (saves.push([next, revision]), (values = next), undefined),
+    none,
   )
 
   const listed = await list!.execute({}, context)
@@ -68,15 +70,15 @@ test("the agent's settings tools read the settings and save one change with the 
 })
 
 test("the set tool says the change was not saved when no app could save it, and both say when the settings cannot be read", async () => {
-  const [, set] = settingTools(async () => ({ status: 'ready', revision: 'r1', values: DEFAULT_CONFIG }), async () => 'no Paseo app is connected to save it')
+  const [, set] = settingTools(async () => ({ status: 'ready', revision: 'r1', values: DEFAULT_CONFIG }), async () => 'no Paseo app is connected to save it', none)
   assert.deepEqual(await set!.execute({ setting: 'verify', value: 'on' }, context), { isError: true, text: 'verify was not saved: no Paseo app is connected to save it' })
 
-  const broken = settingTools(async () => ({ status: 'invalid', error: 'bad json' }), async () => undefined)
+  const broken = settingTools(async () => ({ status: 'invalid', error: 'bad json' }), async () => undefined, none)
   for (const tool of broken) assert.match((await tool.execute({ setting: 'verify', value: 'on' }, context)).text!, /cannot be read: bad json/)
 })
 
 test("my own agents get the settings tools, and a background helper such as the auto reviewer does not", () => {
-  const setup = settingTools(async () => ({ status: 'invalid', error: '' }), async () => undefined)
+  const setup = settingTools(async () => ({ status: 'invalid', error: '' }), async () => undefined, none)
   assert.deepEqual(toolsFor({ cwd: '/work', background: false }, setup).map(t => t.name), ['auto_review_settings', 'set_auto_review_setting'])
   assert.deepEqual(toolsFor({ cwd: '/work', background: true }, setup), [])
 })
