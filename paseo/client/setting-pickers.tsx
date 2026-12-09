@@ -90,12 +90,17 @@ export function FoldersRows({ c, compact, hostId, value, onSave }: { c: Colors; 
   const inbox = useInbox()
   const groups = useWorkspaces({ hosts: [hostId], where: w => !w.background && w.archivingAt === null, groupBy: w => w.directory })
   const dirs = [...new Set(groups.map(g => String(g.key)))]
-  const places = usePlaces(dirs).data ?? {}
+  const placesQ = usePlaces(dirs)
+  const places = placesQ.data ?? {}
   const [editing, setEditing] = useState<string>()
   const [picked, setPicked] = useState('')
   const [typed, setTyped] = useState('')
   const view = inbox.data
-  if (view === undefined) return inbox.isPending ? <Loading /> : null
+  if (view === undefined) {
+    return inbox.isPending ? <Loading /> : <SettingsRow label={t('settings.repoPaths')} error={inbox.error instanceof Error ? inbox.error.message : String(inbox.error)} />
+  }
+  // While the projects' remotes are read, Auto has no answer yet: it shows as pending, not as not found.
+  const reading = dirs.length > 0 && placesQ.isPending
   const home = view.home
   const repos = [...new Set([...view.items, ...view.mine, ...view.issues].map(card => card.repo))].sort((a, b) => a.localeCompare(b))
   // What a repository's folder is with no entry of its own: the Paseo project the panel would use, ignoring a set folder.
@@ -108,6 +113,7 @@ export function FoldersRows({ c, compact, hostId, value, onSave }: { c: Colors; 
     if (set === null) return { now: t('pick.foldersGone', { path: mappedPath(repo, parseRepoPaths(value), '~') ?? '' }), warn: true }
     if (set !== undefined) return { now: shortPath(set, home), warn: false }
     const found = auto(repo)
+    if (found === undefined && reading) return { now: '…', warn: false }
     return found === undefined ? { now: t('pick.foldersUnknown'), warn: true } : { now: t('pick.foldersAuto', { path: shortPath(found, home) }), warn: false }
   }
   const projects = [...new Set(Object.values(places).map(p => p.main))].sort((a, b) => a.localeCompare(b))
@@ -141,7 +147,7 @@ export function FoldersRows({ c, compact, hostId, value, onSave }: { c: Colors; 
         }>
           <Choice c={c} compact={compact} on={picked === 'auto'} onPress={() => setPicked('auto')}>
             {title(c, t('pick.foldersAutoChoice'))}
-            {line(c, found === undefined ? t('pick.foldersUnknown') : shortPath(found, home), found === undefined ? c.statusWarning : c.foreground)}
+            {line(c, found !== undefined ? shortPath(found, home) : reading ? '…' : t('pick.foldersUnknown'), found === undefined && !reading ? c.statusWarning : c.foreground)}
             {line(c, t('pick.foldersAutoWhy'))}
           </Choice>
           {projects.length > 0 ? (
