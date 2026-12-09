@@ -340,7 +340,6 @@ export const ko: Messages = {
     verdicts: { comment: '코멘트', approve: '승인', 'request-changes': '변경 요청' },
     severities: { blocker: '블로커', major: '메이저', minor: '마이너', nit: 'nit' },
     noFindings: '고칠 것 없음',
-    notRun: '실행 확인 전',
     tokens: (k: number) => `약 ${k}k 토큰`,
     pending: '자동 리뷰: GitHub에 내 임시 리뷰가 있음',
     failed: (reason: string) => `자동 리뷰 실패: ${reason}`,

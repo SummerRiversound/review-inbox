@@ -340,7 +340,6 @@ export const zhTW: Messages = {
     verdicts: { comment: '留言', approve: '核准', 'request-changes': '要求變更' },
     severities: { blocker: '阻斷', major: '重要', minor: '次要', nit: '細節' },
     noFindings: '無需修改',
-    notRun: '尚未執行',
     tokens: (k: number) => `約 ${k}k token`,
     pending: '自動審查：你的待送出審查已在 GitHub 上',
     failed: (reason: string) => `自動審查失敗：${reason}`,

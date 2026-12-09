@@ -344,7 +344,6 @@ export const ptBR: Messages = {
     verdicts: { comment: 'Comentar', approve: 'Aprovar', 'request-changes': 'Pedir alterações' },
     severities: { blocker: 'bloqueante', major: 'importante', minor: 'menor', nit: 'detalhe' },
     noFindings: 'nada a corrigir',
-    notRun: 'ainda não executado',
     tokens: (k: number) => `cerca de ${k}k tokens`,
     pending: 'Revisão automática: sua revisão pendente está no GitHub',
     failed: (reason: string) => `A revisão automática falhou: ${reason}`,

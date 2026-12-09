@@ -181,7 +181,7 @@ const ACCESS: Record<ReviewerTools, string> = {
 // The one tool the Paseo plugin's reviewer answers with.
 export const SUBMIT_TOOL = 'review_inbox_submit_review'
 
-const REVIEW_SHAPE = '{"verdict": "approve" | "request-changes", "summary": string, "findings": [{"severity": "blocker" | "major" | "minor" | "nit", "path": string, "line": number, "body": string, "needsRun"?: true}]'
+const REVIEW_SHAPE = '{"verdict": "approve" | "request-changes", "summary": string, "findings": [{"severity": "blocker" | "major" | "minor" | "nit", "path": string, "line": number, "body": string}]'
 const DAEMON_ANSWER = `Answer by calling the ${SUBMIT_TOOL} tool once, with:\n${REVIEW_SHAPE}, "note": string}\nThe tool refuses an answer whose verdict or counts do not match its findings; correct it and call again. Put anything else you want me to know, such as what you could not read, in note, which is never posted; your messages themselves are not read, and helpers you start are not waited for.`
 const ANSWER: Record<ReviewerTools, string> = {
   read: `Reply with one JSON object and nothing else:\n${REVIEW_SHAPE}}`,
@@ -190,16 +190,6 @@ const ANSWER: Record<ReviewerTools, string> = {
   'daemon-all': DAEMON_ANSWER,
   'daemon-sandbox': `Reply with one JSON object and nothing else:\n${REVIEW_SHAPE}}`,
   'daemon-all-text': `Reply with one JSON object and nothing else:\n${REVIEW_SHAPE}}`,
-}
-
-// Whether the reviewer can settle a finding that turns on how the code runs by running it.
-const RUN: Record<ReviewerTools, string> = {
-  read: 'You cannot run code here, so mark it rather than guess.',
-  daemon: 'You cannot run code here, so mark it rather than guess.',
-  'daemon-sandbox': 'You cannot run code here, so mark it rather than guess.',
-  all: 'Run it yourself, and set needsRun only when you could not.',
-  'daemon-all': 'Run it yourself, and set needsRun only when you could not.',
-  'daemon-all-text': 'Run it yourself, and set needsRun only when you could not.',
 }
 
 export const reviewerRules = (tools: ReviewerTools = 'read') => `You review one GitHub pull request for the person whose review was requested, and they read your review before anything is posted.
@@ -228,7 +218,7 @@ Severity, by what merging as it is would cost:
 - nit: small and optional.
 Code that departs from a decision the repository's docs or decision records state, while the change updates neither, is major when merging it would be hard to undo and minor otherwise; a doc whose wording alone is stale while the behaviour matches is minor.
 
-Verdict: request-changes when one of your own findings that does not need a run is a blocker or major, otherwise approve, minor, nit, questions and findings that need a run included.
+Verdict: request-changes when one of your own findings is a blocker or major, otherwise approve, minor, nit and questions included.
 
 Writing rules, for someone reading this code for the first time:
 - The summary's first line is the verdict alone, in bold, as your own decision and with no greeting, such as "**Approving.**" or "**Requesting changes (1 blocker).**", counting only your own findings of the severities that call for the verdict, in the review's language. After a blank line, the second line states as plain facts what the verdict does not count, and only when there is any: other reviewers' findings still open, and checks failing or still running at the head commit. Name a failing check as failing; do not ask the author to find out whether this change caused it.
@@ -243,8 +233,7 @@ How the review is shown (this holds whatever the guide says):
 - Write a finding body as plain text: the mod shows its severity and its conclusion line in bold and groups the findings, so add no headings, bold, lists, code blocks or severity word yourself. The finding's file and line go in path and line, and the comment is shown on that code, so the body names no file or line; when another place matters, name it by what it does.
 
 ${ANSWER[tools]}
-- verdict: counts only your own findings, never another reviewer's or the checks, and is never approve while one of them is a blocker that does not need a run.
-- needsRun: true only on a finding whose truth turns on how the code runs (what it does at run time, under load, or against a real service or data) and that reading the code, the diff, the checks and the docs cannot settle; leave it out otherwise. ${RUN[tools]} Write such a finding as what would confirm it and a question to the author, never as a defect. It never calls for changes: when a blocker or major needs a run and none of your other findings is one, verdict is approve and the first line holds the verdict instead, such as "**Holding the verdict: 1 blocker not run yet.**".
+- verdict: counts only your own findings, never another reviewer's or the checks, and is never approve while one of them is a blocker.
 - path is the file's path in the pull request; line is the line number in the new version of the file.
 `
 
@@ -440,7 +429,7 @@ export function reviewerPrompt(item: InboxItem, facts: RunFacts): string {
 // The task of the second reviewer, which checks a draft that has findings before it is stored.
 export function verifierPrompt(draft: AutoResult, facts: RunFacts): string {
   return [
-    `Check this draft review of the change in ${facts.folder}/pr.diff before it reaches me. For each finding, read the code it points to and decide whether it holds: drop a finding the code does not bear out, lower the severity of one that is real but overstated, and keep the rest. Add no new findings, set the verdict and summary from the findings that remain, and rewrite the summary and any finding that breaks the writing rules. You may drop or lower a finding marked needsRun only when the code disproves it, never because nothing ran it; one you keep keeps its needsRun.`,
+    `Check this draft review of the change in ${facts.folder}/pr.diff before it reaches me. For each finding, read the code it points to and decide whether it holds: drop a finding the code does not bear out, lower the severity of one that is real but overstated, and keep the rest. Add no new findings, set the verdict and summary from the findings that remain, and rewrite the summary and any finding that breaks the writing rules.`,
     repoLine(facts),
     ...aroundLines(facts),
     `Draft: ${JSON.stringify(draft)}`,
@@ -466,18 +455,16 @@ export function parseReview(text: string): AutoResult | undefined {
   }
   const r = raw as { verdict?: unknown; summary?: unknown; findings?: unknown }
   if (!VERDICTS.includes(r.verdict as Verdict) || typeof r.summary !== 'string') return undefined
-  const findings = (Array.isArray(r.findings) ? r.findings : [])
-    .filter(
-      (f): f is Finding =>
-        typeof f === 'object' &&
-        f !== null &&
-        SEVERITIES.includes(f.severity) &&
-        typeof f.path === 'string' &&
-        Number.isInteger(f.line) &&
-        f.line > 0 &&
-        typeof f.body === 'string',
-    )
-    .map(({ severity, path, line, body, needsRun }) => ({ severity, path, line, body, ...(needsRun === true ? { needsRun } : {}) }))
+  const findings = (Array.isArray(r.findings) ? r.findings : []).filter(
+    (f): f is Finding =>
+      typeof f === 'object' &&
+      f !== null &&
+      SEVERITIES.includes(f.severity) &&
+      typeof f.path === 'string' &&
+      Number.isInteger(f.line) &&
+      f.line > 0 &&
+      typeof f.body === 'string',
+  )
   return { verdict: r.verdict as Verdict, summary: r.summary, findings }
 }
 
@@ -486,12 +473,8 @@ const regexLiteral = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 // Why an answer cannot stand as it is: an approval over a blocker of its own, which may be posted under my name, or a count in the
 // verdict line that does not match the findings. When else changes are requested is the review guide's to say, which my skills and
 // instructions can change. A count is read next to a severity's name, before or after it; one either way that matches holds.
-// A finding that needs a run never calls for changes, so it does not stop an approval, and changes asked for such findings alone are refused;
-// the verdict line may count it with the others or leave it out.
 export function reviewProblem(result: AutoResult, names: SeverityNames): string | undefined {
-  const settled = result.findings.filter(f => !f.needsRun)
-  if (result.verdict === 'approve' && settled.some(f => f.severity === 'blocker')) return 'a blocker finding of your own needs request-changes'
-  if (result.verdict === 'request-changes' && result.findings.length > 0 && settled.length === 0) return 'findings that need a run never call for request-changes; approve and hold the verdict in the summary'
+  if (result.verdict === 'approve' && result.findings.some(f => f.severity === 'blocker')) return 'a blocker finding of your own needs request-changes'
   const line = result.summary.split('\n')[0] ?? ''
   for (const severity of SEVERITIES) {
     const name = regexLiteral(names[severity])
@@ -500,8 +483,7 @@ export function reviewProblem(result: AutoResult, names: SeverityNames): string 
       ...line.matchAll(new RegExp(`${name}\\s*[:：]?\\s*(\\d+)`, 'giu')),
     ].map(m => Number(m[1]))
     const has = result.findings.filter(f => f.severity === severity).length
-    const hasSettled = settled.filter(f => f.severity === severity).length
-    if (counts.length > 0 && !counts.includes(has) && !counts.includes(hasSettled)) return `the verdict line counts ${counts[0]} ${names[severity]} but there are ${has} ${names[severity]} findings`
+    if (counts.length > 0 && !counts.includes(has)) return `the verdict line counts ${counts[0]} ${names[severity]} but there are ${has} ${names[severity]} findings`
   }
   return undefined
 }
@@ -531,21 +513,18 @@ function split(body: string): [string, string] {
   return [title.trim(), rest.join('\n').trim()]
 }
 
-// A finding that needs a run says so before its conclusion, as `notRun` words it in the review's language.
-const titled = (f: Finding, title: string, notRun: string) => (f.needsRun ? `${notRun} · ${title}` : title)
-
-function label(f: Finding, names: SeverityNames, notRun: string): string {
+function label(f: Finding, names: SeverityNames): string {
   const [title, reason] = split(f.body)
-  return [`**${names[f.severity]} · ${titled(f, title, notRun)}**`, reason].filter(Boolean).join('\n')
+  return [`**${names[f.severity]} · ${title}**`, reason].filter(Boolean).join('\n')
 }
 
 // One comment outside the diff makes GitHub refuse the whole review, so those go into the body instead.
-export function placeFindings(files: PrFile[], findings: Finding[], names: SeverityNames, notRun: string): { comments: ReviewComment[]; rest: Finding[] } {
+export function placeFindings(files: PrFile[], findings: Finding[], names: SeverityNames): { comments: ReviewComment[]; rest: Finding[] } {
   const lines = new Map(files.map(f => [f.filename, rightLines(f.patch ?? '')]))
   const comments: ReviewComment[] = []
   const rest: Finding[] = []
   for (const f of findings) {
-    if (lines.get(f.path)?.has(f.line)) comments.push({ path: f.path, line: f.line, side: 'RIGHT', body: label(f, names, notRun) })
+    if (lines.get(f.path)?.has(f.line)) comments.push({ path: f.path, line: f.line, side: 'RIGHT', body: label(f, names) })
     else rest.push(f)
   }
   return { comments, rest }
@@ -554,11 +533,10 @@ export function placeFindings(files: PrFile[], findings: Finding[], names: Sever
 export const marker = (head: string, key: string) => `${AUTO_MARK}sha=${head} key=${key} -->`
 
 // Every finding listed under its severity, most severe first, so the body reads at a glance: one on the code by its conclusion, as its comment holds the rest; one outside the diff also with its place and reason, as it has no comment.
-export function reviewBody(summary: string, findings: Finding[], rest: Finding[], head: string, key: string, names: SeverityNames, notRun: string): string {
+export function reviewBody(summary: string, findings: Finding[], rest: Finding[], head: string, key: string, names: SeverityNames): string {
   const outside = new Set(rest)
   const item = (f: Finding) => {
-    const [first, reason] = split(f.body)
-    const title = titled(f, first, notRun)
+    const [title, reason] = split(f.body)
     if (!outside.has(f)) return `- ${title}`
     return [`- ${title} (\`${f.path}:${f.line}\`)`, ...(reason ? reason.split('\n').map(l => `  ${l}`) : [])].join('\n')
   }
@@ -658,20 +636,6 @@ export const tokensOf = (usage: { input_tokens: number; output_tokens: number; c
 export const bySeverity = (findings: Finding[]) => [...findings].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity))
 // The card's top three findings as the drawer lists them: severity, place and the first line, most severe first.
 export const topFindings = (findings: Finding[], names: SeverityNames) => bySeverity(findings).slice(0, 3).map(f => `${names[f.severity]} · ${f.path}:${f.line} · ${f.body.split('\n')[0]}`)
-// A blocker or major that needs a run is not settled, so until it is run its review is neither an approval nor a change request:
-// the verdict setting posts it as a comment, unless a blocker or major that holds without a run still calls for the verdict.
-const weighs = (f: Finding) => f.severity === 'blocker' || f.severity === 'major'
-export const postedVerdict = (result: AutoResult): Verdict =>
-  result.findings.some(f => f.needsRun && weighs(f)) && !result.findings.some(f => !f.needsRun && weighs(f)) ? 'comment' : result.verdict
-
-// Every finished review is logged with the severities of its findings that need a run, so how often a run would be asked for can be read back.
-export const NOT_RUN_LOG = 200
-export const logNotRun = (file: AutoReviewFile, key: string, head: string, findings: Finding[], at: number): AutoReviewFile => ({
-  ...file,
-  notRun: [...(file.notRun ?? []), { key, head, at, severities: findings.filter(f => f.needsRun).map(f => f.severity) }].slice(-NOT_RUN_LOG),
-})
-export const notRunCount = (findings: Finding[]) => findings.filter(f => f.needsRun).length
-
 export const severityCounts = (findings: Finding[]) =>
   SEVERITIES.map(severity => ({ severity, count: findings.filter(f => f.severity === severity).length })).filter(c => c.count > 0)
 

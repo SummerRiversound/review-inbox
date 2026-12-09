@@ -29,10 +29,10 @@ test('an approve is pinned to the commit I looked at, and Update branch merges r
 })
 
 test('autoReviewPost decides what a stored auto review is posted as: nothing when pending, a comment, or the verdict it suggests', () => {
-  expect(autoPost('pending', { verdict: 'approve', summary: '', findings: [] })).toBeUndefined()
-  expect(autoPost(undefined, { verdict: 'approve', summary: '', findings: [] })).toBeUndefined()
-  expect(autoPost('comment', { verdict: 'request-changes', summary: '', findings: [] })).toBe('post-comment')
-  expect(autoPost('verdict', { verdict: 'comment', summary: '', findings: [] })).toBe('post-comment')
-  expect(autoPost('verdict', { verdict: 'approve', summary: '', findings: [] })).toBe('post-approve')
-  expect(autoPost('verdict', { verdict: 'request-changes', summary: '', findings: [] })).toBe('post-changes')
+  expect(autoPost('pending', 'approve')).toBeUndefined()
+  expect(autoPost(undefined, 'approve')).toBeUndefined()
+  expect(autoPost('comment', 'request-changes')).toBe('post-comment')
+  expect(autoPost('verdict', 'comment')).toBe('post-comment')
+  expect(autoPost('verdict', 'approve')).toBe('post-approve')
+  expect(autoPost('verdict', 'request-changes')).toBe('post-changes')
 })
