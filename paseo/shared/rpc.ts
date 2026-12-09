@@ -109,6 +109,13 @@ export const placesRpc = defineRpc({
   output: z.object({ places: z.custom<Places>() }),
 })
 
+// The skills installed for the person's Claude, named as the skills setting names them, for the settings screen's picker.
+export const skillsRpc = defineRpc({
+  name: 'inbox.skills',
+  input: z.object({}),
+  output: z.object({ skills: z.array(z.object({ name: z.string(), description: z.string() })) }),
+})
+
 // Auto review was just turned on from the panel: `first` is true the first time ever, when the settings open by themselves.
 export const autoSetupRpc = defineRpc({ name: 'inbox.auto-setup', input: z.object({}), output: z.object({ first: z.boolean() }) })
 

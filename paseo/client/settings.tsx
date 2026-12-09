@@ -11,33 +11,34 @@ import { onNewLine, OpenerContext, RelayContext, useFill, useOpener } from './fi
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
 import { ModelPicker } from './model-picker'
+import { FoldersRows, SkillsRow } from './setting-pickers'
 import { useModelChoices } from './models'
 
 type ModelKey = 'reviewer' | 'manualReviewer' | 'agentModel'
 
 // The languages by their own names, as the panel's language list reads.
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ko: '한국어', ja: '日本語', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français' }
-type TextKey = 'scope' | 'reviewScope' | 'defaultSearch' | 'githubUser' | 'skills' | 'instructions' | 'severityNames' | 'repoPaths'
+type TextKey = 'scope' | 'reviewScope' | 'defaultSearch' | 'githubUser' | 'instructions' | 'severityNames' | 'repoPaths'
 
 // What Advanced holds, folded until opened: its header counts the ones moved off their default, so a change there is never out of sight.
-const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'settleMinutes', 'severityNames', 'large', 'backlog', 'maxTurns'] as const
+const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'repoPaths', 'settleMinutes', 'severityNames', 'large', 'backlog', 'maxTurns'] as const
 
 // In the order the inbox is set up and used: what the list reads, auto review (its options only while it is on), what cards and
 // new agents do, then Advanced folded. A choice or a switch applies at once; text fields wait for their section's Save, which shows
 // only while a field there is changed, as Paseo's field reports each keystroke and a half-typed scope or account would start a fetch.
 // With no agent on screen, Set up with Claude and the add buttons hand their request to the inbox's screen (`relay`), which opens an
 // agent for it, as a card's buttons do: Paseo gives the settings screen no navigation of its own.
-export function InboxSettings({ theme, navigation, relay }: PluginSurfaceProps & { relay?: (text: string) => void }) {
+export function InboxSettings({ theme, host, layout, navigation, relay }: PluginSurfaceProps & { relay?: (text: string) => void }) {
   return (
     <RelayContext.Provider value={relay}>
       <OpenerContext.Provider value={useOpener(navigation)}>
-        <Settings theme={theme} />
+        <Settings theme={theme} host={host} layout={layout} />
       </OpenerContext.Provider>
     </RelayContext.Provider>
   )
 }
 
-function Settings({ theme }: Pick<PluginSurfaceProps, 'theme'>) {
+function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'host' | 'layout'>) {
   const { m, t } = useMessages()
   const c = theme.colors
   const state = useSettings(inboxSettings)
@@ -162,10 +163,11 @@ function Settings({ theme }: Pick<PluginSurfaceProps, 'theme'>) {
         <SettingsCard>
           <SettingsSwitch label={t('settings.directActions')} hint={t('settings.directActionsHint')} value={v.directActions} onValueChange={apply('directActions')} />
           {modelRow('agentModel', t('settings.agentModel'), t('settings.agentModelHint'))}
-          {input('skills', t('settings.skills'), t('settings.skillsHint'), 'my-review')}
-          {input('repoPaths', t('settings.repoPaths'), t('settings.repoPathsHint'), 'my-org/*=~/code/*')}
+          <SkillsRow c={c} compact={layout.compact} value={v.skills} onSave={apply('skills')} />
+          {/* A folder picked here saves at once and drops a typed draft of the rules, which would otherwise save over it. */}
+          <FoldersRows c={c} compact={layout.compact} hostId={host.id} value={v.repoPaths}
+            onSave={text => void state.save({ ...v, repoPaths: text }, state.revision).then(ok => ok && setDraft(({ repoPaths: _, ...rest }) => rest))} />
           <ButtonsRow small={small} />
-          {saveRow(['skills', 'repoPaths'])}
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t('settings.advanced')} trailing={small(showAdvanced ? t('settings.advancedHide') : t('settings.advancedShow'), () => setShowAdvanced(open => !open), showAdvanced ? 'ChevronUp' : 'ChevronDown')}>
@@ -184,7 +186,9 @@ function Settings({ theme }: Pick<PluginSurfaceProps, 'theme'>) {
               <SettingsSelect label={t('settings.unchanged')} hint={t('settings.unchangedHint')} value={v.unchangedRerequests}
                 options={[{ value: 'show', label: t('settings.unchangedShow') }, { value: 'quiet', label: t('settings.unchangedQuiet') }, { value: 'hide', label: t('settings.unchangedHide') }]}
                 onValueChange={apply('unchangedRerequests')} />
-              {saveRow(['reviewScope', 'defaultSearch'])}
+              {/* Keyed by the saved rules, so a folder picked above shows here at once. */}
+              <View key={v.repoPaths}>{input('repoPaths', t('pick.rules'), t('pick.rulesHint'), 'my-org/*=~/code/*')}</View>
+              {saveRow(['reviewScope', 'defaultSearch', 'repoPaths'])}
             </SettingsCard>
             {caption(t('settings.autoGroup'))}
             <SettingsCard>

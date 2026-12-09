@@ -13,7 +13,7 @@ import { createNotes } from './server/notes'
 import { createPlaces } from './server/places'
 import { createThreads } from './server/threads'
 import { autoSettings, createAutoReview } from './server/review'
-import { findSkill } from './server/skills'
+import { findSkill, listSkills } from './server/skills'
 import { summarizer } from './server/summarize'
 import { createSettingsBridge } from './server/setter'
 import { createStyle } from './server/style'
@@ -25,7 +25,7 @@ import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { parseActions } from './shared/actions'
 import { searchGroups } from './shared/searches'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, threadRpc } from './shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, skillsRpc, threadRpc } from './shared/rpc'
 import { repoFolders } from './shared/sessions'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { learnedStyle } from './shared/style'
@@ -150,6 +150,7 @@ export default function contribute(server: PluginServerContext) {
   // A workspace is matched to its repository by its git remotes, read on the daemon machine where its folder is.
   const places = createPlaces({ git: gitOut, home: homedir() })
   server.handle(placesRpc, async ({ dirs }) => ({ places: await places(dirs) }))
+  server.handle(skillsRpc, async () => ({ skills: await listSkills() }))
   server.handle(autoCheckRpc, async ({ ats }) => (await review.check(ats), {}))
   server.handle(autoSetupRpc, async () => ({ first: await review.setup() }))
   server.handle(seenRpc, async () => (await saveSeen(await config(), Date.now()), {}))

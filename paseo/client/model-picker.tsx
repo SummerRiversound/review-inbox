@@ -1,7 +1,7 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { Icon, Loading, Modal } from '@getpaseo/plugin/client/ui'
+import { Icon, Loading, Modal, ScrollView } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useState } from 'react'
-import { Pressable, type PressableStateCallbackType, Text, View } from 'react-native'
+import { Pressable, type PressableStateCallbackType, Text, useWindowDimensions, View } from 'react-native'
 import { AUTO, isAuto, type ModelChoice, resolveThinking, type UsageWindow } from '../shared/models'
 import { useMessages } from './messages'
 import type { Models } from './models'
@@ -14,7 +14,8 @@ export const leftPct = (windows: readonly UsageWindow[] | undefined) => {
 
 // A model setting's own picker, as the model menus of current tools work: Auto first with what it picks now and why, then each
 // provider's models with its usage left, its default marked recommended and each model's one line, a model the setting cannot take
-// greyed with why, the providers not ready greyed with how to fix them, and the picked model's thinking levels. Apply saves both.
+// greyed with why, the providers not ready greyed with how to fix them; the picked model's thinking levels and Apply stay pinned below the
+// list, so neither is scrolled to. Apply saves both.
 export function ModelPicker({ c, compact, title, open, onClose, models, value, thinking, allowed, blocked, autoWhy, autoPick, skipped, onApply }: {
   c: PluginTheme['colors']
   compact: boolean
@@ -42,14 +43,7 @@ export function ModelPicker({ c, compact, title, open, onClose, models, value, t
   const choices = models?.choices ?? []
   const chosen = choices.find(choice => choice.value === picked)
   const row = (key: string, on: boolean, disabled: boolean, onPress: () => void, children: ReactNode) => (
-    <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={onPress}
-      style={(state: PressableStateCallbackType) => ({
-        flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: compact ? 44 : 36, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8,
-        borderWidth: 1, borderColor: on ? c.accent : 'transparent', backgroundColor: on ? c.surface2 : (state as { hovered?: boolean }).hovered && !disabled ? c.surface1 : 'transparent', opacity: disabled ? 0.5 : 1,
-      })}>
-      <View style={{ width: 16, paddingTop: 1 }}>{on ? <Icon name="CircleCheck" size={16} color={c.accent} /> : <Icon name="Circle" size={16} color={c.foregroundMuted} />}</View>
-      <View style={{ flex: 1, gap: 2 }}>{children}</View>
-    </Pressable>
+    <Choice key={key} c={c} compact={compact} on={on} disabled={disabled} onPress={onPress}>{children}</Choice>
   )
   const name = (text: string, badge?: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -59,9 +53,31 @@ export function ModelPicker({ c, compact, title, open, onClose, models, value, t
   )
   const line = (text: string, color = c.foregroundMuted) => <Text style={{ color, fontSize: 12, lineHeight: 17 }}>{text}</Text>
   const providers = [...new Map(choices.map(choice => [choice.provider, choice.providerLabel])).entries()]
+  const levels = chosen && chosen.thinking.length > 0 ? (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{t('picker.thinking')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {[{ id: '', label: t('settings.thinkingDefault') }, ...chosen.thinking].map(option => {
+          const on = resolveThinking(level, chosen) === option.id
+          return (
+            <Pressable key={option.id || 'default'} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setLevel(option.id)}
+              style={{ minHeight: compact ? 44 : 30, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.surface2 : 'transparent' }}>
+              <Text style={{ color: c.foreground, fontSize: 12 }}>{option.label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+    </View>
+  ) : null
   return (
     <Modal title={title} open={open} onOpenChange={next => (next ? undefined : onClose())}>
-      <Modal.Content contentContainerStyle={{ padding: 16, gap: 14 }}>
+      <PickerBody c={c} footer={
+        <>
+          {levels}
+          <PickerButtons c={c} compact={compact} cancel={m.direct.cancel} apply={t('picker.apply')} onCancel={onClose}
+            onApply={() => (onApply(picked, picked === AUTO ? '' : resolveThinking(level, chosen)), onClose())} disabled={models === undefined} />
+        </>
+      }>
         {models === undefined ? <Loading /> : (
           <>
             {row('auto', picked === AUTO, false, () => setPicked(AUTO), (
@@ -106,34 +122,69 @@ export function ModelPicker({ c, compact, title, open, onClose, models, value, t
                 ))}
               </View>
             ) : null}
-            {chosen && chosen.thinking.length > 0 ? (
-              <View style={{ gap: 6 }}>
-                <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{t('picker.thinking')}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {[{ id: '', label: t('settings.thinkingDefault') }, ...chosen.thinking].map(option => {
-                    const on = resolveThinking(level, chosen) === option.id
-                    return (
-                      <Pressable key={option.id || 'default'} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setLevel(option.id)}
-                        style={{ minHeight: compact ? 44 : 30, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.surface2 : 'transparent' }}>
-                        <Text style={{ color: c.foreground, fontSize: 12 }}>{option.label}</Text>
-                      </Pressable>
-                    )
-                  })}
-                </View>
-              </View>
-            ) : null}
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-              <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: compact ? 44 : 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border }}>
-                <Text style={{ color: c.foreground, fontSize: 12 }}>{m.direct.cancel}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => (onApply(picked, picked === AUTO ? '' : resolveThinking(level, chosen)), onClose())}
-                style={{ minHeight: compact ? 44 : 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, backgroundColor: c.accent }}>
-                <Text style={{ color: c.accentForeground, fontSize: 12, fontWeight: '600' }}>{t('picker.apply')}</Text>
-              </Pressable>
-            </View>
           </>
         )}
-      </Modal.Content>
+      </PickerBody>
     </Modal>
+  )
+}
+
+// A picker modal's body: its choices scroll, bounded by the window so the dialog never outgrows it, and `footer` stays pinned below them
+// on a desktop dialog and a phone sheet alike.
+export function PickerBody({ c, footer, children }: { c: PluginTheme['colors']; footer: ReactNode; children: ReactNode }) {
+  const { height } = useWindowDimensions()
+  return (
+    <Modal.Content scrollable={false} contentContainerStyle={{ padding: 0, gap: 0 }}>
+      <ScrollView style={{ maxHeight: Math.max(160, height - 300) }} contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 12, borderTopWidth: 1, borderTopColor: c.border }}>{footer}</View>
+    </Modal.Content>
+  )
+}
+
+// A picker's Cancel and main-style Apply, at the end of its pinned footer.
+export function PickerButtons({ c, compact, cancel, apply, onCancel, onApply, disabled = false }: {
+  c: PluginTheme['colors']
+  compact: boolean
+  cancel: string
+  apply: string
+  onCancel: () => void
+  onApply: () => void
+  disabled?: boolean
+}) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+      <Pressable accessibilityRole="button" onPress={onCancel} style={{ minHeight: compact ? 44 : 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border }}>
+        <Text style={{ color: c.foreground, fontSize: 12 }}>{cancel}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onApply}
+        style={{ minHeight: compact ? 44 : 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, backgroundColor: c.accent, opacity: disabled ? 0.5 : 1 }}>
+        <Text style={{ color: c.accentForeground, fontSize: 12, fontWeight: '600' }}>{apply}</Text>
+      </Pressable>
+    </View>
+  )
+}
+
+// One choice in a picker: a radio, or with `multi` a checkbox, its lines beside it; a choice it cannot take is dimmed.
+export function Choice({ c, compact, on, disabled = false, multi = false, onPress, children }: {
+  c: PluginTheme['colors']
+  compact: boolean
+  on: boolean
+  disabled?: boolean
+  multi?: boolean
+  onPress: () => void
+  children: ReactNode
+}) {
+  const icon = multi ? (on ? 'SquareCheck' : 'Square') : on ? 'CircleCheck' : 'Circle'
+  return (
+    <Pressable accessibilityRole={multi ? 'checkbox' : 'radio'} accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={onPress}
+      style={(state: PressableStateCallbackType) => ({
+        flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: compact ? 44 : 36, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8,
+        borderWidth: 1, borderColor: on ? c.accent : 'transparent', backgroundColor: on ? c.surface2 : (state as { hovered?: boolean }).hovered && !disabled ? c.surface1 : 'transparent', opacity: disabled ? 0.5 : 1,
+      })}>
+      <View style={{ width: 16, paddingTop: 1 }}><Icon name={icon} size={16} color={on ? c.accent : c.foregroundMuted} /></View>
+      <View style={{ flex: 1, gap: 2 }}>{children}</View>
+    </Pressable>
   )
 }

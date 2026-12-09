@@ -1,7 +1,7 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxView } from '../shared/rpc'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, threadRpc } from '../shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, skillsRpc, threadRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -88,4 +88,10 @@ export const usePlaces = (dirs: string[]) => {
   const read = useRpc(placesRpc)
   const key = [...new Set(dirs)].sort()
   return useQuery({ queryKey: ['review-inbox', 'places', key], queryFn: () => read({ dirs: key }).then(out => out.places), staleTime: Infinity, enabled: key.length > 0 })
+}
+
+// The skills installed for the person's Claude, read when the skills picker opens.
+export const useSkills = (enabled: boolean) => {
+  const read = useRpc(skillsRpc)
+  return useQuery({ queryKey: ['review-inbox', 'skills'], queryFn: () => read({}).then(out => out.skills), enabled, staleTime: 60_000 })
 }

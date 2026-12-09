@@ -57,7 +57,7 @@ import type { Gh } from '../shared/fetch'
 import { type Language, MESSAGES } from '../shared/i18n'
 import { itemKey } from '../shared/inbox'
 import { mappedPath, parseRepoPaths } from '../shared/sessions'
-import type { InboxConfig } from '../shared/settings'
+import { type InboxConfig, skillNames } from '../shared/settings'
 import type { AutoJob, AutoResult, AutoReviewFile, InboxFile, InboxItem, PostedReview } from '../shared/types'
 
 // One review run handed to an agent: its answer, the last message of its turn, or why there is none.
@@ -350,7 +350,7 @@ export function createAutoReview(deps: ReviewDeps) {
         ...(style ? { style } : {}),
       }
       // The reviewer has no skills of its own: each one named is copied into the run folder for it to read.
-      const named = config.skills.split(',').map(s => s.trim().replace(/^\/+/, '')).filter(Boolean)
+      const named = skillNames(config.skills)
       const copied = (
         await Promise.all(
           named.map(async name => {

@@ -15,6 +15,9 @@ export const LANGUAGE_CHOICES = ['auto', ...LANGUAGES] as const
 const oneOf = <T extends string | number | null>(choices: readonly T[], fallback: T) =>
   z.custom<T>(value => (choices as readonly unknown[]).includes(value)).catch(fallback)
 
+// The skills setting as names: comma-separated, a leading slash dropped, each once.
+export const skillNames = (text: string) => [...new Set(text.split(',').map(s => s.trim().replace(/^\/+/, '')).filter(Boolean))]
+
 // Version 1 had a separate reviewSkill for Review with Claude; it now shares skills, so a stored one moves there when skills was empty.
 export function fromV1(values: unknown): unknown {
   if (typeof values !== 'object' || values === null) return values

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { findSkill } from '../server/skills'
+import { findSkill, listSkills } from '../server/skills'
 
 // A Claude config folder with one user skill and one plugin installed twice, for a project and for the user.
 function config() {
@@ -30,4 +30,18 @@ test('a skill that is not installed, or a name that would leave its folder, is n
   assert.equal(await findSkill('other:design-check', dir), undefined)
   assert.equal(await findSkill('../skills/review-playbook', dir), undefined)
   assert.equal(await findSkill('harness-skills:../../skills', dir), undefined)
+})
+
+test('the installed skills are listed as the setting names them, each plugin skill once, with the first line of its description', async () => {
+  const dir = config()
+  writeFileSync(join(dir, 'skills', 'review-playbook', 'SKILL.md'), '---\nname: review-playbook\ndescription: How the team writes review comments\n  and more lines\n---\nbody')
+  mkdirSync(join(dir, 'skills', 'notes'))
+  assert.deepEqual(await listSkills(dir), [
+    { name: 'harness-skills:design-check', description: '' },
+    { name: 'review-playbook', description: 'How the team writes review comments' },
+  ])
+})
+
+test('a Claude config folder with no skills lists none', async () => {
+  assert.deepEqual(await listSkills(mkdtempSync(join(tmpdir(), 'review-inbox-empty-'))), [])
 })
