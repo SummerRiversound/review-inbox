@@ -48,7 +48,6 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
   const fill = useFill()
   const models = useModelChoices()
   const [picking, setPicking] = useState<ModelKey>()
-  const [askingAlways, setAskingAlways] = useState(false)
   const [askingSkip, setAskingSkip] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [draft, setDraft] = useState<Partial<Record<TextKey, string>>>({})
@@ -140,9 +139,8 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
                 options={options(DAILY_CHOICES, DEFAULT_CONFIG.daily, value => (value === null ? t('status.noLimit') : String(value)))}
                 onValueChange={value => apply('daily')(value === 'null' ? null : Number(value))} />
               <SettingsSelect label={m.auto.settingNames.autoReviewTools} hint={t('settings.toolsHint')} value={v.tools}
-                options={[{ value: 'read', label: t('settings.toolsRead') }, { value: 'all', label: t('settings.toolsAll') }, { value: 'always', label: t('settings.toolsAlways') }]}
-                // Every review on every tool runs pull requests' code with nobody looking, so it is set only after I agree to that.
-                onValueChange={value => (value === 'always' ? setAskingAlways(true) : apply('tools')(value as InboxConfig['tools']))} />
+                options={[{ value: 'read', label: t('settings.toolsRead') }, { value: 'all', label: t('settings.toolsAll') }]}
+                onValueChange={value => apply('tools')(value as InboxConfig['tools'])} />
               {/* Only a review with every tool asks for approval, so the switch shows only while one can run. A run that asks nothing runs
                   any command a pull request brings, so it is turned on only after I agree; off goes at once. */}
               {v.tools !== 'read' ? (
@@ -156,12 +154,9 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
             </>
           ) : null}
         </SettingsCard>
-        <Confirm c={c} open={askingAlways} onClose={() => setAskingAlways(false)} onAgree={() => (setAskingAlways(false), apply('tools')('always'))}
-          title={t('always.title')} lead={t('always.lead')} undo={t('always.undo')}
-          points={[['Terminal', t('always.runs')], ['ShieldAlert', t('always.steer')], ['KeyRound', t('always.access')]]} />
         <Confirm c={c} open={askingSkip} onClose={() => setAskingSkip(false)} onAgree={() => (setAskingSkip(false), apply('skipApprovals')(true))}
           title={t('skip.title')} lead={t('skip.lead')} undo={t('skip.undo')}
-          points={[['Terminal', t('skip.runs')], ['Globe', t('skip.network')], ['ShieldAlert', t('always.steer')]]} />
+          points={[['Terminal', t('skip.runs')], ['Globe', t('skip.network')], ['ShieldAlert', t('skip.steer')]]} />
       </SettingsSection>
       <SettingsSection title={t('settings.agentSection')}>
         <SettingsCard>
@@ -245,7 +240,7 @@ function Confirm({ c, open, onClose, onAgree, title, lead, points, undo }: {
         <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 18 }}>{undo}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
           {button(m.direct.cancel, false, onClose)}
-          {button(t('always.agree'), true, onAgree)}
+          {button(t('skip.agree'), true, onAgree)}
         </View>
       </Modal.Content>
     </Modal>

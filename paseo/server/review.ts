@@ -124,10 +124,8 @@ const BY_HAND: Partial<AutoJob> = { ...IDLE, manual: true, attempts: 0, reviewId
 export type RunTools = 'read' | 'all'
 type RunConfig = Omit<InboxConfig, 'tools'> & { tools: RunTools }
 
-// All tools runs the PR's code under my own setup: for every review once I agreed to it in settings, else only on a press on the card
-// for this very head; any other run reads only.
-export const toolsFor = (config: InboxConfig, job: AutoJob, head: string): RunTools =>
-  config.tools === 'always' || (config.tools === 'all' && job.approvedHead === head) ? 'all' : 'read'
+// All tools runs the PR's code under my own setup, only on a press on the card for this very head; any other run reads only.
+export const toolsFor = (config: InboxConfig, job: AutoJob, head: string): RunTools => (config.tools === 'all' && job.approvedHead === head ? 'all' : 'read')
 // What a run holds outside its folder while it runs: my 👀 on the PR and the worktree in my checkout.
 type Held = Pick<AutoJob, 'lock' | 'checkout'>
 

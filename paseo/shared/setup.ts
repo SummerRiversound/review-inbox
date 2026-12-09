@@ -34,9 +34,9 @@ const FIELDS = {
   severityNames: drawer('autoReviewSeverityNames'),
   large: drawer('autoReviewLarge'),
   maxTurns: drawer('autoReviewMaxTurns'),
-  // The plugin's own meaning: all is for the reviews I start; every tool for every review is turned on only where the screen asks first.
+  // The plugin's own meaning: all is for the reviews I start; a review that starts by itself always reads only.
   tools: {
-    does: "what the reviewer may use: read keeps it to reading the diff and the code; all gives the reviews I start from a card every tool of my session, so they can run tests and commands, and a pull request's text can then try to steer them. Every tool for every review is turned on only on the settings screen, which asks first",
+    does: "what the reviewer may use: read keeps it to reading the diff and the code; all gives the reviews I start from a card every tool of my session, so they can run tests and commands, and a pull request's text can then try to steer them. A review that starts by itself always reads only",
     takes: () => ['read', 'all'],
   },
   backlog: drawer('autoReviewBacklog'),
