@@ -45,3 +45,9 @@ test('the installed skills are listed as the setting names them, each plugin ski
 test('a Claude config folder with no skills lists none', async () => {
   assert.deepEqual(await listSkills(mkdtempSync(join(tmpdir(), 'review-inbox-empty-'))), [])
 })
+
+test('a folded description in the front matter is read from its first indented line', async () => {
+  const dir = config()
+  writeFileSync(join(dir, 'skills', 'review-playbook', 'SKILL.md'), '---\nname: review-playbook\ndescription: >-\n  Folded first line\n  second line\n---\nbody')
+  assert.equal((await listSkills(dir)).find(s => s.name === 'review-playbook')?.description, 'Folded first line')
+})

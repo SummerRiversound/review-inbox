@@ -50,5 +50,10 @@ export async function listSkills(configDir = process.env.CLAUDE_CONFIG_DIR ?? jo
   return found.flat().sort((a, b) => a.name.localeCompare(b.name))
 }
 
-// The first line of a SKILL.md front matter's description, without quotes; empty when it has none.
-const descriptionOf = (text: string) => /^---\n[\s\S]*?^description:[ \t]*(.*)$/m.exec(text)?.[1]?.trim().replace(/^(['"])(.*)\1$/, '$2') ?? ''
+// The first line of a SKILL.md front matter's description, without quotes; a folded or literal block (`>`, `|`) is read from its first
+// indented line. Empty when it has none.
+const descriptionOf = (text: string) => {
+  const found = /^---\n[\s\S]*?^description:[ \t]*(.*)\n(?:[ \t]+(.*))?/m.exec(text)
+  const first = /^[>|][+-]?$/.test(found?.[1]?.trim() ?? '') ? found?.[2] : found?.[1]
+  return first?.trim().replace(/^(['"])(.*)\1$/, '$2') ?? ''
+}
