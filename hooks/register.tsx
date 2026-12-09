@@ -90,6 +90,9 @@ import {
   settingRowKey,
   installedId,
   severityCounts,
+  logNotRun,
+  notRunCount,
+  postedVerdict,
   sinceArgs,
   startedToday,
   tokensOf,
@@ -963,6 +966,7 @@ async function finishRun($: EngineInterface, agentId: string, answer: string, to
   // With autoReviewVerify a draft with findings goes to a second reviewer first; its answer is the one stored.
   if (config.autoVerify && !job.draft && result.findings.length > 0) return verifyRun($, key, job, result, tokens)
   const spent = job.draft ? (job.draft.tokens ?? 0) + (tokens ?? 0) || undefined : tokens
+  await editAuto($, file => logNotRun(file, key, job.headSha, result.findings, Date.now()))
   const pr = prOf(key)
   try {
     const env = await ghEnv($)
@@ -972,8 +976,8 @@ async function finishRun($: EngineInterface, agentId: string, answer: string, to
     }
     let reviewId = await pendingId()
     if (reviewId === undefined) {
-      const { comments, rest } = placeFindings(jsonLines<PrFile>(await gh($, filesArgs(pr), env)), result.findings, severityNames())
-      const body = reviewBody(result.summary, result.findings, rest, job.headSha, job.contentKey ?? '', severityNames())
+      const { comments, rest } = placeFindings(jsonLines<PrFile>(await gh($, filesArgs(pr), env)), result.findings, severityNames(), m.auto.notRun)
+      const body = reviewBody(result.summary, result.findings, rest, job.headSha, job.contentKey ?? '', severityNames(), m.auto.notRun)
       // GitHub allows one pending review a PR: a create refused because another machine made one adopts that one.
       reviewId = await gh($, createArgs(pr), env, createInput(job.headSha, body, comments)).then(
         id => Number(id.trim()),
@@ -986,7 +990,7 @@ async function finishRun($: EngineInterface, agentId: string, answer: string, to
     }
     await removeRun($, job)
     // Posted by itself as autoReviewPost says; a post GitHub refuses leaves it my pending review, to post from the card.
-    const post = reviewId > 0 ? autoPost(config.autoPost, result.verdict) : undefined
+    const post = reviewId > 0 ? autoPost(config.autoPost, result) : undefined
     // GitHub takes a review of an older commit, so a head that moved while the reviewer read stops the post, as it stops a card's;
     // the review stays pending on the head it read, and the new head's run replaces it.
     const target = { repo: pr.repo, number: pr.number, title: '', sha: job.headSha, reviewId }
@@ -1001,7 +1005,8 @@ async function finishRun($: EngineInterface, agentId: string, answer: string, to
       const verdict = post === 'post-comment' ? 'comment' : result.verdict
       const item = (await read($, items)).find(i => itemKey(i) === key)
       await setJob($, key, { ...IDLE, status: 'closed', reviewId: undefined, result: undefined }, job.headSha)
-      const posted = { ...pr, title: item?.title ?? '', url: item?.url ?? `https://github.com/${pr.repo}/pull/${pr.number}`, verdict, at: Date.now() }
+      const notRun = notRunCount(result.findings)
+      const posted = { ...pr, title: item?.title ?? '', url: item?.url ?? `https://github.com/${pr.repo}/pull/${pr.number}`, verdict, at: Date.now(), ...(notRun > 0 ? { notRun } : {}) }
       await editAuto($, file => ({ ...file, posted: [...(file.posted ?? []), posted] }))
       return toast($, `${m.auto.posted(m.auto.verdicts[verdict])} · ${pr.repo} #${pr.number}`)
     }
@@ -2134,7 +2139,8 @@ export const register: Register = (on, options) => {
       if (s.kind === 'done' && s.result) {
         const { result } = s
         const counts = severityCounts(result.findings).map(c => `${c.count} ${severityNames()[c.severity]}`)
-        const head = [m.auto.suggests(m.auto.verdicts[result.verdict]), counts.length > 0 ? counts.join(', ') : m.auto.noFindings, s.tokens ? m.auto.tokens(Math.round(s.tokens / 1000)) : '']
+        const notRun = notRunCount(result.findings)
+        const head = [m.auto.suggests(m.auto.verdicts[postedVerdict(result)]), counts.length > 0 ? counts.join(', ') : m.auto.noFindings, notRun > 0 ? `${m.auto.notRun} · ${notRun}` : '', s.tokens ? m.auto.tokens(Math.round(s.tokens / 1000)) : '']
         return (
           <Box flexDirection="column" marginTop={1}>
             <Text color="suggestion">{head.filter(Boolean).join(' · ')}</Text>
@@ -2167,7 +2173,7 @@ export const register: Register = (on, options) => {
       const open = <Link key={`auto-open-${key}`} href={`${item.url}/files`}>{m.auto.open} ↗</Link>
       if (s?.kind === 'stale') return directRow(key, { ...target, reviewId: s.reviewId }, STALE_ACTIONS, open)
       if (s?.kind !== 'done' || !s.reviewId) return directRow(key, target, reviewActions(item))
-      const suggested = s.result ? (`post-${s.result.verdict === 'request-changes' ? 'changes' : s.result.verdict}` as const) : undefined
+      const suggested = s.result && autoPost('verdict', s.result)
       return directRow(key, { ...target, reviewId: s.reviewId }, AUTO_ACTIONS, open, suggested)
     }
     // Off the terminal each card folds to a row, as in the Paseo panel: where and its state, then the title and one line; a press opens the rest, one card at a time.
@@ -2634,7 +2640,7 @@ export const register: Register = (on, options) => {
           {hit.author} · {m.card.ago(waitingDays(hit.updatedAt, now))}
         </Text>,
       )
-    const postedRow = (p: PostedReview) => listRow(`posted-${p.repo}#${p.number}-${p.at}`, p, <Text dimColor>{m.auto.verdicts[p.verdict]}</Text>)
+    const postedRow = (p: PostedReview) => listRow(`posted-${p.repo}#${p.number}-${p.at}`, p, <Text dimColor>{[m.auto.verdicts[p.verdict], p.notRun ? `${m.auto.notRun} · ${p.notRun}` : ''].filter(Boolean).join(' · ')}</Text>)
     const reasonText = (reason: string) => (m.activity.reasons as Record<string, string>)[reason] ?? reason.replace(/_/g, ' ')
     // A thread sent off shows its Undo in its place until the call goes.
     const threadRow = (t: Thread) => {

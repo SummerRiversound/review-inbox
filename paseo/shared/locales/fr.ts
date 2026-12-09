@@ -341,6 +341,7 @@ export const fr: Messages = {
     verdicts: { comment: 'Commenter', approve: 'Approuver', 'request-changes': 'Demander des modifications' },
     severities: { blocker: 'bloquant', major: 'majeur', minor: 'mineur', nit: 'détail' },
     noFindings: 'rien à corriger',
+    notRun: 'pas encore exécuté',
     tokens: (k: number) => `environ ${k}k jetons`,
     pending: 'Revue automatique : votre revue en attente est sur GitHub',
     failed: (reason: string) => `Échec de la revue automatique : ${reason}`,

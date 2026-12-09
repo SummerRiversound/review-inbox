@@ -341,6 +341,7 @@ export const es: Messages = {
     verdicts: { comment: 'Comentar', approve: 'Aprobar', 'request-changes': 'Pedir cambios' },
     severities: { blocker: 'bloqueante', major: 'importante', minor: 'menor', nit: 'detalle' },
     noFindings: 'nada que corregir',
+    notRun: 'sin ejecutar aún',
     tokens: (k: number) => `unos ${k}k tokens`,
     pending: 'Revisión automática: tu revisión pendiente está en GitHub',
     failed: (reason: string) => `Falló la revisión automática: ${reason}`,

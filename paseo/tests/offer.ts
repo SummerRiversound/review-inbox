@@ -25,3 +25,8 @@ test('a review already submitted, a running, waiting or capped one, and a card w
   for (const state of [{ kind: 'done' as const }, { kind: 'running' as const, since: 0 }, { kind: 'queued' as const, ahead: 0 }, { kind: 'settling' as const, startsAt: 0 }, { kind: 'capped' as const }, undefined])
     assert.deepEqual(autoOffer(state), { actions: [], refine: false })
 })
+
+test('a finished review whose blocker or major needs a run suggests posting it as a comment', () => {
+  const unrun = { verdict: 'approve' as const, summary: 's', findings: [{ severity: 'major' as const, path: 'a.ts', line: 1, body: 'b', needsRun: true }] }
+  assert.equal(autoOffer({ kind: 'done', reviewId: 7, result: unrun }).suggested, 'post-comment')
+})

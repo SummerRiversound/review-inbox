@@ -891,7 +891,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // The drawer's Auto review done: reviews posted by themselves under my name, with their verdict, kept after their request leaves the
   // list so none is missed, atop To review until Check all; one posted after the press stays.
   const postedCard = (p: PostedReview): Card => ({
-    key: `posted:${p.repo}#${p.number}@${p.at}`, where: `${p.repo} #${p.number}`, tag: m.auto.verdicts[p.verdict], tagColor: c.foregroundMuted, strong: false, name: p.title,
+    key: `posted:${p.repo}#${p.number}@${p.at}`, where: `${p.repo} #${p.number}`, tag: [m.auto.verdicts[p.verdict], p.notRun ? `${m.auto.notRun} · ${p.notRun}` : ''].filter(Boolean).join(' · '), tagColor: c.foregroundMuted, strong: false, name: p.title,
     label: `${p.title}, ${p.repo} #${p.number}, ${m.auto.verdicts[p.verdict]}`,
     detail: <View style={s.buttons}><View style={s.buttonGroup}><Button s={s} main label={t('github')} onPress={() => void openExternalUrl(p.url)} /></View></View>,
   })

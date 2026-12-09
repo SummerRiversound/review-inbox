@@ -350,6 +350,7 @@ const en = {
     verdicts: { comment: 'Comment', approve: 'Approve', 'request-changes': 'Request changes' },
     severities: { blocker: 'blocker', major: 'major', minor: 'minor', nit: 'nit' },
     noFindings: 'nothing to fix',
+    notRun: 'not run yet',
     tokens: (k: number) => `about ${k}k tokens`,
     pending: 'Auto review: your pending review is on GitHub',
     failed: (reason: string) => `Auto review failed: ${reason}`,
