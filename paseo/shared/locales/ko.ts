@@ -308,6 +308,7 @@ export const ko: Messages = {
     settingNames: {
       autoReviewPost: '완료 후',
       autoReviewModel: '모델',
+      autoReviewEffort: '생각 수준',
       autoReviewVerify: '두 번째 확인',
       autoReviewDaily: '하루 리뷰 수',
       autoReviewSettleMinutes: '마지막 커밋 후 대기(분)',
@@ -322,6 +323,7 @@ export const ko: Messages = {
     settingHelp: {
       autoReviewPost: 'pending은 내가 직접 올리도록 남겨 두고, comment는 코멘트로 올리고, verdict는 승인이나 변경 요청 판정까지 함께 올립니다.',
       autoReviewModel: 'opus는 sonnet보다 깊게 리뷰하지만 비용이 더 듭니다.',
+      autoReviewEffort: '리뷰어가 얼마나 깊게 생각할지 정합니다. default는 모델에 맡기고, 높을수록 오래 생각하며 비용이 더 듭니다.',
       autoReviewVerify: 'on이면 두 번째 리뷰어가 지적마다 코드와 대조해 맞지 않는 것을 뺍니다. 지적이 있는 리뷰는 비용이 약 두 배입니다.',
       autoReviewDaily: '하루에 시작하는 리뷰의 최대 개수입니다. 카드에서 다시 시도한 것은 세지 않습니다.',
       autoReviewSettleMinutes: '마지막 커밋 뒤 이만큼 기다렸다가 리뷰를 시작합니다. 작성자가 요청 직후 다시 푸시하는 일이 많기 때문입니다. 0이면 바로 시작합니다.',

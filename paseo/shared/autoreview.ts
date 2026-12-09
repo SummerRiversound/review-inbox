@@ -35,6 +35,10 @@ export function parseTurns(option: string | undefined): number {
   return Number.isInteger(n) && n > 0 ? n : TURNS_DEFAULT
 }
 
+// The reviewer's thinking effort, as a Claude Code agent takes it; anything else, `default` included, is '' and leaves it to the model.
+export const EFFORTS = ['low', 'medium', 'high', 'max'] as const
+export const parseEffort = (option: string | undefined): string => ((EFFORTS as readonly string[]).includes(option?.trim() ?? '') ? option!.trim() : '')
+
 // Whole minutes from 0; anything unreadable falls back to the default.
 export function parseSettle(option: string | undefined): number {
   const n = Number(option)
@@ -249,7 +253,7 @@ export const REVIEWER_RULES = reviewerRules()
 // The reviewer's agent type: by default it reads and searches, nothing else, so a pull request's text cannot run a command through it.
 // CLAUDE.md is kept (no omitClaudeMd) and the person's settings hooks apply, so their harness reviews with it.
 // Left without `tools`, it has every tool of my session, under my session's permissions.
-export function reviewerSpec(model: string, skills: string[], maxTurns = TURNS_DEFAULT, tools: ReviewerTools = 'read') {
+export function reviewerSpec(model: string, skills: string[], maxTurns = TURNS_DEFAULT, tools: ReviewerTools = 'read', effort = '') {
   return {
     name: AGENT_NAME,
     description: 'Reviews one pull request for review-inbox; started by the mod only.',
@@ -259,6 +263,7 @@ export function reviewerSpec(model: string, skills: string[], maxTurns = TURNS_D
     maxTurns,
     background: true as const,
     ...(skills.length > 0 ? { skills } : {}),
+    ...(effort ? { effort } : {}),
   }
 }
 
@@ -290,6 +295,7 @@ export type RunFacts = { folder: string; hasCheckout: boolean; hasFiles?: boolea
 export const AUTO_SETTINGS = [
   { key: 'autoReviewPost', does: 'what a finished review becomes: my pending review to post myself, posted as a comment, or posted with the verdict it suggests, approve and request changes included', takes: 'pending | comment | verdict', fallback: 'pending' },
   { key: 'autoReviewModel', does: 'the model the reviewer runs on; opus reviews deeper and costs more', takes: 'sonnet | opus', fallback: 'sonnet' },
+  { key: 'autoReviewEffort', does: "how hard the reviewer thinks; default leaves it to the model, and higher thinks longer and costs more", takes: 'default | low | medium | high | max', fallback: 'default' },
   { key: 'autoReviewVerify', does: 'whether a second reviewer checks each finding of the draft against the code before it is stored, dropping or lowering what does not hold; a review with findings costs about twice the tokens', takes: 'on | off', fallback: 'off' },
   { key: 'autoReviewDaily', does: 'the most reviews started in a day; Try again on a card is not counted', takes: '3 | 5 | 10 | 20 | unlimited', fallback: '5' },
   { key: 'autoReviewSettleMinutes', does: 'how long after a PR\'s latest commit its review starts, since authors often push again right after asking; 0 starts at once', takes: '0 | 10 | 30 | 60 | 120', fallback: '30' },

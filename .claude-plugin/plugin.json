@@ -122,6 +122,13 @@
       "options": ["sonnet", "opus"],
       "default": "sonnet"
     },
+    "autoReviewEffort": {
+      "type": "string",
+      "title": "Auto review effort",
+      "description": "How hard the reviewer subagent thinks; default leaves it to the model, and higher thinks longer and costs more",
+      "options": ["default", "low", "medium", "high", "max"],
+      "default": "default"
+    },
     "autoReviewVerify": {
       "type": "string",
       "title": "Auto review check",

@@ -308,6 +308,7 @@ export const zhTW: Messages = {
     settingNames: {
       autoReviewPost: '完成後',
       autoReviewModel: '模型',
+      autoReviewEffort: '思考程度',
       autoReviewVerify: '二次檢查',
       autoReviewDaily: '每天審查數',
       autoReviewSettleMinutes: '最後提交後等待（分鐘）',
@@ -322,6 +323,7 @@ export const zhTW: Messages = {
     settingHelp: {
       autoReviewPost: 'pending 留給你自己發布；comment 以留言發布；verdict 連同核准或要求修改的結論一起發布。',
       autoReviewModel: 'opus 比 sonnet 審查得更深，但費用更高。',
+      autoReviewEffort: '審查者思考的深度。default 交給模型決定；越高思考越久、費用越高。',
       autoReviewVerify: '開啟後，第二位審查者會逐條對照程式碼核對發現的問題，去掉不成立的；有問題的審查費用約為兩倍。',
       autoReviewDaily: '每天最多開始的審查數。從卡片重試的不計入。',
       autoReviewSettleMinutes: '最後一次提交後等待多久再開始審查，因為作者常在請求後馬上再次推送。0 表示立即開始。',

@@ -312,6 +312,7 @@ export const de: Messages = {
     settingNames: {
       autoReviewPost: 'Wenn fertig',
       autoReviewModel: 'Modell',
+      autoReviewEffort: 'Denkaufwand',
       autoReviewVerify: 'Zweite Prüfung',
       autoReviewDaily: 'Reviews pro Tag',
       autoReviewSettleMinutes: 'Minuten nach dem letzten Commit',
@@ -326,6 +327,7 @@ export const de: Messages = {
     settingHelp: {
       autoReviewPost: 'pending lässt das Review für dich zum Veröffentlichen liegen; comment veröffentlicht es als Kommentar; verdict mit Freigabe oder Änderungswunsch.',
       autoReviewModel: 'opus prüft gründlicher als sonnet und kostet mehr.',
+      autoReviewEffort: 'Wie gründlich der Reviewer nachdenkt. default überlässt es dem Modell; höher denkt länger und kostet mehr.',
       autoReviewVerify: 'on lässt einen zweiten Reviewer jeden Befund am Code prüfen und streichen, was nicht hält; ein Review mit Befunden kostet etwa doppelt so viel.',
       autoReviewDaily: 'Höchstzahl der Reviews, die pro Tag starten. Erneute Versuche über eine Karte zählen nicht.',
       autoReviewSettleMinutes: 'Wie lange nach dem letzten Commit gewartet wird, weil Autoren oft direkt nach der Anfrage erneut pushen. 0 startet sofort.',

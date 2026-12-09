@@ -308,6 +308,7 @@ export const zhCN: Messages = {
     settingNames: {
       autoReviewPost: '完成后',
       autoReviewModel: '模型',
+      autoReviewEffort: '思考程度',
       autoReviewVerify: '二次检查',
       autoReviewDaily: '每天审查数',
       autoReviewSettleMinutes: '最后提交后等待（分钟）',
@@ -322,6 +323,7 @@ export const zhCN: Messages = {
     settingHelp: {
       autoReviewPost: 'pending 留给你自己发布；comment 作为评论发布；verdict 连同批准或请求修改的结论一起发布。',
       autoReviewModel: 'opus 比 sonnet 审查得更深，但费用更高。',
+      autoReviewEffort: '审查者思考的深度。default 交给模型决定；越高思考越久、费用越高。',
       autoReviewVerify: '开启后，第二位审查者会逐条对照代码核对发现的问题，去掉不成立的；有问题的审查费用约为两倍。',
       autoReviewDaily: '每天最多开始的审查数。从卡片重试的不计入。',
       autoReviewSettleMinutes: '最后一次提交后等待多久再开始审查，因为作者常在请求后马上再次推送。0 表示立即开始。',
