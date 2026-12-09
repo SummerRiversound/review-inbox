@@ -340,7 +340,6 @@ export const ja: Messages = {
     verdicts: { comment: 'コメント', approve: '承認', 'request-changes': '変更を依頼' },
     severities: { blocker: 'ブロッカー', major: '重要', minor: '軽微', nit: 'nit' },
     noFindings: '修正点なし',
-    notRun: '未実行',
     tokens: (k: number) => `約${k}kトークン`,
     pending: '自動レビュー: 保留中のレビューが GitHub にあります',
     failed: (reason: string) => `自動レビュー失敗: ${reason}`,

@@ -59,8 +59,7 @@ export type InboxItem = CardDetails & {
 
 export type Severity = 'blocker' | 'major' | 'minor' | 'nit'
 export type Verdict = 'comment' | 'approve' | 'request-changes'
-// needsRun: its truth turns on how the code runs, which the reviewer could not settle by reading; it is asked, never asserted.
-export type Finding = { severity: Severity; path: string; line: number; body: string; needsRun?: boolean }
+export type Finding = { severity: Severity; path: string; line: number; body: string }
 // The reviewer's answer: the verdict it suggests, which I confirm on the card.
 export type AutoResult = { verdict: Verdict; summary: string; findings: Finding[] }
 
@@ -107,8 +106,7 @@ export type AutoJob = {
 }
 
 // An auto review posted by itself, kept after its PR leaves the list so it is not missed, until Check all.
-// `notRun`: how many of its findings were not run yet.
-export type PostedReview = { repo: string; number: number; title: string; url: string; verdict: Verdict; at: number; notRun?: number }
+export type PostedReview = { repo: string; number: number; title: string; url: string; verdict: Verdict; at: number }
 
 // Shared by every session on the machine, beside the inbox file.
 export type AutoReviewFile = {
@@ -127,8 +125,6 @@ export type AutoReviewFile = {
   posted?: PostedReview[]
   // When the plugin first started with Auto review done; reviews posted before were never in a group to check, so they count as checked.
   postedFrom?: number
-  // The newest finished reviews, each with the severities of its findings that need a run.
-  notRun?: { key: string; head: string; at: number; severities: Severity[] }[]
 }
 
 // What a card's auto-review line says.

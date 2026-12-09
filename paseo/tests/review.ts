@@ -20,7 +20,7 @@ const ANSWER = JSON.stringify({ verdict: 'comment', summary: 'Reads fine', findi
 // GitHub for one account `me`: the reviews already on each PR, and each pending review the plugin makes.
 // `heads` is what GitHub says each PR's head is now, its job's head unless set.
 function github(reviews: Record<number, object[]> = {}, heads: Record<number, string> = {}) {
-  const created: { pr: string; input: { commit_id: string; body: string; comments: { path: string; line: number; body: string }[] } }[] = []
+  const created: { pr: string; input: { commit_id: string; body: string; comments: { path: string; line: number }[] } }[] = []
   const posted: string[] = []
   const deleted: string[] = []
   const gh: Gh = async (args, _env, stdin) => {
@@ -250,18 +250,6 @@ test('posted with its verdict, the review goes to GitHub as request changes and 
   assert.deepEqual(posted, ['api -X POST repos/o/r/pulls/1/reviews/77/events -f event=REQUEST_CHANGES'])
   assert.equal(s.auto().jobs['o/r#1']!.status, 'closed')
   assert.deepEqual(s.auto().posted?.map(p => [p.number, p.verdict]), [[1, 'request-changes']])
-})
-
-test('posted with its verdict, a review whose only major needs a run goes to GitHub as a comment marked not run yet, and is logged with that severity', async () => {
-  const { gh, posted, created } = github()
-  const unrun = JSON.stringify({ verdict: 'approve', summary: 'Holding the verdict', findings: [{ severity: 'major', path: 'a.ts', line: 2, body: 'The retry may run twice', needsRun: true }] })
-  const { reviewer } = reviewerSaying({ answer: unrun })
-  const s = setup([item(1)], { post: 'verdict' }, gh, reviewer)
-  await s.tick()
-  assert.deepEqual(posted, ['api -X POST repos/o/r/pulls/1/reviews/77/events -f event=COMMENT'])
-  assert.equal(created[0]!.input.comments[0]!.body, '**major · not run yet · The retry may run twice**')
-  assert.deepEqual(s.auto().posted?.map(p => [p.verdict, p.notRun]), [['comment', 1]])
-  assert.deepEqual(s.auto().notRun, [{ key: 'o/r#1', head: 'head1', at: Date.parse('2026-11-10T09:00:00Z'), severities: ['major'] }])
 })
 
 test('posted as a comment, a request-changes review goes to GitHub as a comment', async () => {

@@ -344,7 +344,6 @@ export const de: Messages = {
     verdicts: { comment: 'Kommentieren', approve: 'Genehmigen', 'request-changes': 'Änderungen anfordern' },
     severities: { blocker: 'Blocker', major: 'schwer', minor: 'leicht', nit: 'Kleinigkeit' },
     noFindings: 'nichts zu beheben',
-    notRun: 'noch nicht ausgeführt',
     tokens: (k: number) => `etwa ${k}k Tokens`,
     pending: 'Automatisches Review: Ihr ausstehendes Review liegt auf GitHub',
     failed: (reason: string) => `Automatisches Review fehlgeschlagen: ${reason}`,
