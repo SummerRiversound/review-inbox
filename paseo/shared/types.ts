@@ -73,7 +73,11 @@ export type AutoJob = {
   // Absent while it waits; a job that failed under the attempt limit goes back to waiting.
   // closed: posted or discarded from the card; this head is not reviewed again.
   // stale: my pending review is on an older commit with other content, `reviewId` on `staleFrom`.
-  status?: 'running' | 'done' | 'failed' | 'closed' | 'stale'
+  // permission: a reviewer held to reading asked to run code (the Paseo plugin's `permission`), and the review waits for my decision.
+  status?: 'running' | 'done' | 'failed' | 'closed' | 'stale' | 'permission'
+  // That request, kept from when it is made until the review that follows my decision finishes. `association` is the author's
+  // author_association on the PR as GitHub gave it, empty when it could not be read.
+  permission?: RunRequest & { association: string; askedAt: number; decision?: 'grant' | 'deny' }
   attempts?: number
   // The running review: its subagent, the session holding it and when that session last said so.
   agentId?: string
@@ -127,6 +131,12 @@ export type AutoReviewFile = {
   postedFrom?: number
 }
 
+// What a reviewer held to reading asks to run, in its own words: what to run, which finding it settles, and its findings so far.
+export type RunRequest = { what: string; why: string; notes?: string }
+
+// A run request as the drawer lists it: facts the plugin read itself, and the reviewer's words.
+export type PermissionRequest = RunRequest & { key: string; repo: string; number: number; title: string; url: string; head: string; author: string; outside: boolean; askedAt: number }
+
 // What a card's auto-review line says.
 export type AutoState =
   | { kind: 'manual'; why: 'before' | 'too-big' }
@@ -137,6 +147,7 @@ export type AutoState =
   | { kind: 'done'; result?: AutoResult; tokens?: number; reviewId?: number; carriedFrom?: string }
   | { kind: 'stale'; reviewId: number; from: string }
   | { kind: 'failed'; error: string }
+  | { kind: 'permission' }
 
 // How each reviewer stands on my PR: approved; a P0-P2 or change request I have not answered; asked again after
 // a fix (their turn); fixed but not asked again (my turn); comments only; asked but not reviewed yet.

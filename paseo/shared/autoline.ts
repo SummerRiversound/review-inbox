@@ -25,6 +25,8 @@ export function autoLine(state: AutoState | undefined, m: Messages, now: number,
       return { text: m.auto.stale(state.from.slice(0, 7)), tone: 'warning' }
     case 'failed':
       return { text: m.auto.failed(state.error), tone: 'error' }
+    case 'permission':
+      return { text: m.auto.permission, tone: 'warning' }
     case 'capped':
       return { text: m.auto.capped, tone: 'subtle' }
     case 'queued':

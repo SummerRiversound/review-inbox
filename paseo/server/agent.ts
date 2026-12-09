@@ -11,7 +11,7 @@ import type { AutoResult } from '../shared/types'
 // Paseo's API as handlers receive it; @getpaseo/client is not installed beside a plugin from Git.
 type PaseoApi = PluginHandlerContext['paseo']
 import type { Reviewer } from './review'
-import { READ_ITEM } from './requests'
+import { READ_ITEM, RUN_ASK } from './requests'
 
 // A review given up on after this long; its agent is archived, which stops it.
 const RUN_MS = 30 * 60_000
@@ -51,13 +51,14 @@ export const submitTool = defineAgentTool({
 // A reviewer held to reading asks for data the run folder lacks; the plugin fetches it when the turn ends and sends a follow-up.
 export const requestTool = defineAgentTool({
   name: REQUEST_TOOL,
-  description: `Ask the plugin for data the run folder lacks, instead of answering: up to ${MAX_READ_ITEMS} items. End your turn after calling it; a message names the files it fetched.`,
-  input: z.object({ items: z.array(READ_ITEM).min(1).max(MAX_READ_ITEMS) }),
-  execute: ({ items }, { agent }) => {
+  description: `Instead of answering, ask the plugin for data the run folder lacks (items, up to ${MAX_READ_ITEMS}), or to run code a finding cannot be settled without (run); one of the two. End your turn after calling it.`,
+  input: z.object({ items: z.array(READ_ITEM).min(1).max(MAX_READ_ITEMS).optional(), run: RUN_ASK.optional() }),
+  execute: ({ items, run: asked }, { agent }) => {
     const run = waiting.get(basename(agent.cwd))
     if (!run) return { isError: true, text: 'No review is waiting in this folder.' }
-    run.request = JSON.stringify({ request: 'read', items })
-    return { text: 'Asked. End your turn now; the plugin fetches it and sends you a message naming the files.' }
+    if ((items === undefined) === (asked === undefined)) return { isError: true, text: 'Ask for items or for a run, one of the two.' }
+    run.request = JSON.stringify(asked ? { request: 'run', ...asked } : { request: 'read', items })
+    return { text: asked ? 'Asked. End your turn now; the review waits for the person to decide.' : 'Asked. End your turn now; the plugin fetches it and sends you a message naming the files.' }
   },
 })
 

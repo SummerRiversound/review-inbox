@@ -5,10 +5,10 @@ import { isSnoozed, matches } from './notes'
 import type { InboxView } from './rpc'
 import { bandSearchCount } from './searches'
 import { atLeast, awayText, BAND_KEYS, type BandCounts, bandCounts, bandLabels, issueAlerts, issueKey, isIssueHidden, isPrHidden, issueHideKey, prAlerts, prAlertText, prHideKey, prSeenKeys } from './tabs'
-import type { AutoReviewFile, AutoState, Capped, InboxFile, InboxItem, IssueItem, MyPr, Note, PostedReview, SearchGroup } from './types'
+import type { AutoReviewFile, AutoState, Capped, InboxFile, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, SearchGroup } from './types'
 
 // The fetched file as the panel reads it, with what the server alone knows beside it.
-export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors']; seenAt?: number; folders?: InboxView['folders']; home?: string; posted?: PostedReview[] }): InboxView {
+export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors']; seenAt?: number; folders?: InboxView['folders']; home?: string; posted?: PostedReview[]; permissions?: PermissionRequest[] }): InboxView {
   const status = fetching ? 'loading' : file?.error !== undefined ? 'error' : file?.fetchedAt === undefined ? 'empty' : 'ready'
   return {
     status,
@@ -26,8 +26,25 @@ export function toView(file: InboxFile | undefined, fetching: boolean, extra: { 
     folders: {},
     home: '',
     posted: [],
+    permissions: [],
     ...extra,
   }
+}
+
+// GitHub's author_association values of people on the team; anyone else, or an association that could not be read, is outside it.
+const TEAM = ['OWNER', 'MEMBER', 'COLLABORATOR']
+
+// The run requests waiting for my decision, oldest first: only those whose PR is still on the list at the head the request was made on.
+export function permissionsOf(file: AutoReviewFile | undefined, items: InboxItem[]): PermissionRequest[] {
+  return Object.entries(file?.jobs ?? {})
+    .flatMap(([key, job]) => {
+      const item = items.find(i => itemKey(i) === key && i.headSha === job.headSha)
+      const asked = job.status === 'permission' ? job.permission : undefined
+      if (!item || !asked) return []
+      const { what, why, association, askedAt } = asked
+      return [{ key, repo: item.repo, number: item.number, title: item.title, url: item.url, head: job.headSha, author: item.author, outside: !TEAM.includes(association), what, why, askedAt }]
+    })
+    .sort((a, b) => a.askedAt - b.askedAt)
 }
 
 const VERDICTS = ['comment', 'approve', 'request-changes']

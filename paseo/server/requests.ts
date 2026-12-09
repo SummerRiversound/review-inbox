@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { MAX_READ_ITEMS, MAX_READ_ROUNDS } from '../shared/autoreview'
 import type { Gh } from '../shared/fetch'
+import type { RunRequest } from '../shared/types'
 
 // What a reviewer held to reading may ask for instead of answering; the plugin fetches it read-only.
 const REPO = z.string().regex(/^[\w.-]+\/[\w.-]+$/).refine(repo => !repo.split('/').includes('..'))
@@ -25,6 +26,24 @@ export function parseReadRequest(text: string): unknown[] | undefined {
   try {
     const raw = JSON.parse(text.slice(start, end + 1)) as { request?: unknown; items?: unknown }
     return raw.request === 'read' && Array.isArray(raw.items) ? raw.items : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// What a reviewer asks to run instead of answering, in its own words; each field is cut so a long one cannot fill the state file.
+const WORDS = 4_000
+export const RUN_ASK = z.object({ what: z.string().trim().min(1), why: z.string().trim().min(1), notes: z.string().optional() })
+export function parseRunRequest(text: string): RunRequest | undefined {
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  if (start < 0 || end < start) return undefined
+  try {
+    const raw = JSON.parse(text.slice(start, end + 1)) as { request?: unknown }
+    const asked = raw.request === 'run' ? RUN_ASK.safeParse(raw) : undefined
+    if (!asked?.success) return undefined
+    const { what, why, notes } = asked.data
+    return { what: what.slice(0, WORDS), why: why.slice(0, WORDS), ...(notes?.trim() ? { notes: notes.slice(0, WORDS) } : {}) }
   } catch {
     return undefined
   }
