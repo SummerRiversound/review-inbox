@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { paseoReviewer } from './server/agent'
-import { modelResolver } from './server/models'
+import { modelResolver, offeredModels } from './server/models'
 import { gh, ghEnv, git, gitOut } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { createAnnouncer, type Notice } from './server/notify'
@@ -19,6 +19,7 @@ import { createSettingsBridge } from './server/setter'
 import { createStyle } from './server/style'
 import { createSync } from './server/sync'
 import { settingTools, toolsFor } from './server/tools'
+import { inboxFacts } from './shared/setup'
 import { PASEO_ENV } from './shared/host'
 import { UNDO_MS } from './shared/activity'
 import { autoStates, startedToday } from './shared/autoreview'
@@ -93,7 +94,15 @@ export default function contribute(server: PluginServerContext) {
   const setup = settingTools(async () => {
     const state = await settings.read()
     return state.status === 'ready' ? state : { status: 'invalid', error: state.error }
-  }, bridge.save)
+  }, bridge.save, async () => {
+    // Each part is a hint: one that cannot be read leaves its choices open rather than failing the tool.
+    const [models, skills, inbox] = await Promise.all([
+      api === undefined ? undefined : offeredModels(api).catch(() => undefined),
+      listSkills().then(list => list.map(s => s.name), () => undefined),
+      config().then(loadInbox).then(file => (file ? inboxFacts(file.items, Date.now()) : undefined), () => undefined),
+    ])
+    return { models, skills, inbox }
+  })
 
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
   // An auto reviewer opened in its run folder gets the tool it answers with; my own agents get the settings tools.
