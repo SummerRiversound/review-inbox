@@ -38,7 +38,7 @@ paseo plugin add summerriversound/review-inbox
 
 Es braucht Paseo 0.17.5 oder neuer und ein angemeldetes `gh` auf dem Rechner, auf dem der Paseo-Daemon läuft; die Zusammenfassungen nutzen dort den Befehl `claude`. Panel, Schreibtisch und Einstellungen gibt es in denselben neun Sprachen. Was es liest, schreibt und sendet, steht in der [Plugin-Übersicht](paseo/OVERVIEW.md).
 
-Auto-Reviews, die von selbst starten, lesen nur. Lässt sich ein Befund nur durch Ausführen von Code klären, bittet der Reviewer darum, statt zu raten, und bis dahin wird nichts gepostet. Die Anfrage wartet unter Berechtigungsanfragen oben in Zu reviewen, mit dem Commit des Pull Requests, seinem Autor (markiert, wenn außerhalb des Teams) und den eigenen Worten des Reviewers. Erlauben lässt dieses Review mit allen Werkzeugen für diesen Commit weiterlaufen; Ablehnen lässt es ohne Ausführen abschließen. Aktionen für alle in der Liste erlaubt nach einer Bestätigung alle oder lehnt alle ab.
+Auto-Reviews, die von selbst starten, lesen nur. Lässt sich ein Befund nur durch Ausführen von Code klären, bittet der Reviewer darum, statt zu raten, und bis dahin wird nichts gepostet. Die Anfrage wartet unter Berechtigungsanfragen oben in Zu reviewen, mit dem Commit des Pull Requests, seinem Autor (markiert, wenn außerhalb des Teams) und den eigenen Worten des Reviewers. Erlauben lässt dieses Review mit allen Werkzeugen für diesen Commit weiterlaufen; Ablehnen lässt es ohne Ausführen abschließen. Alle erlauben unter der Liste erlaubt nach einer Bestätigung alle; Alle ablehnen lehnt sofort alle ab.
 
 ## Voraussetzungen
 

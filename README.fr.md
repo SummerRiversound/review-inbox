@@ -38,7 +38,7 @@ paseo plugin add summerriversound/review-inbox
 
 Il faut Paseo 0.17.5 ou plus récent et un `gh` connecté sur la machine qui exécute le démon Paseo ; les résumés y utilisent la commande `claude`. Le panneau, le bureau et les réglages existent dans les mêmes neuf langues. [La présentation du plugin](paseo/OVERVIEW.md) indique ce qu'il lit, écrit et envoie.
 
-Les revues automatiques qui démarrent d'elles-mêmes ne font que lire. Quand un constat ne peut être tranché qu'en exécutant du code, le relecteur demande à l'exécuter au lieu de deviner, et rien n'est publié en attendant. La demande attend dans Demandes d'autorisation, en haut de Revues à faire, avec le commit de la pull request, son auteur (signalé s'il est hors de l'équipe) et les mots du relecteur. Autoriser laisse cette revue continuer avec tous les outils pour ce commit ; Refuser la laisse se terminer sans rien exécuter. Actions pour toutes, dans la liste, les autorise toutes après une confirmation, ou les refuse toutes.
+Les revues automatiques qui démarrent d'elles-mêmes ne font que lire. Quand un constat ne peut être tranché qu'en exécutant du code, le relecteur demande à l'exécuter au lieu de deviner, et rien n'est publié en attendant. La demande attend dans Demandes d'autorisation, en haut de Revues à faire, avec le commit de la pull request, son auteur (signalé s'il est hors de l'équipe) et les mots du relecteur. Autoriser laisse cette revue continuer avec tous les outils pour ce commit ; Refuser la laisse se terminer sans rien exécuter. Tout autoriser, sous la liste, les autorise toutes après une confirmation ; Tout refuser les refuse toutes aussitôt.
 
 ## Prérequis
 

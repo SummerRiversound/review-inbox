@@ -928,7 +928,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     </View></View>
   )
   // Run requests: a reviewer held to reading asked to run code, and its review waits for me. A row shows what the plugin read itself, then
-  // the reviewer's words, marked as its own; Grant and Deny decide it, and the list's All actions menu decides them all, Grant all after a confirm.
+  // the reviewer's words, marked as its own; Grant and Deny decide it, and Grant all and Deny all under the rows decide them all, Grant all after a confirm.
   const decideOn = (decision: 'grant' | 'deny', list: PermissionRequest[]) =>
     decide.mutate({ decision, requests: list.map(p => ({ key: p.key, sha: p.head })) }, { onError: () => toast.show(m.toast.retry) })
   const permissionCard = (p: PermissionRequest): Card => ({
@@ -949,12 +949,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     ),
   })
   const permissionsHead = `${t('perm.group')} ${view.permissions.length}`
+  // Two fixed actions, so they sit under the rows as buttons rather than behind a menu.
   const permissionMenu = (
-    <View key="permission-menu" style={[s.buttons, { marginTop: 0, padding: 10 }]}>
-      <Menu c={c} compact={layout.compact} title={m.buttons.all} open={menu === 'permissions'} onClose={closeMenu}
-        items={[{ key: 'grant', label: t('perm.grantAll'), onPress: () => setGranting(view.permissions) }, { key: 'deny', label: t('perm.denyAll'), onPress: () => decideOn('deny', view.permissions) }]}
-        trigger={<Button s={s} label={m.buttons.allOf(view.permissions.length)} expanded={menu === 'permissions'} onPress={() => setMenu(menu === 'permissions' ? '' : 'permissions')} />} />
-    </View>
+    <View key="permission-menu" style={[s.buttons, { marginTop: 0, padding: 10 }]}><View style={s.buttonGroup}>
+      <Button s={s} main label={t('perm.grantAll')} onPress={() => setGranting(view.permissions)} />
+      <Button s={s} label={t('perm.denyAll')} onPress={() => decideOn('deny', view.permissions)} />
+    </View></View>
   )
   const grantAll = <GrantAllConfirm s={s} c={c} list={granting} onClose={() => setGranting(undefined)} onConfirm={() => (granting ? decideOn('grant', granting) : undefined, setGranting(undefined))} />
   // The drawer's This repo N and All N above the tabs, while the tabs mix this workspace's repository with others; Browse has none.
