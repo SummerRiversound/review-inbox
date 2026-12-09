@@ -1445,9 +1445,11 @@ function autoText(s: AutoState, now: number, isAway: boolean, known: Record<stri
               ? m.auto.failed(s.error)
               : s.kind === 'stale'
                 ? m.auto.stale(s.from.slice(0, 7))
-                : isAway
-                  ? m.auto.waitingSession
-                  : m.auto.queued(s.ahead)
+                : s.kind === 'permission'
+                  ? m.auto.permission
+                  : isAway
+                    ? m.auto.waitingSession
+                    : m.auto.queued(s.ahead)
 }
 
 // Whether each kind of card is out of view: hidden until its news, or snoozed until its day or its news.
