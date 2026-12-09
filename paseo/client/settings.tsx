@@ -13,6 +13,7 @@ import { onNewLine, OpenerContext, RelayContext, useFill, useOpener } from './fi
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
 import { ModelPicker } from './model-picker'
+import { ConditionsRow } from './conditions-picker'
 import { AccountRow, FoldersRow, SeverityRow, SkillsRow, TextAreaRow } from './setting-pickers'
 import { useModelChoices } from './models'
 
@@ -20,7 +21,7 @@ type ModelKey = 'reviewer' | 'manualReviewer' | 'agentModel'
 
 // The languages by their own names, as the panel's language list reads.
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ko: '한국어', ja: '日本語', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', es: 'Español', 'pt-BR': 'Português (Brasil)', de: 'Deutsch', fr: 'Français' }
-type TextKey = 'scope' | 'reviewScope' | 'defaultSearch' | 'githubUser' | 'instructions' | 'severityNames' | 'repoPaths'
+type TextKey = 'defaultSearch' | 'githubUser' | 'instructions' | 'severityNames' | 'repoPaths'
 
 // What Advanced holds, folded until opened: its header counts the ones moved off their default, so a change there is never out of sight.
 const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'repoPaths', 'settleMinutes', 'severityNames', 'large', 'backlog', 'maxTurns'] as const
@@ -117,10 +118,10 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
       <SettingsSection title={t('settings.title')}>
         <SettingsCard>
           <AccountRow value={v.githubUser} onSave={apply('githubUser')} fallback={input('githubUser', t('settings.account'), t('settings.accountHint'))} />
-          {input('scope', t('settings.scope'), t('settings.scopeHint'), 'org:my-org')}
+          <ConditionsRow c={c} compact={layout.compact} label={t('settings.scope')} hint={t('settings.scopeHint')} value={v.scope} onSave={apply('scope')} />
           <SettingsSelect label={t('settings.language')} hint={t('settings.languageHint')} value={v.language}
             options={options(LANGUAGE_CHOICES, DEFAULT_CONFIG.language, value => (value === 'auto' ? value : LANGUAGE_NAMES[value]))} onValueChange={apply('language')} />
-          {saveRow(['githubUser', 'scope'])}
+          {saveRow(['githubUser'])}
         </SettingsCard>
       </SettingsSection>
       {/* The drawer's Set up with Claude: the agent on screen goes through these settings with me and saves what I choose. */}
@@ -182,7 +183,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
           <View style={{ gap: 8 }}>
             {caption(t('settings.listGroup'))}
             <SettingsCard>
-              {input('reviewScope', t('settings.reviewScope'), t('settings.reviewScopeHint'), '-label:wip')}
+              <ConditionsRow c={c} compact={layout.compact} label={t('settings.reviewScope')} hint={t('settings.reviewScopeHint')} value={v.reviewScope} onSave={apply('reviewScope')} />
               {input('defaultSearch', t('settings.defaultSearch'), t('settings.defaultSearchHint'), 'acme/api')}
               <SettingsSelect label={t('settings.refreshMinutes')} hint={t('settings.refreshMinutesHint')} value={String(v.refreshMinutes)}
                 options={options(REFRESH_CHOICES, DEFAULT_CONFIG.refreshMinutes)} onValueChange={number('refreshMinutes')} />
@@ -192,7 +193,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
               {/* Keyed by the saved rules, so a folder picked above shows here at once. */}
               <TextAreaRow key={v.repoPaths} c={c} label={t('pick.rules')} hint={t('pick.rulesHint')} initialValue={rulesAsLines(draft.repoPaths ?? v.repoPaths)} placeholder={'my-org/*=~/code/*\nacme/api=~/work/api'}
                 onChangeText={lines => set('repoPaths')(linesAsRules(lines))} />
-              {saveRow(['reviewScope', 'defaultSearch', 'repoPaths'])}
+              {saveRow(['defaultSearch', 'repoPaths'])}
             </SettingsCard>
             {caption(t('settings.autoGroup'))}
             <SettingsCard>

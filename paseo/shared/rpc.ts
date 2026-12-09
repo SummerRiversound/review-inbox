@@ -123,6 +123,9 @@ export const accountsRpc = defineRpc({
   output: z.object({ logins: z.array(z.object({ login: z.string(), active: z.boolean() })) }),
 })
 
+// The organizations the configured account belongs to, for the search scope's suggestions.
+export const orgsRpc = defineRpc({ name: 'inbox.orgs', input: z.object({}), output: z.object({ orgs: z.array(z.string()) }) })
+
 // Auto review was just turned on from the panel: `first` is true the first time ever, when the settings open by themselves.
 export const autoSetupRpc = defineRpc({ name: 'inbox.auto-setup', input: z.object({}), output: z.object({ first: z.boolean() }) })
 

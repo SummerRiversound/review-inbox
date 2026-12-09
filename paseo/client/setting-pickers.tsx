@@ -15,7 +15,7 @@ import { Choice, PickerBody, PickerButtons } from './model-picker'
 type Colors = PluginTheme['colors']
 
 // A setting's row naming what it holds now, with a chevron that opens its picker, as a model setting's row does.
-function OpenRow({ c, label, hint, now, warn = false, onPress }: { c: Colors; label: string; hint?: string; now: string; warn?: boolean; onPress: () => void }) {
+export function OpenRow({ c, label, hint, now, warn = false, onPress }: { c: Colors; label: string; hint?: string; now: string; warn?: boolean; onPress: () => void }) {
   return (
     <SettingsRow label={label} {...(hint ? { hint } : {})}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${now}`} onPress={onPress}
@@ -30,7 +30,7 @@ function OpenRow({ c, label, hint, now, warn = false, onPress }: { c: Colors; la
 const line = (c: Colors, text: string, color = c.foregroundMuted) => <Text style={{ color, fontSize: 12, lineHeight: 17 }}>{text}</Text>
 const title = (c: Colors, text: string) => <Text style={{ color: c.foreground, fontSize: 13, fontWeight: '600' }}>{text}</Text>
 const caption = (c: Colors, text: string) => <Text style={{ color: c.foregroundMuted, fontSize: 12, fontWeight: '600', paddingHorizontal: 2 }}>{text}</Text>
-const field = (c: Colors) => ({ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13 })
+export const field = (c: Colors) => ({ minHeight: 36, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13 })
 const hovered = (state: PressableStateCallbackType) => Boolean((state as { hovered?: boolean }).hovered)
 
 // A picker's search field over its filter tabs, one of them on.

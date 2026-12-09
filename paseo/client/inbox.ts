@@ -1,7 +1,7 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxView } from '../shared/rpc'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, skillsRpc, threadRpc, accountsRpc } from '../shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, skillsRpc, threadRpc, accountsRpc, orgsRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -100,4 +100,10 @@ export const useSkills = (enabled: boolean) => {
 export const useAccounts = () => {
   const read = useRpc(accountsRpc)
   return useQuery({ queryKey: ['review-inbox', 'accounts'], queryFn: () => read({}).then(out => out.logins), staleTime: 60_000 })
+}
+
+// The organizations the configured account belongs to, read when a search scope is edited.
+export const useOrgs = (enabled: boolean) => {
+  const read = useRpc(orgsRpc)
+  return useQuery({ queryKey: ['review-inbox', 'orgs'], queryFn: () => read({}).then(out => out.orgs), enabled, staleTime: 5 * 60_000 })
 }
