@@ -24,3 +24,32 @@ export function folderKind(set: string | null | undefined, auto: string | undefi
   if (auto !== undefined) return 'auto'
   return reading ? 'reading' : 'missing'
 }
+
+// The accounts gh is signed in to on github.com, from `gh auth status --json hosts`, the active one marked; one whose login failed is left
+// out, as gh cannot read as it. Unreadable output lists none.
+export function ghLogins(json: string): { login: string; active: boolean }[] {
+  try {
+    const hosts = (JSON.parse(json) as { hosts?: Record<string, { login?: string; active?: boolean; state?: string }[]> }).hosts ?? {}
+    return (hosts['github.com'] ?? []).filter(a => a.login && a.state === 'success').map(a => ({ login: a.login!, active: a.active === true }))
+  } catch {
+    return []
+  }
+}
+
+// The severity names setting as its four fields, blocker to nit; anything but four names reads as four empty fields, as the reviewer
+// then uses the language's own.
+export function splitSeverityNames(text: string): string[] {
+  const names = text.split(',').map(s => s.trim())
+  return names.length === 4 && names.every(Boolean) ? names : ['', '', '', '']
+}
+
+// The four fields saved as the setting: empty when all are, else each empty one takes its default, so a name left out keeps the language's.
+// A comma inside a name would split it, so it is dropped.
+export function joinSeverityNames(fields: readonly string[], fallback: readonly string[]): string {
+  const names = fields.map(f => f.replaceAll(',', '').replace(/\s+/g, ' ').trim())
+  return names.every(n => n === '') ? '' : names.map((n, i) => n || fallback[i]!).join(', ')
+}
+
+// The repository folder rules, one a line on screen and comma-separated in the setting.
+export const rulesAsLines = (text: string) => text.split(',').map(s => s.trim()).filter(Boolean).join('\n')
+export const linesAsRules = (text: string) => text.split(/[\n,]/).map(s => s.trim()).filter(Boolean).join(', ')

@@ -153,7 +153,7 @@ export const RUN_STALE_MS = 2 * 60_000
 export const AGENT_NAME = 'auto-reviewer'
 export const AGENT_TYPE = `review-inbox:${AGENT_NAME}`
 
-const SEVERITIES: Severity[] = ['blocker', 'major', 'minor', 'nit']
+export const SEVERITIES: Severity[] = ['blocker', 'major', 'minor', 'nit']
 const VERDICTS: Verdict[] = ['comment', 'approve', 'request-changes']
 
 // What the reviewer may use: `read` keeps it to the run folder's files; `all` hands it every tool of my session, as when I ask for a review myself;

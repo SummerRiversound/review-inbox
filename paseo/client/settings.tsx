@@ -7,11 +7,13 @@ import type { Language } from '../shared/i18n'
 import { isAuto, type ModelChoice, pickAuto } from '../shared/models'
 import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
+import { SEVERITIES } from '../shared/autoreview'
+import { linesAsRules, rulesAsLines } from '../shared/pickers'
 import { onNewLine, OpenerContext, RelayContext, useFill, useOpener } from './fill'
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
 import { ModelPicker } from './model-picker'
-import { FoldersRow, SkillsRow } from './setting-pickers'
+import { AccountRow, FoldersRow, SeverityRow, SkillsRow, TextAreaRow } from './setting-pickers'
 import { useModelChoices } from './models'
 
 type ModelKey = 'reviewer' | 'manualReviewer' | 'agentModel'
@@ -114,7 +116,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
     <>
       <SettingsSection title={t('settings.title')}>
         <SettingsCard>
-          {input('githubUser', t('settings.account'), t('settings.accountHint'))}
+          <AccountRow value={v.githubUser} onSave={apply('githubUser')} fallback={input('githubUser', t('settings.account'), t('settings.accountHint'))} />
           {input('scope', t('settings.scope'), t('settings.scopeHint'), 'org:my-org')}
           <SettingsSelect label={t('settings.language')} hint={t('settings.languageHint')} value={v.language}
             options={options(LANGUAGE_CHOICES, DEFAULT_CONFIG.language, value => (value === 'auto' ? value : LANGUAGE_NAMES[value]))} onValueChange={apply('language')} />
@@ -147,7 +149,8 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
                   onValueChange={on => (on ? setAskingSkip(true) : apply('skipApprovals')(false))} />
               ) : null}
               <SettingsSwitch label={t('settings.verify')} hint={t('settings.verifyHint')} value={v.verify} onValueChange={apply('verify')} />
-              {input('instructions', t('settings.instructions'), t('settings.instructionsHint'))}
+              {/* Keyed by the saved text, so a change an agent saves shows here; typing changes only the draft. */}
+              <TextAreaRow key={v.instructions} c={c} label={t('settings.instructions')} hint={t('settings.instructionsHint')} initialValue={draft.instructions ?? v.instructions} onChangeText={set('instructions')} />
               {saveRow(['instructions'])}
             </>
           ) : null}
@@ -187,7 +190,8 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
                 options={[{ value: 'show', label: t('settings.unchangedShow') }, { value: 'quiet', label: t('settings.unchangedQuiet') }, { value: 'hide', label: t('settings.unchangedHide') }]}
                 onValueChange={apply('unchangedRerequests')} />
               {/* Keyed by the saved rules, so a folder picked above shows here at once. */}
-              <View key={v.repoPaths}>{input('repoPaths', t('pick.rules'), t('pick.rulesHint'), 'my-org/*=~/code/*')}</View>
+              <TextAreaRow key={v.repoPaths} c={c} label={t('pick.rules')} hint={t('pick.rulesHint')} initialValue={rulesAsLines(draft.repoPaths ?? v.repoPaths)} placeholder={'my-org/*=~/code/*\nacme/api=~/work/api'}
+                onChangeText={lines => set('repoPaths')(linesAsRules(lines))} />
               {saveRow(['reviewScope', 'defaultSearch', 'repoPaths'])}
             </SettingsCard>
             {caption(t('settings.autoGroup'))}
@@ -197,7 +201,8 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
               <SettingsSwitch label={m.auto.settingNames.autoReviewBacklog} hint={m.auto.settingHelp.autoReviewBacklog} value={v.backlog} onValueChange={apply('backlog')} />
               <SettingsSelect label={m.auto.settingNames.autoReviewMaxTurns} hint={m.auto.settingHelp.autoReviewMaxTurns} value={String(v.maxTurns)}
                 options={options(TURN_CHOICES, DEFAULT_CONFIG.maxTurns)} onValueChange={number('maxTurns')} />
-              {input('severityNames', t('settings.severityNames'), t('settings.severityNamesHint'))}
+              <SeverityRow key={v.severityNames} c={c} label={t('settings.severityNames')} hint={t('settings.severityNamesHint')} initialValue={draft.severityNames ?? v.severityNames}
+                fallback={SEVERITIES.map(s => m.auto.severities[s])} onChangeText={set('severityNames')} />
               {saveRow(['severityNames'])}
             </SettingsCard>
           </View>

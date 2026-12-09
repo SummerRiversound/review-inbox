@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseRepoPaths, setRepoPath } from '../shared/sessions'
 import { skillNames } from '../shared/settings'
-import { folderKind, skillGroups } from '../shared/pickers'
+import { folderKind, ghLogins, joinSeverityNames, linesAsRules, rulesAsLines, skillGroups, splitSeverityNames } from '../shared/pickers'
 
 test('the skills setting reads as names: trimmed, a leading slash dropped, each once', () => {
   assert.deepEqual(skillNames(' /review-playbook, harness-skills:design-check,,review-playbook '), ['review-playbook', 'harness-skills:design-check'])
@@ -34,4 +34,26 @@ test("a repository's folder reads as picked, gone, found by Auto, still being re
   assert.equal(folderKind(undefined, '/home/me/api', true), 'auto')
   assert.equal(folderKind(undefined, undefined, true), 'reading')
   assert.equal(folderKind(undefined, undefined, false), 'missing')
+})
+
+test("the accounts gh is signed in to on github.com are listed with the active one marked; another host's are left out", () => {
+  const json = JSON.stringify({ hosts: {
+    'github.com': [{ login: 'work', active: true, state: 'success' }, { login: 'me', active: false, state: 'success' }, { login: 'old', active: false, state: 'error' }],
+    'ghe.example.com': [{ login: 'corp', active: true, state: 'success' }],
+  } })
+  assert.deepEqual(ghLogins(json), [{ login: 'work', active: true }, { login: 'me', active: false }])
+  assert.deepEqual(ghLogins('not json'), [])
+})
+
+test('severity names split into four fields, and an empty field takes its default when another is filled', () => {
+  const fallback = ['blocker', 'major', 'minor', 'nit']
+  assert.deepEqual(splitSeverityNames('Must fix, Should fix, Could fix, nit'), ['Must fix', 'Should fix', 'Could fix', 'nit'])
+  assert.deepEqual(splitSeverityNames(''), ['', '', '', ''])
+  assert.equal(joinSeverityNames(['Must fix', '', ' Could, fix ', ''], fallback), 'Must fix, major, Could fix, nit')
+  assert.equal(joinSeverityNames(['', ' ', '', ''], fallback), '')
+})
+
+test('repository folder rules show one a line and save comma-separated, blank lines dropped', () => {
+  assert.equal(rulesAsLines('my-org/*=~/code/*, acme/api=~/work/api'), 'my-org/*=~/code/*\nacme/api=~/work/api')
+  assert.equal(linesAsRules('my-org/*=~/code/*\n\n acme/api=~/work/api \n'), 'my-org/*=~/code/*, acme/api=~/work/api')
 })

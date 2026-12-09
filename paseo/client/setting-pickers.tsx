@@ -1,13 +1,14 @@
 import type { PluginTheme } from '@getpaseo/plugin'
 import { useWorkspaces } from '@getpaseo/plugin/client'
-import { Icon, Loading, Modal, ScrollView, SettingsRow, TextInput } from '@getpaseo/plugin/client/ui'
+import { Icon, Loading, Modal, ScrollView, SettingsRow, SettingsSelect, TextInput } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Pressable, type PressableStateCallbackType, Text, View } from 'react-native'
 import { placeFor, shortPath } from '../shared/link'
-import { folderKind, type FolderKind, skillGroups } from '../shared/pickers'
+import { SEVERITIES } from '../shared/autoreview'
+import { folderKind, type FolderKind, joinSeverityNames, skillGroups, splitSeverityNames } from '../shared/pickers'
 import { mappedPath, parseRepoPaths, setRepoPath } from '../shared/sessions'
 import { skillNames } from '../shared/settings'
-import { useInbox, usePlaces, useSkills } from './inbox'
+import { useAccounts, useInbox, usePlaces, useSkills } from './inbox'
 import { useMessages } from './messages'
 import { Choice, PickerBody, PickerButtons } from './model-picker'
 
@@ -282,5 +283,75 @@ export function FoldersRow({ c, compact, hostId, value, onSave }: { c: Colors; c
         <PickerBody c={c} footer={footer}>{body}</PickerBody>
       </Modal>
     </>
+  )
+}
+
+// The GitHub account as a choice of the accounts gh is signed in to, gh's active one first; an account set but no longer signed in stays
+// listed, marked. While the list cannot be read, or holds none, `fallback` (the text field) stands in.
+export function AccountRow({ value, onSave, fallback }: { value: string; onSave: (login: string) => void; fallback: ReactNode }) {
+  const { t } = useMessages()
+  const accounts = useAccounts()
+  const logins = accounts.data ?? []
+  if (accounts.isPending) return <Loading />
+  if (logins.length === 0) return <>{fallback}</>
+  const active = logins.find(a => a.active)?.login
+  const options = [
+    { value: '', label: active ? t('pick.accountGhNow', { login: active }) : t('pick.accountGh') },
+    ...logins.map(a => ({ value: a.login, label: a.login })),
+    ...(value && !logins.some(a => a.login === value) ? [{ value, label: t('pick.accountOff', { login: value }) }] : []),
+  ]
+  return <SettingsSelect label={t('settings.account')} hint={t('settings.accountHint')} value={value} options={options} onValueChange={onSave} />
+}
+
+// A text setting too long for a one-line field: its label and hint over a box several lines tall, the full width of the card.
+export function TextAreaRow({ c, label, hint, initialValue, placeholder, onChangeText }: {
+  c: Colors
+  label: string
+  hint: string
+  initialValue: string
+  placeholder?: string
+  onChangeText: (text: string) => void
+}) {
+  const [text, setText] = useState(initialValue)
+  return (
+    <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 6 }}>
+      <Text style={{ color: c.foreground, fontSize: 14 }}>{label}</Text>
+      <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 17 }}>{hint}</Text>
+      <TextInput multiline value={text} onChangeText={next => (setText(next), onChangeText(next))} placeholder={placeholder} placeholderTextColor={c.foregroundMuted}
+        accessibilityLabel={label} autoCapitalize="none" textAlignVertical="top"
+        style={{ ...field(c), minHeight: 96, paddingVertical: 8, lineHeight: 19 }} />
+    </View>
+  )
+}
+
+// The severity names as four fields, blocker to nit, each showing the language's own name until filled; an empty one keeps that name.
+export function SeverityRow({ c, label, hint, initialValue, fallback, onChangeText }: {
+  c: Colors
+  label: string
+  hint: string
+  initialValue: string
+  fallback: readonly string[]
+  onChangeText: (text: string) => void
+}) {
+  const [fields, setFields] = useState(() => splitSeverityNames(initialValue))
+  const change = (i: number, text: string) => {
+    const next = fields.map((f, j) => (j === i ? text : f))
+    setFields(next)
+    onChangeText(joinSeverityNames(next, fallback))
+  }
+  return (
+    <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 6 }}>
+      <Text style={{ color: c.foreground, fontSize: 14 }}>{label}</Text>
+      <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 17 }}>{hint}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {SEVERITIES.map((severity, i) => (
+          <View key={severity} style={{ flexGrow: 1, flexBasis: 120, gap: 4 }}>
+            <Text style={{ color: c.foregroundMuted, fontSize: 11 }}>{severity}</Text>
+            <TextInput value={fields[i]} onChangeText={text => change(i, text)} placeholder={fallback[i]} placeholderTextColor={c.foregroundMuted}
+              accessibilityLabel={`${label}: ${severity}`} style={field(c)} />
+          </View>
+        ))}
+      </View>
+    </View>
   )
 }

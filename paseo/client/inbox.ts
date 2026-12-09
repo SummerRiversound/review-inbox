@@ -1,7 +1,7 @@
 import { useRpc } from '@getpaseo/plugin/client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxView } from '../shared/rpc'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, skillsRpc, threadRpc } from '../shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, skillsRpc, threadRpc, accountsRpc } from '../shared/rpc'
 
 // The server writes each list as it arrives; a few seconds behind is close enough.
 // shortcut: polling, not a subscription; push from the server if the delay shows.
@@ -94,4 +94,10 @@ export const usePlaces = (dirs: string[]) => {
 export const useSkills = (enabled: boolean) => {
   const read = useRpc(skillsRpc)
   return useQuery({ queryKey: ['review-inbox', 'skills'], queryFn: () => read({}).then(out => out.skills), enabled, staleTime: 60_000 })
+}
+
+// The accounts gh is signed in to, read once while the settings are open.
+export const useAccounts = () => {
+  const read = useRpc(accountsRpc)
+  return useQuery({ queryKey: ['review-inbox', 'accounts'], queryFn: () => read({}).then(out => out.logins), staleTime: 60_000 })
 }

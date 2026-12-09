@@ -116,6 +116,13 @@ export const skillsRpc = defineRpc({
   output: z.object({ skills: z.array(z.object({ name: z.string(), description: z.string() })) }),
 })
 
+// The accounts gh is signed in to on github.com, the active one marked, for the settings' account picker.
+export const accountsRpc = defineRpc({
+  name: 'inbox.accounts',
+  input: z.object({}),
+  output: z.object({ logins: z.array(z.object({ login: z.string(), active: z.boolean() })) }),
+})
+
 // Auto review was just turned on from the panel: `first` is true the first time ever, when the settings open by themselves.
 export const autoSetupRpc = defineRpc({ name: 'inbox.auto-setup', input: z.object({}), output: z.object({ first: z.boolean() }) })
 

@@ -20,13 +20,14 @@ import { createStyle } from './server/style'
 import { createSync } from './server/sync'
 import { settingTools, toolsFor } from './server/tools'
 import { inboxFacts } from './shared/setup'
+import { ghLogins } from './shared/pickers'
 import { PASEO_ENV } from './shared/host'
 import { UNDO_MS } from './shared/activity'
 import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { parseActions } from './shared/actions'
 import { searchGroups } from './shared/searches'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, skillsRpc, threadRpc } from './shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, skillsRpc, threadRpc, accountsRpc } from './shared/rpc'
 import { repoFolders } from './shared/sessions'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { learnedStyle } from './shared/style'
@@ -160,6 +161,8 @@ export default function contribute(server: PluginServerContext) {
   const places = createPlaces({ git: gitOut, home: homedir() })
   server.handle(placesRpc, async ({ dirs }) => ({ places: await places(dirs) }))
   server.handle(skillsRpc, async () => ({ skills: await listSkills() }))
+  // shortcut: gh exits non-zero when any of its accounts fails, which lists none here and leaves the account as a text field; read stdout too if that shows.
+  server.handle(accountsRpc, async () => ({ logins: ghLogins(await gh(['auth', 'status', '--json', 'hosts'], {}).catch(() => '')) }))
   server.handle(autoCheckRpc, async ({ ats }) => (await review.check(ats), {}))
   server.handle(autoSetupRpc, async () => ({ first: await review.setup() }))
   server.handle(seenRpc, async () => (await saveSeen(await config(), Date.now()), {}))
