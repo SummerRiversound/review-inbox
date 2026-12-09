@@ -27,7 +27,7 @@ import { autoStates, startedToday } from './shared/autoreview'
 import { MESSAGES } from './shared/i18n'
 import { parseActions } from './shared/actions'
 import { searchGroups } from './shared/searches'
-import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, skillsRpc, threadRpc, accountsRpc } from './shared/rpc'
+import { autoCheckRpc, autoRpc, autoSetupRpc, buttonsRpc, directRpc, hideRpc, inboxRpc, noteRpc, placesRpc, refreshRpc, seenRpc, settingsAnswerRpc, settingsWantSub, skillsRpc, threadRpc, accountsRpc, orgsRpc } from './shared/rpc'
 import { repoFolders } from './shared/sessions'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from './shared/settings'
 import { learnedStyle } from './shared/style'
@@ -162,6 +162,12 @@ export default function contribute(server: PluginServerContext) {
   server.handle(placesRpc, async ({ dirs }) => ({ places: await places(dirs) }))
   server.handle(skillsRpc, async () => ({ skills: await listSkills() }))
   // shortcut: gh exits non-zero when any of its accounts fails, which lists none here and leaves the account as a text field; read stdout too if that shows.
+  // A suggestion only: an account that cannot list its organizations suggests none.
+  server.handle(orgsRpc, async () => {
+    const c = await config()
+    const out = await gh(['api', 'user/orgs', '--paginate', '--jq', '.[].login'], await ghEnv(gh, c.githubUser)).catch(() => '')
+    return { orgs: out.split('\n').map(s => s.trim()).filter(Boolean) }
+  })
   server.handle(accountsRpc, async () => ({ logins: ghLogins(await gh(['auth', 'status', '--json', 'hosts'], {}).catch(() => '')) }))
   server.handle(autoCheckRpc, async ({ ats }) => (await review.check(ats), {}))
   server.handle(autoSetupRpc, async () => ({ first: await review.setup() }))
