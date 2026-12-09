@@ -1215,11 +1215,12 @@ test('elsewhere the mod registers its two settings tools', async ($, on) => {
   await ui.unmount()
 })
 
-test('the settings tool lists each auto review setting with its value now, leaving the switch out', { options: { autoReviewModel: 'opus', autoReviewInstructions: 'Check the SQL first.' } }, async ($, on) => {
-  const ui = await opened($, on, [], [], 'review')
+test('the settings tool starts with a line on the inbox, then lists each auto review setting with its value now, leaving the switch out', { options: { autoReviewModel: 'opus', autoReviewInstructions: 'Check the SQL first.' } }, async ($, on) => {
+  const ui = await opened($, on, [], [], 'review', { items: [item(5), { ...item(6), team: 'core' }] })
 
   const { text, result } = await $.tool.call({ tool: 'mcp__review-inbox__auto_review_settings' } as never)
   const listed = String(result ?? text)
+  expect(listed.split('\n')[1]!.startsWith('My inbox now: 2 review requests waiting, 1 asked of me directly and 1 of my teams;')).toBe(true)
   expect(listed.includes('- autoReview:')).toBe(false)
   expect(listed.includes('default sonnet; now opus')).toBe(true)
   expect(listed.includes('now Check the SQL first.')).toBe(true)

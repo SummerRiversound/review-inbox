@@ -85,6 +85,7 @@ import {
   contextArgs,
   siblingRepos,
   setupList,
+  inboxFacts,
   AUTO_SETTINGS,
   choicesOf,
   settingRowKey,
@@ -1612,7 +1613,7 @@ export const register: Register = (on, options) => {
     await $.command.register({ name: 'review-inbox', description: m.command.description, argumentHint: '[buttons | add-button | add-search | auto-review-config | auto-review-here | auto-review-anywhere]' })
     // In a Paseo session the plugin gives the agent its own settings tools, for the settings Paseo keeps; these would change /config, which the plugin never reads.
     if (!isResting) await Promise.all([
-      $.tool.register({ name: 'auto_review_settings', description: "Lists the review inbox's auto review settings: what each does, what it takes, its default and its value now." }),
+      $.tool.register({ name: 'auto_review_settings', description: "Lists the review inbox's auto review settings: what each does, what it takes, its default and its value now, after a line on the inbox's review requests." }),
       $.tool.register({
         name: 'set_auto_review_setting',
         description: "Changes one of the review inbox's auto review settings, as /config does; it applies at once. Only for a value the person chose.",
@@ -1670,8 +1671,8 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('tool.call', { tool: SETTING_TOOLS.list }, async () => ({
-    result: `On and off is the Auto review switch's alone, so it is not listed.\n${setupList(optionValues)}`,
+  on('tool.call', { tool: SETTING_TOOLS.list }, async $ => ({
+    result: `On and off is the Auto review switch's alone, so it is not listed.\n${inboxFacts(await read($, items), Date.now())}\n${setupList(optionValues)}`,
   }))
 
   on('tool.call', { tool: SETTING_TOOLS.set }, async ($, e) => {

@@ -290,7 +290,7 @@ GitHub는 gh 로그인과 classic 토큰에만 알림을 줍니다. 권한이 �
 - **환경 변수 읽기**: 그 폴더를 찾기 위해 `CLAUDE_CONFIG_DIR`, `HOME`, `USERPROFILE`을 읽고, `gh`처럼 이 세션의 저장소를 알기 위해 `GH_REPO`를 읽습니다. 또한 `language`가 `auto`일 때만 `LC_ALL`, `LC_MESSAGES`, `LANG`을 읽습니다. 환경 변수를 설정하지는 않습니다.
 - **Claude Code 설정 읽기**: `language`가 `auto`일 때만 `language` 키를, `motion`이 `auto`일 때만 `prefersReducedMotion` 키를 읽습니다.
 - **입력창 읽기·채우기**: 목록 창을 열고 닫을 때만 합니다. 열 때는 이미 요청한 PR을 표시하기 위해 작성 중인 내용을 읽고, 닫을 때는 추가한 PR의 요청 문장을 작성 중인 내용 다음 줄에 붙입니다.
-- **자기 설정 바꾸기**: 내가 요청할 때만 합니다. `설정 ▸`에서 고른 값은 `/config`와 같은 방식으로 `$.config.set`으로 씁니다. Claude가 부를 수 있는 도구 두 개를 추가합니다. 자동 리뷰 설정을 읽는 `auto_review_settings`와 하나를 바꾸는 `set_auto_review_setting`이며, 목록에 없는 설정이나 값은 거절합니다. `/config`에 플러그인 설정 줄이 없는 세션(`claude -p`, 앱·SDK가 띄운 세션)에서는 `set_auto_review_setting`이 대신 `claude plugin configure <id> --values-stdin`으로 저장하고, `<id>`는 `claude plugin list --json`에서 찾습니다. 바뀐 값은 Claude Code를 다시 시작하면 적용됩니다. Paseo가 연 세션에서는 둘 다 추가하지 않습니다. 거기서는 Paseo 플러그인이 Paseo에 저장된 설정을 다루는 자기 도구 두 개를 에이전트에 줍니다.
+- **자기 설정 바꾸기**: 내가 요청할 때만 합니다. `설정 ▸`에서 고른 값은 `/config`와 같은 방식으로 `$.config.set`으로 씁니다. Claude가 부를 수 있는 도구 두 개를 추가합니다. 자동 리뷰 설정을 읽는 `auto_review_settings`와 하나를 바꾸는 `set_auto_review_setting`이며, 목록에 없는 설정이나 값은 거절합니다. 목록 첫 줄에는 받은함의 리뷰 요청 수가 개수만 들어갑니다. `/config`에 플러그인 설정 줄이 없는 세션(`claude -p`, 앱·SDK가 띄운 세션)에서는 `set_auto_review_setting`이 대신 `claude plugin configure <id> --values-stdin`으로 저장하고, `<id>`는 `claude plugin list --json`에서 찾습니다. 바뀐 값은 Claude Code를 다시 시작하면 적용됩니다. Paseo가 연 세션에서는 둘 다 추가하지 않습니다. 거기서는 Paseo 플러그인이 Paseo에 저장된 설정을 다루는 자기 도구 두 개를 에이전트에 줍니다.
 
 ## 동작 방식
 

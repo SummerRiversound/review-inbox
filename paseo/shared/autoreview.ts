@@ -293,7 +293,7 @@ export const AUTO_SETTINGS = [
   { key: 'autoReviewVerify', does: 'whether a second reviewer checks each finding of the draft against the code before it is stored, dropping or lowering what does not hold; a review with findings costs about twice the tokens', takes: 'on | off', fallback: 'off' },
   { key: 'autoReviewDaily', does: 'the most reviews started in a day; Try again on a card is not counted', takes: '3 | 5 | 10 | 20 | unlimited', fallback: '5' },
   { key: 'autoReviewSettleMinutes', does: 'how long after a PR\'s latest commit its review starts, since authors often push again right after asking; 0 starts at once', takes: '0 | 10 | 30 | 60 | 120', fallback: '30' },
-  { key: 'autoReviewSkills', does: 'skills loaded into the reviewer, such as a review playbook', takes: 'skill names, comma-separated', fallback: '' },
+  { key: 'autoReviewSkills', does: 'skills loaded into the reviewer, such as a review playbook', takes: 'skill names as this session lists them, comma-separated', fallback: '' },
   { key: 'autoReviewInstructions', does: 'my own words to the reviewer, such as what to check first or how to word comments', takes: 'free text', fallback: '' },
   { key: 'autoReviewSeverityNames', does: 'what the four severities are called on the review, blocker to nit', takes: 'four names, comma-separated', fallback: '' },
   { key: 'autoReviewLarge', does: 'whether PRs over 50 files or 2,000 changed lines are reviewed too; they take many more tokens', takes: 'on | off', fallback: 'on' },
@@ -678,3 +678,13 @@ export function agentName(prefix: string, key: string, head: string): string {
 
 // The run folder's name: one per PR and head, safe on any file system.
 export const runName = (key: string, head: string) => `${key.replace(/[^\w.-]+/g, '-')}-${head.slice(0, 7)}`
+
+// The inbox in one line for the setup's recommendations: the review requests waiting, of me or my teams, how many are large, and how
+// many were asked in the last week.
+export function inboxFacts(items: readonly InboxItem[], now: number): string {
+  if (items.length === 0) return 'My inbox now: no review requests waiting.'
+  const direct = items.filter(i => i.team === undefined).length
+  const large = items.filter(i => i.files > MAX_FILES || i.additions + i.deletions > MAX_LINES).length
+  const week = items.filter(i => now - Date.parse(i.requestedAt) <= 7 * 86_400_000).length
+  return `My inbox now: ${items.length} review requests waiting, ${direct} asked of me directly and ${items.length - direct} of my teams; ${large} large (over ${MAX_FILES} files or ${MAX_LINES.toLocaleString('en')} changed lines); ${week} asked in the last 7 days.`
+}
