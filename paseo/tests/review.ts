@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { createAutoReview, type ReviewDeps, type Reviewer } from '../server/review'
 import { autoStates, contentKey, marker, SUBMIT_TOOL } from '../shared/autoreview'
 import type { Gh } from '../shared/fetch'
-import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
+import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from '../shared/settings'
 import type { AutoReviewFile, InboxItem } from '../shared/types'
 import { postedOf } from '../shared/view'
 
@@ -541,19 +541,19 @@ test('with All tools set, a review that starts by itself runs read-only: nobody 
   assert.equal(s.auto().jobs['o/r#1']!.approvedHead, undefined)
 })
 
-test('with All tools for every review, which I agreed to in settings, a review that starts by itself runs with every tool, on Codex too', async () => {
+test('settings saved with All tools for every review, a choice no longer offered, start reviews by themselves read-only, on Codex too', async () => {
   const { reviewer, seen } = toolsSeen()
-  await setup([item(1)], { tools: 'always' }, github().gh, reviewer).tick()
-  await setup([item(1)], { tools: 'always', reviewer: 'codex/gpt-5.5' }, github().gh, reviewer).tick()
-  assert.deepEqual(seen.map(r => r.tools), ['all', 'all'])
-  assert.match(seen[0]!.system, /every tool of the person's own setup/)
-  assert.match(seen[1]!.system, /Reply with one JSON object and nothing else/)
+  const { tools } = inboxSettings.schema.parse({ tools: 'always' })
+  await setup([item(1)], { tools }, github().gh, reviewer).tick()
+  await setup([item(1)], { tools, reviewer: 'codex/gpt-5.5' }, github().gh, reviewer).tick()
+  assert.deepEqual(seen.map(r => r.tools), ['read', 'read'])
+  assert.doesNotMatch(seen[0]!.system, /every tool of the person's own setup/)
 })
 
 test('a run asks nothing only when approvals are skipped in settings', async () => {
   const { reviewer, seen } = toolsSeen()
-  await setup([item(1)], { tools: 'always', skipApprovals: true }, github().gh, reviewer).tick()
-  await setup([item(1)], { tools: 'always' }, github().gh, reviewer).tick()
+  await setup([item(1)], { tools: 'all', skipApprovals: true }, github().gh, reviewer, approvedOn()).tick()
+  await setup([item(1)], { tools: 'all' }, github().gh, reviewer, approvedOn()).tick()
   assert.deepEqual(seen.map(r => r.skipApprovals), [true, false])
 })
 

@@ -72,8 +72,9 @@ export const inboxSettings = defineSettings({
     // The mod's autoReviewMaxTurns: the turns the reviewer may take before it must answer.
     maxTurns: oneOf<number>(TURN_CHOICES, 40),
     // The mod's autoReviewTools: read holds the reviewer to the run folder's files; all starts it with the person's own setup for a review
-    // started from the card for its head; always, which the settings screen sets only once I agree to it, for every review.
-    tools: z.enum(['read', 'all', 'always']).default('read'),
+    // started from the card for its head. A review that starts by itself always reads only. A stored always, every tool for every review,
+    // which earlier releases offered, reads as all: the nearest choice left, never one that quietly takes away what I chose.
+    tools: z.preprocess(value => (value === 'always' ? 'all' : value), z.enum(['read', 'all']).default('read')),
     // A run with every tool starts in the mode that asks nothing (Claude bypassPermissions, Codex full-access), set only once I agree;
     // off, it asks, and with nobody to answer, only what my own settings already allow runs.
     skipApprovals: z.boolean().default(false),

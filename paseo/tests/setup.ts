@@ -111,9 +111,18 @@ test('review skills take only installed skills, which the list names', () => {
   assert.deepEqual(applySetting(DEFAULT_CONFIG, 'skills', 'review-playbook, made-up', ctx), { refused: 'not installed: made-up; installed: review-playbook, harness:design-check' })
 })
 
-test('tools take read or all as the plugin means them, and all tools for every review is left to the settings screen', () => {
-  assert.match(line(setupList(DEFAULT_CONFIG, ctx), 'tools'), /reviews I start from a card.*only on the settings screen/)
+test('tools take read or all as the plugin means them, and nothing gives every tool to a review that starts by itself', () => {
+  assert.match(line(setupList(DEFAULT_CONFIG, ctx), 'tools'), /reviews I start from a card/)
+  assert.doesNotMatch(line(setupList(DEFAULT_CONFIG, ctx), 'tools'), /every review/i)
   assert.deepEqual(applySetting(DEFAULT_CONFIG, 'tools', 'always', ctx), { refused: 'tools takes read | all' })
+})
+
+test('a stored All tools for every review reads as All tools when I start a review, never as read only, and the other settings stay', () => {
+  const stored = inboxSettings.schema.parse({ tools: 'always', verify: true, post: 'verdict' })
+  assert.equal(stored.tools, 'all')
+  assert.equal(stored.verify, true)
+  assert.equal(stored.post, 'verdict')
+  assert.equal(inboxSettings.schema.parse({}).tools, 'read')
 })
 
 test('the inbox facts count the review requests waiting, asked of me or my teams, the large ones and the ones from the last week', () => {
