@@ -2,6 +2,16 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.43.0 — 2026-12-09
+
+### Added
+
+- `autoReviewEffort` sets the thinking effort the auto reviewer runs at: `default`, `low`, `medium`, `high` or `max`. `default` leaves it at the model's own effort, as before. If Claude Code refuses the setting, the review still starts at the model's own effort.
+
+### Changed
+
+- The auto review settings list that "Set up with Claude" reads now starts with a line counting the inbox's review requests: waiting, asked of you directly or of your teams, the large ones, and those asked in the last 7 days. Its recommendations can now take the inbox into account.
+
 ## 0.42.0 — 2026-12-08
 
 ### Changed
