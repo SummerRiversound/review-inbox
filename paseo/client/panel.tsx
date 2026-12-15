@@ -2,7 +2,7 @@ import type { PluginTheme } from '@getpaseo/plugin'
 import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useAgents, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
 import { Icon, Loading, Modal, useToast } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
+import { type GestureResponderEvent, Pressable, ScrollView, Text, TextInput, View, type ViewStyle } from 'react-native'
 import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
 import { buttonPrompts, cardButtons, crowdedScopes, errorText, fillTemplate, issueVars, prVars, reviewVars, type Vars } from '../shared/actions'
@@ -19,6 +19,7 @@ import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
+import { rangeOf, roomBelow, toggleKey } from '../shared/select'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
@@ -367,6 +368,8 @@ type Card = {
   lead?: { text: string; color: string }; chips?: { text: string; color: string; border: string }[]; dot?: string
   // My note and its snooze day, above the name; `away` marks a search result I hid or snoozed; `unread` changed since the inbox was last closed.
   note?: string; away?: boolean; unread?: boolean
+  // The review request a card stands for, which the picked cards' actions work on as All actions does.
+  item?: InboxItem
 }
 
 // A group of cards under a header that folds it away; the header keeps its count while folded.
@@ -529,6 +532,14 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // Where each row and section header sits in the desk's list, so a notice's card can be scrolled to.
   const rowAt = useRef<Record<string, { section: string; y: number }>>({})
   const headHeight = useRef<Record<string, number>>({})
+  // The list's visible height and its cards' height, so a section near the end gets room under it to scroll to the top.
+  const [listBox, setListBox] = useState({ view: 0, body: 0 })
+  // A drag across rows that picks them: the row it started on, and whether it reached another, so its release opens nothing.
+  const drag = useRef<{ from: string; moved: boolean }>(undefined)
+  // After the render that gave a picked section its room, so the list can reach it.
+  useEffect(() => {
+    if (desk?.jumped) listRef.current?.scrollTo({ y: offsets.current[desk.section] ?? 0, animated: true })
+  }, [desk?.jumped])
   useEffect(() => {
     if (!flash) return
     const key = flash.slice(0, flash.lastIndexOf('@'))
@@ -701,7 +712,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const replies = item.isRerequest && item.repliesSince ? m.card.repliesSince(item.repliesSince) : undefined
     const noteKey = itemKey(item)
     return {
-      key, where, flag, unread: isUnread(item.updatedAt, seenAt.current ?? 0), note: noteText(view.notes[noteKey], m), tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
+      item, key, where, flag, unread: isUnread(item.updatedAt, seenAt.current ?? 0), note: noteText(view.notes[noteKey], m), tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
       name: item.title, line: shows('summary') ? since ?? (item.summary !== item.title ? item.summary : undefined) : undefined, label: [item.title, where, flag, m.card.waiting(days)].filter(Boolean).join(', '),
       detail: (
         <>
@@ -1111,8 +1122,31 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     // Too narrow for three columns, the detail takes the list's place until Back.
     const wide = desk.width === 0 || desk.width >= DESK_WIDE
     const open = cards.find(card => card.key === desk.open) ?? (wide ? cards[0] : undefined)
+    // What is picked, in the list's order. With none picked, the open card is the one marked.
+    const keys = cards.map(card => card.key)
+    const picked = cards.filter(card => desk.selected.includes(card.key))
+    const marked = (key: string) => (picked.length > 0 ? desk.selected.includes(key) : key === open?.key)
+    // A press opens the card and lets go of what is picked; Cmd or Ctrl and a press picks it or lets it go; the release of a drag opens nothing.
+    const press = (key: string, e: GestureResponderEvent) => {
+      if (drag.current?.moved) return
+      const keyboard = e.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean }
+      if (keyboard.metaKey || keyboard.ctrlKey) return desk.select(toggleKey(picked.map(card => card.key), key, open?.key))
+      desk.select([])
+      desk.show(key)
+    }
+    // A drag picks every row from the one it started on to the one under the pointer, as the pointer passes over them.
+    const dragOver = (key: string) => {
+      const d = drag.current
+      if (!d?.from || (!d.moved && d.from === key)) return
+      d.moved = true
+      desk.select(rangeOf(keys, d.from, key))
+    }
+    // shortcut: userSelect is typed for Text only; on the web it keeps a drag across rows from picking their text.
+    const noTextPick = { userSelect: 'none' } as unknown as ViewStyle
     const rowOf = (card: Card, first: boolean, section?: string) => (
-      <Press key={card.key} onLayout={section ? e => { rowAt.current[card.key] = { section, y: e.nativeEvent.layout.y } } : undefined} accessibilityRole="button" accessibilityState={{ selected: card.key === open?.key }} accessibilityLabel={labelOf(card)} onPress={() => desk.show(card.key)} scale={0.99} style={({ hovered }) => s.row(card.key === open?.key, first, hovered)}>
+      <Press key={card.key} onLayout={section ? e => { rowAt.current[card.key] = { section, y: e.nativeEvent.layout.y } } : undefined} accessibilityRole="button" accessibilityState={{ selected: marked(card.key) }} accessibilityLabel={labelOf(card)}
+        onPressIn={() => { drag.current = { from: card.key, moved: false } }} onHoverIn={() => dragOver(card.key)} onPressOut={() => { if (drag.current) drag.current.from = '' }} onPress={e => press(card.key, e)}
+        scale={0.99} style={({ hovered }) => [s.row(marked(card.key), first, hovered), noTextPick]}>
         <Flash trigger={flashOf(card.key)} color={c.accent} />
         {card.away ? <Text style={s.where}>{m.search.hidden}</Text> : null}
         <View style={s.top}>
@@ -1126,12 +1160,36 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         <Chips s={s} chips={card.chips} />
       </Press>
     )
-    // A section on the left moves the list to it; nothing is filtered away.
-    const jump = (id: string) => {
-      desk.pick(id)
-      if (desk.folded.includes(id)) desk.fold(id)
-      listRef.current?.scrollTo({ y: offsets.current[id] ?? 0, animated: true })
+    // A section on the left picks its cards and moves the list to it, its header at the top; nothing is filtered away.
+    const jump = (x: Section) => {
+      desk.pick(x.id, x.cards.map(card => card.key))
+      if (desk.folded.includes(x.id)) desk.fold(x.id)
     }
+    const room = found || !shown.some(x => x.id === desk.section) ? 0 : roomBelow(listBox.view, listBox.body, offsets.current[desk.section] ?? 0)
+    // Two or more cards picked: a bar over the list's foot with how many, All actions' menu over the review requests among them, and Clear.
+    const pickedItems = picked.flatMap(card => (card.item ? [card.item] : []))
+    const pickBar = picked.length >= 2 ? (
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center', pointerEvents: 'box-none' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4, paddingLeft: 12, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2 }}>
+          <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600', marginRight: 4 }} accessibilityLiveRegion="polite">{t('desk.selected', { count: picked.length })}</Text>
+          {pickedItems.length > 0 ? (
+            <Menu c={c} compact={layout.compact} up title={m.buttons.more} open={menu === 'picked'} onClose={closeMenu} items={allItems(pickedItems)}
+              trigger={
+                <Press accessibilityRole="button" accessibilityLabel={m.buttons.more} aria-expanded={menu === 'picked'} onPress={() => setMenu(menu === 'picked' ? '' : 'picked')} scale={0.97}
+                  style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: menu === 'picked' ? c.surface1 : hovered ? c.surface1 : c.surface2 })}>
+                  <Icon name="ListChecks" size={14} color={c.foreground} />
+                  <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{m.buttons.more}</Text>
+                  <Icon name="ChevronUp" size={12} color={c.foregroundMuted} />
+                </Press>
+              } />
+          ) : null}
+          <Press accessibilityRole="button" accessibilityLabel={t('desk.clear')} onPress={() => desk.select([])} scale={0.95}
+            style={({ hovered }) => ({ alignItems: 'center', justifyContent: 'center', minHeight: target, minWidth: target, borderRadius: 8, backgroundColor: hovered ? c.surface1 : 'transparent' })}>
+            <Icon name="X" size={14} color={c.foregroundMuted} />
+          </Press>
+        </View>
+      </View>
+    ) : null
     return (
       <View style={s.screen}>
         {head}
@@ -1151,7 +1209,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
                 {group.sections.map(x => {
                   const on = !query && x.id === desk.section
                   return (
-                    <Press key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={isEmpty(x)} onPress={() => jump(x.id)} scale={0.98} style={({ hovered }) => s.section(on, hovered && !isEmpty(x))}>
+                    <Press key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={isEmpty(x)} onPress={() => jump(x)} scale={0.98} style={({ hovered }) => s.section(on, hovered && !isEmpty(x))}>
                       <Text style={s.sectionText(on)} numberOfLines={2}>{x.title}</Text>
                       {known ? <Text style={s.count(x.tone && x.cards.length > 0 ? x.tone : c.foregroundMuted)}>{x.count ?? x.cards.length}</Text> : null}
                     </Press>
@@ -1161,7 +1219,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
             ))}
           </ScrollView></View>}
           {/* Each tab's list starts at its top, as the drawer draws a tab from its first card. */}
-          {wide || !open ? <View style={wide ? s.list : s.detail}>{toolbar}<ScrollView key={found ? 'search' : state.tab} ref={listRef}><Appear id={found ? 'search' : state.tab}>
+          {wide || !open ? <View style={wide ? s.list : s.detail}>{toolbar}<ScrollView key={found ? 'search' : state.tab} ref={listRef} onLayout={e => { const view = e.nativeEvent.layout.height; setListBox(b => (b.view === view ? b : { ...b, view })) }}>
+            <View onLayout={e => { const body = e.nativeEvent.layout.height; setListBox(b => (b.body === body ? b : { ...b, body })) }}><Appear id={found ? 'search' : state.tab}>
             {found
               ? found.map((card, n) => rowOf(card, n === 0))
               : shown.map(x => (
@@ -1178,7 +1237,10 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
             {known && !found ? emptyLines : null}
             {!found && hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
             {buttonWarnings}
-          </Appear></ScrollView></View> : null}
+            </Appear></View>
+            {/* Room for a picked section to reach the top, and for the last rows to clear the bar over them. */}
+            <View style={{ height: Math.max(room, pickBar ? 56 : 0) }} />
+          </ScrollView>{pickBar}</View> : null}
           {wide || open ? <View style={s.detail}><ScrollView contentContainerStyle={s.detailBody}>
             {open ? (
               <Appear id={open.key}>
@@ -1274,7 +1336,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
 }
 
 // The desk on the full screen: which section is picked, which card is shown, and how wide it is.
-type DeskProps = { section: string; open: string; width: number; folded: string[]; pick: (section: string) => void; show: (key: string) => void; measure: (width: number) => void; fold: (section: string) => void }
+// `selected` holds the cards picked to act on together; `jumped` counts presses on a section, each moving the list to it.
+type DeskProps = { section: string; open: string; width: number; folded: string[]; selected: string[]; jumped: number; pick: (section: string, keys: string[]) => void; select: (keys: string[]) => void; show: (key: string) => void; measure: (width: number) => void; fold: (section: string) => void }
 // Sections, list and a readable detail side by side need about this much room.
 const DESK_WIDE = 960
 
@@ -1336,10 +1399,13 @@ export function InboxScreen({ theme, layout, params, openSettings, host, navigat
     const timer = setTimeout(() => setFlash(''), 2500)
     return () => clearTimeout(timer)
   }, [focus])
-  const [desk, setDesk] = useState({ section: '', open: '', width: 0, folded: [] as string[] })
+  const [desk, setDesk] = useState({ section: '', open: '', width: 0, folded: [] as string[], selected: [] as string[], jumped: 0 })
+  // Another tab lets go of what was picked on this one.
+  useEffect(() => setDesk(d => (d.selected.length === 0 ? d : { ...d, selected: [] })), [state.tab])
   const props: DeskProps = {
     ...desk,
-    pick: section => (setDesk(d => ({ ...d, section })), search.setQuery('')),
+    pick: (section, keys) => (setDesk(d => ({ ...d, section, selected: keys, jumped: d.jumped + 1 })), search.setQuery('')),
+    select: selected => setDesk(d => ({ ...d, selected })),
     show: open => setDesk(d => ({ ...d, open })),
     measure: width => setDesk(d => (d.width === width ? d : { ...d, width })),
     fold: section => setDesk(d => ({ ...d, folded: d.folded.includes(section) ? d.folded.filter(x => x !== section) : [...d.folded, section] })),

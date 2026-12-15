@@ -9,14 +9,15 @@ export type MenuItem = { key: string; label: string; checked?: boolean; separate
 // A small menu opened from a toolbar button, as Paseo's own popovers open: anchored under the button in a wide window,
 // a bottom sheet on a phone or a narrow one. It floats over the list instead of pushing it down. A press closes it,
 // except on an item that keeps it open (`stays`), such as one of several parts turned on and off. `select` says whether its checks
-// pick one (an order) or many (parts), which is how a screen reader names them.
-export function Menu({ c, compact, title, open, onClose, align = 'left', trigger, items, stays = false, select = 'many' }: {
+// pick one (an order) or many (parts), which is how a screen reader names them. `up` opens it above the button, for one at the screen's foot.
+export function Menu({ c, compact, title, open, onClose, align = 'left', up = false, trigger, items, stays = false, select = 'many' }: {
   c: PluginTheme['colors']
   compact: boolean
   title: string
   open: boolean
   onClose: () => void
   align?: 'left' | 'right'
+  up?: boolean
   trigger: ReactNode
   items: MenuItem[]
   stays?: boolean
@@ -58,7 +59,7 @@ export function Menu({ c, compact, title, open, onClose, align = 'left', trigger
           <View
             accessibilityRole="menu"
             style={{
-              position: 'absolute', top: '100%', [align]: 0, marginTop: 4, minWidth: 180, maxWidth: 320, padding: 4, gap: 2,
+              position: 'absolute', ...(up ? { bottom: '100%', marginBottom: 4 } : { top: '100%', marginTop: 4 }), [align]: 0, minWidth: 180, maxWidth: 320, padding: 4, gap: 2,
               // No shadow, as DESIGN.md holds depth to tone and a hairline border.
               borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2,
             }}
