@@ -46,6 +46,7 @@ import {
   ruleDocPaths,
   runName,
   siblingRepos,
+  askableRepos,
   sinceArgs,
   stackOf,
   STACK_FILE,
@@ -285,7 +286,7 @@ export function createAutoReview(deps: ReviewDeps) {
     return { status: 'done', reviewId: Number(id.trim()), contentKey: contentKey(files), carriedFrom: prev.headSha, prev: undefined, ...(prev.result ? { result: prev.result } : {}) }
   }
 
-  const run = async (config: RunConfig, item: InboxItem, job: AutoJob, signal: AbortSignal): Promise<Outcome> => {
+  const run = async (config: RunConfig, item: InboxItem, job: AutoJob, signal: AbortSignal, inbox?: InboxFile): Promise<Outcome> => {
     const { prev, permission } = job
     const isManual = job.manual === true
     const approved = job.approvedHead === item.headSha
@@ -412,7 +413,7 @@ export function createAutoReview(deps: ReviewDeps) {
         ownerRules: await listed('rules'),
         repos,
         // A reviewer held to reading gets no folder, only the names of the owner's repositories it may ask for files from.
-        ...(config.tools === 'all' ? {} : { askable: siblingRepos(item.repo, {}, mapped) }),
+        ...(config.tools === 'all' ? {} : { askable: askableRepos(item.repo, [...(inbox?.items ?? []), ...(inbox?.mine ?? []), ...(inbox?.issues ?? [])], mapped) }),
         language: m.model.language,
         severities: names,
         ...(instructions ? { instructions } : {}),
@@ -550,7 +551,7 @@ export function createAutoReview(deps: ReviewDeps) {
     current = { key, head: item.headSha, stop }
     // A granted run request continues with every tool for that head, as a review started from the card with All tools does.
     const tools = job.permission?.decision === 'grant' ? 'all' : toolsFor(config, job, item.headSha)
-    const outcome = await run({ ...config, tools }, item, job, stop.signal)
+    const outcome = await run({ ...config, tools }, item, job, stop.signal, inbox)
       .catch((error: unknown): Outcome | undefined => {
         if (stop.signal.aborted) return undefined
         const attempts = (job.attempts ?? 0) + 1

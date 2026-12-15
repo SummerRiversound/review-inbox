@@ -379,6 +379,18 @@ export function siblingRepos(repo: string, known: RepoPaths, mapped: Record<stri
   return [...new Set(names)]
 }
 
+// The owner's other repositories a reviewer held to reading may ask for, as the Repository folders screen lists them: those my inbox
+// has cards from and those the setting names, one spelling each, wildcard rules left out.
+export function askableRepos(repo: string, cards: { repo: string }[], mapped: Record<string, string>): string[] {
+  const owner = repo.split('/')[0]!.toLowerCase()
+  const seen = new Map<string, string>()
+  for (const name of [...Object.keys(mapped), ...cards.map(c => c.repo)]) {
+    const key = name.toLowerCase()
+    if (!name.includes('*') && key.split('/')[0] === owner && key !== repo.toLowerCase() && !seen.has(key)) seen.set(key, name)
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b))
+}
+
 // The other open pull requests of a stack this one belongs to, saved by the Paseo plugin when there are any.
 export const STACK_FILE = { name: 'stack.json', holds: 'the open pull requests this one sits on, nearest first, with my line comments on each, and those that sit on it' } as const
 

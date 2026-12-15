@@ -994,6 +994,17 @@ test("the ends of the logs of GitHub Actions jobs that failed at the head go int
   assert.match(run!.prompt, /ci-logs\/test-node-20-\.log/)
 })
 
+test("a reviewer held to reading is told the owner's repositories the Repository folders screen lists: those my inbox has cards from and those the setting names", async () => {
+  const prompts: string[] = []
+  const reviewer: Reviewer = async run => (prompts.push(run.prompt), { answer: ANSWER })
+  const card = (repo: string) => ({ repo }) as never
+  const loadInbox = async () => ({ items: [item(1)], mine: [card('o/lib'), card('o/web'), card('x/elsewhere')], issues: [card('O/Web')], fetchedAt: 1 })
+  await setup([item(1)], { repoPaths: 'o/api=~/nowhere, o/*=~/code/*' }, github().gh, reviewer, undefined, undefined, { loadInbox }).tick()
+
+  // Another owner's repository, the pull request's own, a wildcard rule and a second spelling of one name are left out.
+  assert.ok(prompts[0]!.includes('Other repositories of mine you can ask for: o/api, o/lib, o/web.'))
+})
+
 test('the rule files I list in settings are copied into the run folder, bounded, and a file that is not there is left out', async () => {
   const mine = mkdtempSync(join(tmpdir(), 'review-inbox-rules-'))
   writeFileSync(join(mine, 'CLAUDE.md'), 'Name tests after behaviour.\n')
