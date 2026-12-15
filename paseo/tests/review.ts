@@ -618,6 +618,25 @@ test('the reviewer is started with the turns and tools set, and one that runs ou
   assert.equal(created.length, 0)
 })
 
+test('a review the turn limit stopped is marked so, its card line says so, and a later run that answers clears the mark', async () => {
+  const { gh } = github()
+  const { reviewer } = reviewerSaying({ error: 'Reached maximum number of turns (40)' }, { answer: ANSWER })
+  const outOfTurns: Reviewer = async run => ({ ...(await reviewer(run)), ...(seenOnce++ === 0 ? { outOfTurns: true } : {}) })
+  let seenOnce = 0
+  const s = setup([item(1)], {}, gh, outOfTurns)
+  await s.tick()
+  await s.tick()
+  assert.equal(s.auto().jobs['o/r#1']!.outOfTurns, true)
+  assert.deepEqual(autoStates(s.auto(), [item(1)], settled, Date.now())['o/r#1'], { kind: 'failed', error: s.auto().jobs['o/r#1']!.error, outOfTurns: true })
+  // Try again starts afresh, so the mark goes with the run it asks for.
+  assert.equal((await s.act({ key: 'o/r#1', action: 'run', sha: 'head1' })).ok, true)
+  assert.equal(s.auto().jobs['o/r#1']!.outOfTurns, undefined)
+  await s.tick()
+  await s.tick()
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+  assert.equal(s.auto().jobs['o/r#1']!.outOfTurns, undefined)
+})
+
 const NOW = Date.parse('2026-11-10T09:00:00Z')
 // GitHub's answer to my 👀, one `locks` entry an add: 201 when this add put it there, 200 with the one already there. `calls` keeps each add and removal.
 function locking(base: Gh, locks: { status: number; id: number; at: number }[], calls: string[]): Gh {

@@ -119,11 +119,11 @@ export type CardAction = { key: string; action: AutoAction | 'run'; sha: string 
 
 // What a finished, failed or skipped run leaves on its job; the run's own fields are cleared.
 // `refused` is why the post the settings ask for did not go out.
-type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'reviewId' | 'result' | 'staleFrom' | 'contentKey' | 'carriedFrom' | 'prev' | 'elsewhere' | 'permission' | 'checkout'> & {
+type Outcome = Pick<AutoJob, 'status' | 'attempts' | 'error' | 'outOfTurns' | 'reviewId' | 'result' | 'staleFrom' | 'contentKey' | 'carriedFrom' | 'prev' | 'elsewhere' | 'permission' | 'checkout'> & {
   posted?: PostedReview
   refused?: string
 }
-const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, staleFrom: undefined, lock: undefined, checkout: undefined, elsewhere: undefined }
+const IDLE: Partial<AutoJob> = { status: undefined, startedAt: undefined, error: undefined, outOfTurns: undefined, staleFrom: undefined, lock: undefined, checkout: undefined, elsewhere: undefined }
 // A run asked for by hand, as the drawer's runAuto asks: it skips the wait, the size limit and the daily limit for this head only, and starts afresh.
 const BY_HAND: Partial<AutoJob> = { ...IDLE, manual: true, attempts: 0, reviewId: undefined, prev: undefined }
 // The tools one run gets, and the settings as that run reads them.
@@ -558,7 +558,7 @@ export function createAutoReview(deps: ReviewDeps) {
         const message = error instanceof Error ? error.message : String(error)
         console.error(`[review-inbox] auto review of ${key} failed (attempt ${attempts}):`, message)
         // The turn limit would stop it again, so the card says which setting allows more and waits for Try again.
-        if (error instanceof OutOfTurns) return { status: 'failed', attempts, error: m.auto.turnLimitSettings(config.maxTurns) }
+        if (error instanceof OutOfTurns) return { status: 'failed', attempts, error: m.auto.turnLimitSettings(config.maxTurns), outOfTurns: true }
         // Once more while attempts remain, else the job says why; either way the job keeps the reason.
         return attempts < MAX_ATTEMPTS ? { status: undefined, attempts, error: message } : { status: 'failed', attempts, error: message }
       })

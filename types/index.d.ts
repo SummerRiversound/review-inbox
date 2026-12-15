@@ -94,6 +94,8 @@ export type AutoJob = {
   // The first reviewer's answer and its tokens while a second reviewer checks it (autoReviewVerify).
   draft?: { result: AutoResult; tokens?: number }
   error?: string
+  // The turn limit stopped the last run; a run that starts again clears it.
+  outOfTurns?: true
   staleFrom?: string
   // The commit a review with the same content was moved from, with no model call.
   carriedFrom?: string
@@ -139,7 +141,7 @@ export type AutoState =
   | { kind: 'running'; since: number; session?: string }
   | { kind: 'done'; result?: AutoResult; tokens?: number; reviewId?: number; carriedFrom?: string }
   | { kind: 'stale'; reviewId: number; from: string }
-  | { kind: 'failed'; error: string }
+  | { kind: 'failed'; error: string; outOfTurns?: true }
   | { kind: 'permission' }
 
 // How each reviewer stands on my PR: approved; a P0-P2 or change request I have not answered; asked again after

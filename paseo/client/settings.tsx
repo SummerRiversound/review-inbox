@@ -14,7 +14,8 @@ import { useButtons } from './inbox'
 import { useMessages } from './messages'
 import { ModelPicker } from './model-picker'
 import { ConditionsRow } from './conditions-picker'
-import { AccountRow, FoldersRow, SeverityRow, SkillsRow, TextAreaRow } from './setting-pickers'
+import { AccountRow, FoldersRow, SeverityRow, SkillsRow, TextAreaRow, useSetupChecks } from './setting-pickers'
+import type { SetupCheck } from '../shared/checks'
 import { useModelChoices } from './models'
 
 type ModelKey = 'reviewer' | 'manualReviewer' | 'agentModel'
@@ -51,6 +52,8 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
   const [askingSkip, setAskingSkip] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [draft, setDraft] = useState<Partial<Record<TextKey, string>>>({})
+  const [foldersOpen, setFoldersOpen] = useState(false)
+  const checks = useSetupChecks(host.id)
   if (state.status === 'loading') return <Loading />
   if (state.status !== 'ready') return <Text style={{ color: c.statusDanger }}>{state.error}</Text>
   const v = state.values
@@ -111,9 +114,21 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
       </SettingsRow>
     )
   }
+  // A suggestion applied sets its setting to the next choice, or opens Repository folders on Not found; dismissed, its key is kept.
+  const applyCheck = (check: SetupCheck) => {
+    if (check.kind === 'folders') return setFoldersOpen(true)
+    const dismissedChecks = v.dismissedChecks.filter(id => id !== check.id)
+    void state.save(check.kind === 'turns' ? { ...v, maxTurns: check.next, dismissedChecks } : { ...v, daily: check.next, dismissedChecks }, state.revision)
+  }
+  const dismissCheck = (check: SetupCheck) => void state.save({ ...v, dismissedChecks: [...v.dismissedChecks, check.id] }, state.revision)
   const changed = ADVANCED.filter(key => JSON.stringify(v[key]) !== JSON.stringify(DEFAULT_CONFIG[key])).length
   return (
     <>
+      {checks.length > 0 ? (
+        <SettingsSection title={t('check.title')} trailing={<Text style={{ color: c.foregroundMuted, fontSize: 12 }}>{checks.length}</Text>}>
+          <Checks c={c} compact={layout.compact} checks={checks} maxTurns={v.maxTurns} onApply={applyCheck} onDismiss={dismissCheck} />
+        </SettingsSection>
+      ) : null}
       <SettingsSection title={t('settings.title')}>
         <SettingsCard>
           <AccountRow value={v.githubUser} onSave={apply('githubUser')} fallback={input('githubUser', t('settings.account'), t('settings.accountHint'))} />
@@ -164,7 +179,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
           {modelRow('agentModel', t('settings.agentModel'), t('settings.agentModelHint'))}
           <SkillsRow c={c} compact={layout.compact} value={v.skills} onSave={apply('skills')} />
           {/* A folder picked here saves at once and drops a typed draft of the rules, which would otherwise save over it. */}
-          <FoldersRow c={c} compact={layout.compact} hostId={host.id} value={v.repoPaths}
+          <FoldersRow c={c} compact={layout.compact} hostId={host.id} value={v.repoPaths} open={foldersOpen} setOpen={setFoldersOpen}
             onSave={text => void state.save({ ...v, repoPaths: text }, state.revision).then(ok => ok && setDraft(({ repoPaths: _, ...rest }) => rest))} />
           <ButtonsRow small={small} />
         </SettingsCard>
@@ -208,6 +223,48 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
         )}
       </SettingsSection>
     </>
+  )
+}
+
+// The Check section: each suggestion as a question, one muted line of evidence, a warning when it raises cost, then apply and Dismiss.
+function Checks({ c, compact, checks, maxTurns, onApply, onDismiss }: {
+  c: PluginSurfaceProps['theme']['colors']
+  compact: boolean
+  checks: SetupCheck[]
+  maxTurns: number
+  onApply: (check: SetupCheck) => void
+  onDismiss: (check: SetupCheck) => void
+}) {
+  const { t } = useMessages()
+  const button = (label: string, main: boolean, onPress: () => void) => (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={{ minHeight: compact ? 44 : 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, borderWidth: main ? 0 : 1, borderColor: c.border, backgroundColor: main ? c.accent : 'transparent' }}>
+      <Text style={{ color: main ? c.accentForeground : c.foreground, fontSize: 12, fontWeight: main ? '600' : '400' }}>{label}</Text>
+    </Pressable>
+  )
+  const text = (check: SetupCheck): { name: string; why: string; warn?: string } => {
+    if (check.kind === 'turns') return { name: t('check.turns', { to: check.next }), why: t('check.turnsWhy', { count: check.failed, from: maxTurns }) }
+    if (check.kind === 'daily') return { name: t('check.daily', { to: check.next === null ? t('status.noLimit') : check.next }), why: t('check.dailyWhy', { count: check.waiting }), warn: t('check.dailyCost') }
+    const more = check.repos.length > 3 ? ` ${t('check.more', { count: check.repos.length - 3 })}` : ''
+    return { name: t('check.folders'), why: t('check.foldersWhy', { names: check.repos.slice(0, 3).join(', ') + more }) }
+  }
+  return (
+    <SettingsCard>
+      {checks.map((check, i) => {
+        const { name, why, warn } = text(check)
+        return (
+          <View key={check.id} style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 4, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border }}>
+            <Text style={{ color: c.foreground, fontSize: 13, fontWeight: '600' }}>{name}</Text>
+            <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 17 }}>{why}</Text>
+            {warn ? <Text style={{ color: c.statusWarning, fontSize: 12, lineHeight: 17 }}>{warn}</Text> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+              {button(check.kind === 'folders' ? t('check.connect') : t('check.apply'), true, () => onApply(check))}
+              {button(t('check.dismiss'), false, () => onDismiss(check))}
+            </View>
+          </View>
+        )
+      })}
+    </SettingsCard>
   )
 }
 

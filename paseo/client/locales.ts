@@ -1,5 +1,6 @@
 // Words the mod has no use for. Everything else on screen is the mod's own table, in the app's language.
 export const en = {
+  check: { title: 'Check', turns: 'Allow reviews more turns, {{to}}?', turnsWhy: '{{count}} reviews stopped at the turn limit of {{from}}', daily: 'Raise reviews a day to {{to}}?', dailyWhy: '{{count}} requests wait because today’s limit is reached', dailyCost: '⚠ Raises daily token use', folders: 'Connect the folders of repositories not found?', foldersWhy: 'Not found: {{names}}', more: '+{{count}}', apply: 'Apply', connect: 'Connect folders', dismiss: 'Dismiss' },
   refresh: 'Refresh',
   autoRunning: 'auto review running',
   noAgent: 'Open an agent first: the request goes into its prompt.',
@@ -126,6 +127,7 @@ export const en = {
 }
 
 export const ko: PluginWords = {
+  check: { title: '점검', turns: '리뷰 턴 수를 {{to}}까지 늘릴까요?', turnsWhy: '턴 한도 {{from}}에 걸려 멈춘 리뷰 {{count}}건', daily: '하루 리뷰 수를 {{to}}까지 늘릴까요?', dailyWhy: '오늘 한도에 걸려 기다리는 요청 {{count}}건', dailyCost: '⚠ 하루 토큰 사용량이 늘어요', folders: '찾지 못한 저장소 폴더를 연결할까요?', foldersWhy: '찾지 못함: {{names}}', more: '+{{count}}', apply: '적용', connect: '폴더 연결', dismiss: '무시' },
   refresh: '새로고침',
   autoRunning: '자동 리뷰 진행 중',
   noAgent: '먼저 에이전트를 열어 주세요. 요청은 그 입력창에 들어갑니다.',
@@ -255,6 +257,7 @@ export type PluginWords = typeof en
 
 // The plugin's own words in the mod's other languages, with the mod's own terms for the same things.
 export const ja: PluginWords = {
+  check: { title: '点検', turns: 'レビューのターン数を {{to}} に増やしますか?', turnsWhy: 'ターン上限 {{from}} で止まったレビュー {{count}} 件', daily: '1日のレビュー数を {{to}} に増やしますか?', dailyWhy: '今日の上限で待っているリクエスト {{count}} 件', dailyCost: '⚠ 1日のトークン使用量が増えます', folders: '見つからないリポジトリのフォルダーを接続しますか?', foldersWhy: '見つからない: {{names}}', more: '+{{count}}', apply: '適用', connect: 'フォルダーを接続', dismiss: '無視' },
   refresh: '更新',
   autoRunning: '自動レビュー実行中',
   noAgent: '先にエージェントを開いてください。依頼はその入力欄に入ります。',
@@ -371,6 +374,7 @@ export const ja: PluginWords = {
 }
 
 export const zhCN: PluginWords = {
+  check: { title: '检查', turns: '将评审轮数增加到 {{to}}?', turnsWhy: '{{count}} 个评审因轮数上限 {{from}} 而停止', daily: '将每日评审数提高到 {{to}}?', dailyWhy: '{{count}} 个请求因已达今日上限而等待', dailyCost: '⚠ 会增加每日 token 用量', folders: '连接未找到的仓库文件夹?', foldersWhy: '未找到: {{names}}', more: '+{{count}}', apply: '应用', connect: '连接文件夹', dismiss: '忽略' },
   refresh: '刷新',
   autoRunning: '自动审查进行中',
   noAgent: '请先打开一个智能体，请求会放进它的输入框。',
@@ -487,6 +491,7 @@ export const zhCN: PluginWords = {
 }
 
 export const zhTW: PluginWords = {
+  check: { title: '檢查', turns: '將審查輪數增加到 {{to}}?', turnsWhy: '{{count}} 個審查因輪數上限 {{from}} 而停止', daily: '將每日審查數提高到 {{to}}?', dailyWhy: '{{count}} 個請求因已達今日上限而等待', dailyCost: '⚠ 會增加每日 token 用量', folders: '連接找不到的儲存庫資料夾?', foldersWhy: '找不到: {{names}}', more: '+{{count}}', apply: '套用', connect: '連接資料夾', dismiss: '忽略' },
   refresh: '重新整理',
   autoRunning: '自動審查進行中',
   noAgent: '請先開啟一個代理，請求會放進它的輸入框。',
@@ -603,6 +608,7 @@ export const zhTW: PluginWords = {
 }
 
 export const es: PluginWords = {
+  check: { title: 'Revisión', turns: '¿Dar a las revisiones más turnos, {{to}}?', turnsWhy: '{{count}} revisiones se detuvieron en el límite de {{from}} turnos', daily: '¿Subir las revisiones al día a {{to}}?', dailyWhy: '{{count}} solicitudes esperan porque se alcanzó el límite de hoy', dailyCost: '⚠ Aumenta el uso diario de tokens', folders: '¿Conectar las carpetas de los repositorios no encontrados?', foldersWhy: 'No encontrados: {{names}}', more: '+{{count}}', apply: 'Aplicar', connect: 'Conectar carpetas', dismiss: 'Descartar' },
   refresh: 'Actualizar',
   autoRunning: 'revisión automática en curso',
   noAgent: 'Abre primero un agente: la petición va a su campo de mensaje.',
@@ -719,6 +725,7 @@ export const es: PluginWords = {
 }
 
 export const ptBR: PluginWords = {
+  check: { title: 'Verificação', turns: 'Dar mais turnos às revisões, {{to}}?', turnsWhy: '{{count}} revisões pararam no limite de {{from}} turnos', daily: 'Aumentar as revisões por dia para {{to}}?', dailyWhy: '{{count}} solicitações aguardam porque o limite de hoje foi atingido', dailyCost: '⚠ Aumenta o uso diário de tokens', folders: 'Conectar as pastas dos repositórios não encontrados?', foldersWhy: 'Não encontrados: {{names}}', more: '+{{count}}', apply: 'Aplicar', connect: 'Conectar pastas', dismiss: 'Dispensar' },
   refresh: 'Atualizar',
   autoRunning: 'revisão automática em andamento',
   noAgent: 'Abra um agente primeiro: o pedido vai para o campo de mensagem dele.',
@@ -835,6 +842,7 @@ export const ptBR: PluginWords = {
 }
 
 export const de: PluginWords = {
+  check: { title: 'Prüfung', turns: 'Reviews mehr Züge erlauben, {{to}}?', turnsWhy: '{{count}} Reviews stoppten am Zuglimit von {{from}}', daily: 'Reviews pro Tag auf {{to}} erhöhen?', dailyWhy: '{{count}} Anfragen warten, weil das heutige Limit erreicht ist', dailyCost: '⚠ Erhöht den täglichen Token-Verbrauch', folders: 'Ordner der nicht gefundenen Repositorys verbinden?', foldersWhy: 'Nicht gefunden: {{names}}', more: '+{{count}}', apply: 'Übernehmen', connect: 'Ordner verbinden', dismiss: 'Ausblenden' },
   refresh: 'Aktualisieren',
   autoRunning: 'Auto-Review läuft',
   noAgent: 'Öffne zuerst einen Agenten: Die Anfrage kommt in sein Eingabefeld.',
@@ -951,6 +959,7 @@ export const de: PluginWords = {
 }
 
 export const fr: PluginWords = {
+  check: { title: 'Vérification', turns: 'Donner plus de tours aux revues, {{to}} ?', turnsWhy: '{{count}} revues arrêtées à la limite de {{from}} tours', daily: 'Passer les revues par jour à {{to}} ?', dailyWhy: '{{count}} demandes attendent car la limite du jour est atteinte', dailyCost: '⚠ Augmente la consommation quotidienne de tokens', folders: 'Connecter les dossiers des dépôts introuvables ?', foldersWhy: 'Introuvables : {{names}}', more: '+{{count}}', apply: 'Appliquer', connect: 'Connecter les dossiers', dismiss: 'Ignorer' },
   refresh: 'Actualiser',
   autoRunning: 'revue automatique en cours',
   noAgent: 'Ouvrez d’abord un agent : la demande va dans son champ de saisie.',
