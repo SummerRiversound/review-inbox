@@ -90,6 +90,7 @@ test('a Claude reviewer starts locked whatever the person set up: none of their 
     settings: '{"permissions":{"blockFileToolReadsOutsideWorkingDirectories":true}}',
     'strict-mcp-config': null,
     tools: 'Read,Grep,Glob',
+    'allowed-tools': 'mcp__paseo__review_inbox_submit_review,mcp__paseo__review_inbox_request_data',
     'max-turns': '40',
   })
   assert.deepEqual(created[0]!.config.options?.extraArgs, { ...LOCKED.options.extraArgs, 'max-turns': '40' })
@@ -99,7 +100,10 @@ test('with all tools the reviewer starts as an ordinary agent of the person: the
   const { paseo, created } = fakePaseo(() => undefined)
   await paseoReviewer(paseo)({ ...RUN, tools: 'all', maxTurns: 80, check: () => undefined })
   assert.equal(created[0]!.config.modeId, undefined)
-  assert.deepEqual(created[0]!.config.options, { disallowedTools: ['Agent', 'Task', 'ReportFindings'], extraArgs: { 'max-turns': '80' } })
+  assert.deepEqual(created[0]!.config.options, {
+    disallowedTools: ['Agent', 'Task', 'ReportFindings'],
+    extraArgs: { 'allowed-tools': 'mcp__paseo__review_inbox_submit_review,mcp__paseo__review_inbox_request_data', 'max-turns': '80' },
+  })
 })
 
 test('with approvals skipped, a reviewer with every tool starts in the mode that asks nothing: Claude bypassPermissions, Codex full-access; a read-only one stays locked', async () => {
