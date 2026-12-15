@@ -18,15 +18,6 @@ const oneOf = <T extends string | number | null>(choices: readonly T[], fallback
 // The skills setting as names: comma-separated, a leading slash dropped, each once.
 export const skillNames = (text: string) => [...new Set(text.split(',').map(s => s.trim().replace(/^\/+/, '')).filter(Boolean))]
 
-// Version 1 had a separate reviewSkill for Review with Claude; it now shares skills, so a stored one moves there when skills was empty.
-export function fromV1(values: unknown): unknown {
-  if (typeof values !== 'object' || values === null) return values
-  const { reviewSkill, ...rest } = values as Record<string, unknown>
-  const skills = typeof rest.skills === 'string' ? rest.skills.trim() : ''
-  const named = typeof reviewSkill === 'string' ? reviewSkill.trim().replace(/^\/+/, '') : ''
-  return skills === '' && named !== '' ? { ...rest, skills: named } : rest
-}
-
 // The mod's options under the same meaning: the search qualifiers every list adds, the gh account to
 // read GitHub as (empty: gh's active account), and auto review's switch, reviewer, daily limit, wait, skills,
 // what a finished review becomes, the second reviewer, my own words to the reviewer and the severity names.
@@ -34,7 +25,8 @@ export const inboxSettings = defineSettings({
   id: 'inbox',
   scope: 'host',
   version: 2,
-  migrate: (values, from) => (from < 2 ? fromV1(values) : values),
+  // Version 1 stored reviewSkill under the name it has again, so its values read as they are.
+  migrate: values => values,
   schema: z.object({
     scope: z.string().default(''),
     // The mod's reviewScope: more qualifiers for the review requests alone.
@@ -59,8 +51,10 @@ export const inboxSettings = defineSettings({
     // Reviews started a day; null has no limit.
     daily: oneOf<number | null>(DAILY_CHOICES, 5),
     settleMinutes: oneOf<number>(SETTLE_CHOICES, 30),
-    // Review skills, comma-separated: auto reviews copy them into the run folder, and Review with Claude names them in its request.
+    // Auto review skills, comma-separated: auto reviews copy them into the run folder.
     skills: z.string().default(''),
+    // The mod's reviewSkill: skills Review with Claude names in its request, comma-separated; empty asks for a plain review.
+    reviewSkill: z.string().default(''),
     // The mod's autoReviewPost: my pending review, posted as a comment, or posted with the verdict it suggests.
     post: z.enum(['pending', 'comment', 'verdict']).default('pending'),
     // The mod's autoReviewVerify: a second reviewer checks a draft's findings against the code before it is stored.

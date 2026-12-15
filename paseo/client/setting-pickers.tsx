@@ -72,10 +72,10 @@ function GroupHeader({ c, compact, label, count, open, onPress }: { c: Colors; c
   )
 }
 
-// The review skills as a row naming them. Its picker searches the installed skills, shows all or only the picked ones, and groups them by
+// A skills setting as a row naming them, under its own label and hint. Its picker searches the installed skills, shows all or only the picked ones, and groups them by
 // where they come from (my own, then each plugin), each group folding; a named skill no longer installed stays picked in its own group.
 // The picked ones sit as chips in the pinned footer, each removable there, and Apply counts them. Apply saves at once, as the other pickers.
-export function SkillsRow({ c, compact, value, onSave }: { c: Colors; compact: boolean; value: string; onSave: (text: string) => void }) {
+export function SkillsRow({ c, compact, label, hint, value, onSave }: { c: Colors; compact: boolean; label: string; hint: string; value: string; onSave: (text: string) => void }) {
   const { m, t } = useMessages()
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
@@ -112,8 +112,8 @@ export function SkillsRow({ c, compact, value, onSave }: { c: Colors; compact: b
   )
   return (
     <>
-      <OpenRow c={c} label={t('settings.skills')} hint={t('settings.skillsHint')} now={names.length > 0 ? names.join(', ') : t('pick.skillsNone')} onPress={() => setOpen(true)} />
-      <Modal title={t('settings.skills')} open={open} onOpenChange={next => (next ? undefined : setOpen(false))}>
+      <OpenRow c={c} label={label} hint={hint} now={names.length > 0 ? names.join(', ') : t('pick.skillsNone')} onPress={() => setOpen(true)} />
+      <Modal title={label} open={open} onOpenChange={next => (next ? undefined : setOpen(false))}>
         <PickerBody c={c} footer={
           <>
             {chips}
