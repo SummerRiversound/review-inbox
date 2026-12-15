@@ -536,6 +536,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const [listBox, setListBox] = useState({ view: 0, body: 0 })
   // A drag across rows that picks them: the row it started on, and whether it reached another, so its release opens nothing.
   const drag = useRef<{ from: string; moved: boolean }>(undefined)
+  // The row a Shift press picks from: the last one pressed without Shift, or the first of the last section picked.
+  const anchor = useRef('')
   // After the render that gave a picked section its room, so the list can reach it.
   useEffect(() => {
     if (desk?.jumped) listRef.current?.scrollTo({ y: offsets.current[desk.section] ?? 0, animated: true })
@@ -1126,10 +1128,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const keys = cards.map(card => card.key)
     const picked = cards.filter(card => desk.selected.includes(card.key))
     const marked = (key: string) => (picked.length > 0 ? desk.selected.includes(key) : key === open?.key)
-    // A press opens the card and lets go of what is picked; Cmd or Ctrl and a press picks it or lets it go; the release of a drag opens nothing.
+    // A press opens the card and lets go of what is picked; Cmd or Ctrl and a press picks it or lets it go; Shift and a press picks every
+    // row from the last one pressed (else the open one) to it; the release of a drag opens nothing.
     const press = (key: string, e: GestureResponderEvent) => {
       if (drag.current?.moved) return
-      const keyboard = e.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean }
+      const keyboard = e.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+      if (keyboard.shiftKey) return desk.select(rangeOf(keys, keys.includes(anchor.current) ? anchor.current : (open?.key ?? key), key))
+      anchor.current = key
       if (keyboard.metaKey || keyboard.ctrlKey) return desk.select(toggleKey(picked.map(card => card.key), key, open?.key))
       desk.select([])
       desk.show(key)
@@ -1139,6 +1144,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       const d = drag.current
       if (!d?.from || (!d.moved && d.from === key)) return
       d.moved = true
+      anchor.current = d.from
       desk.select(rangeOf(keys, d.from, key))
     }
     // shortcut: userSelect is typed for Text only; on the web it keeps a drag across rows from picking their text.
@@ -1163,6 +1169,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     // A section on the left picks its cards and moves the list to it, its header at the top; nothing is filtered away.
     const jump = (x: Section) => {
       desk.pick(x.id, x.cards.map(card => card.key))
+      anchor.current = x.cards[0]?.key ?? ''
       if (desk.folded.includes(x.id)) desk.fold(x.id)
     }
     const room = found || !shown.some(x => x.id === desk.section) ? 0 : roomBelow(listBox.view, listBox.body, offsets.current[desk.section] ?? 0)
