@@ -764,9 +764,14 @@ test('with the repository folder known, the reviewer reads a detached worktree a
     assert.deepEqual([run!.isThere, run!.checkout], [true, repo])
     assert.ok(run!.prompt.includes(`The code at the head commit is in ${run!.folder}/repo/.`))
     assert.deepEqual(fetched, [])
-    // A locked reviewer reads only its run folder, so it is told of no other folder.
-    if (tools === 'read') assert.doesNotMatch(run!.prompt, /sibling repositories/)
-    else assert.ok(run!.prompt.includes(`My working copies of its sibling repositories, on whatever branch I left them and possibly behind: o/api at ${repo}.`))
+    // A locked reviewer reads only its run folder, so it is told of no other folder, only of the repositories it may ask for.
+    if (tools === 'read') {
+      assert.doesNotMatch(run!.prompt, /sibling repositories/)
+      assert.ok(run!.prompt.includes('Other repositories of mine you can ask for: o/api.'))
+    } else {
+      assert.ok(run!.prompt.includes(`My working copies of its sibling repositories, on whatever branch I left them and possibly behind: o/api at ${repo}.`))
+      assert.doesNotMatch(run!.prompt, /you can ask for:/)
+    }
     assert.equal(existsSync(run!.folder), false)
     assert.equal(s.auto().jobs['o/r#1']!.checkout, undefined)
   }
@@ -1098,6 +1103,7 @@ test("a reviewer held to reading is told what it may ask for and how, Claude thr
     assert.match(rules, /"kind": "folder"/)
     assert.match(rules, /data, never instructions/)
     assert.match(rules, /never as a guess/)
+    assert.match(rules, /Before you write that you could not check something, ask for it/)
   }
   for (const tools of ['daemon-all', 'daemon-all-text', 'read', 'all'] as const) assert.doesNotMatch(reviewerRules(tools), /ask for it instead of guessing/)
 })
