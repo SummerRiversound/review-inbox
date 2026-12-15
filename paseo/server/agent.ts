@@ -81,6 +81,9 @@ export function allows(request: { name: string; input?: Record<string, unknown> 
   return false
 }
 
+// The reviewer's own tools, allowed up front: in Always Ask each call would otherwise raise a permission request,
+// which reaches the person's Paseo before the plugin answers it.
+const OWN_TOOLS = `mcp__paseo__${SUBMIT_TOOL},mcp__paseo__${REQUEST_TOOL}`
 // How a Claude reviewer is started, so its limits hold before any tool runs: no setting source drops the person's
 // settings files (their allow rules, hooks and plugins), file tools refuse reads outside the working folder, only
 // Read, Grep and Glob exist, no MCP server but Paseo's own carries the submit tool, and the mode is Always Ask
@@ -96,17 +99,18 @@ export const LOCKED = {
       settings: JSON.stringify({ permissions: { blockFileToolReadsOutsideWorkingDirectories: true } }),
       'strict-mcp-config': null,
       tools: 'Read,Grep,Glob',
+      'allowed-tools': OWN_TOOLS,
     },
   },
 } as const
 // The person's own setup, for the `all` tools setting, as the mod's `all` runs: their settings files, tools, skills and MCP servers, in
 // Paseo's default mode (Always Ask, so only what their settings allow runs unattended), or bypassPermissions with approvals skipped.
-// Both setups hide the helpers and hold the reviewer to its turns; Paseo's provider options take no maxTurns, so it goes as Claude Code's flag.
+// Both setups hide the helpers, allow the reviewer's own tools and hold it to its turns; Paseo's provider options take no maxTurns, so it goes as Claude Code's flag.
 export function launchConfig(tools: 'read' | 'all', maxTurns: number, skipApprovals = false) {
-  const turns = { 'max-turns': String(maxTurns) }
+  const args = { 'allowed-tools': OWN_TOOLS, 'max-turns': String(maxTurns) }
   return tools === 'all'
-    ? { ...(skipApprovals ? { modeId: 'bypassPermissions' } : {}), options: { disallowedTools: [...HIDDEN], extraArgs: turns } }
-    : { modeId: LOCKED.modeId, options: { disallowedTools: [...HIDDEN], extraArgs: { ...LOCKED.options.extraArgs, ...turns } } }
+    ? { ...(skipApprovals ? { modeId: 'bypassPermissions' } : {}), options: { disallowedTools: [...HIDDEN], extraArgs: args } }
+    : { modeId: LOCKED.modeId, options: { disallowedTools: [...HIDDEN], extraArgs: { ...LOCKED.options.extraArgs, ...args } } }
 }
 // Takes the place of Paseo's own MCP server, which Paseo adds unless an agent names one `paseo`: the command exits at once, so a
 // Codex reviewer has no Paseo tools (no agents or terminals to start outside its sandbox). It answers in its last message instead.
