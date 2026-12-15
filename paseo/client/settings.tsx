@@ -163,6 +163,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
                   onValueChange={on => (on ? setAskingSkip(true) : apply('skipApprovals')(false))} />
               ) : null}
               <SettingsSwitch label={t('settings.verify')} hint={t('settings.verifyHint')} value={v.verify} onValueChange={apply('verify')} />
+              <SkillsRow c={c} compact={layout.compact} label={t('settings.skills')} hint={t('settings.skillsHint')} value={v.skills} onSave={apply('skills')} />
               {/* Keyed by the saved text, so a change an agent saves shows here; typing changes only the draft. */}
               <TextAreaRow key={v.instructions} c={c} label={t('settings.instructions')} hint={t('settings.instructionsHint')} initialValue={draft.instructions ?? v.instructions} onChangeText={set('instructions')} />
               {saveRow(['instructions'])}
@@ -177,7 +178,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
         <SettingsCard>
           <SettingsSwitch label={t('settings.directActions')} hint={t('settings.directActionsHint')} value={v.directActions} onValueChange={apply('directActions')} />
           {modelRow('agentModel', t('settings.agentModel'), t('settings.agentModelHint'))}
-          <SkillsRow c={c} compact={layout.compact} value={v.skills} onSave={apply('skills')} />
+          <SkillsRow c={c} compact={layout.compact} label={t('settings.reviewSkill')} hint={t('settings.reviewSkillHint')} value={v.reviewSkill} onSave={apply('reviewSkill')} />
           {/* A folder picked here saves at once and drops a typed draft of the rules, which would otherwise save over it. */}
           <FoldersRow c={c} compact={layout.compact} hostId={host.id} value={v.repoPaths} open={foldersOpen} setOpen={setFoldersOpen}
             onSave={text => void state.save({ ...v, repoPaths: text }, state.revision).then(ok => ok && setDraft(({ repoPaths: _, ...rest }) => rest))} />

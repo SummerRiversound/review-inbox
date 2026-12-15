@@ -29,7 +29,7 @@ const FIELDS = {
   verify: drawer('autoReviewVerify'),
   daily: drawer('autoReviewDaily'),
   settleMinutes: drawer('autoReviewSettleMinutes'),
-  skills: { does: 'skills loaded into the reviewer, such as a review playbook; Review with Claude names them too', takes: (_, ctx) => `installed skill names, comma-separated${ctx.skills === undefined ? '' : `; installed: ${ctx.skills.join(', ') || 'none'}`}` },
+  skills: { does: 'skills loaded into the reviewer, such as a review playbook', takes: (_, ctx) => `installed skill names, comma-separated${ctx.skills === undefined ? '' : `; installed: ${ctx.skills.join(', ') || 'none'}`}` },
   instructions: drawer('autoReviewInstructions'),
   severityNames: drawer('autoReviewSeverityNames'),
   large: drawer('autoReviewLarge'),

@@ -601,7 +601,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const order = sortOf(state.sort, state.tab)
   const sorted = <T extends object>(cards: T[]) => mutedLast(sortCards(cards, order), view.unchanged)
   // The review skills, which every Review with Claude names.
-  const skill = settings.status === 'ready' ? parseReviewSkills(settings.values.skills) : ''
+  const skill = settings.status === 'ready' ? parseReviewSkills(settings.values.reviewSkill) : ''
   // My buttons from actions.json; until they are read, and when they cannot be, the built-in ones.
   const own: Actions = buttons.data?.actions ?? { buttons: [], groups: [], errors: [] }
   // My pending review on a request, which Review with Claude then refines rather than starting another.
