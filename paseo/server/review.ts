@@ -411,6 +411,8 @@ export function createAutoReview(deps: ReviewDeps) {
         ciLogs: await listed('ci-logs'),
         ownerRules: await listed('rules'),
         repos,
+        // A reviewer held to reading gets no folder, only the names of the owner's repositories it may ask for files from.
+        ...(config.tools === 'all' ? {} : { askable: siblingRepos(item.repo, {}, mapped) }),
         language: m.model.language,
         severities: names,
         ...(instructions ? { instructions } : {}),
