@@ -103,7 +103,7 @@ export function autoStates(file: AutoReviewFile, items: InboxItem[], settings: A
     } else if (job.status === 'stale' && job.reviewId) {
       states[key] = { kind: 'stale', reviewId: job.reviewId, from: job.staleFrom ?? '' }
     } else if (job.status === 'failed') {
-      states[key] = { kind: 'failed', error: job.error ?? '' }
+      states[key] = { kind: 'failed', error: job.error ?? '', ...(job.outOfTurns ? { outOfTurns: true as const } : {}) }
     } else if (job.status === 'permission') {
       states[key] = { kind: 'permission' }
     } else if (job.manual) {

@@ -1,5 +1,5 @@
 import type { PluginTheme } from '@getpaseo/plugin'
-import { useWorkspaces } from '@getpaseo/plugin/client'
+import { useSettings, useWorkspaces } from '@getpaseo/plugin/client'
 import { Icon, Loading, Modal, ScrollView, SettingsRow, SettingsSelect, TextInput } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Pressable, type PressableStateCallbackType, Text, View } from 'react-native'
@@ -7,7 +7,8 @@ import { placeFor, shortPath } from '../shared/link'
 import { SEVERITIES } from '../shared/autoreview'
 import { folderKind, type FolderKind, joinSeverityNames, skillGroups, splitSeverityNames } from '../shared/pickers'
 import { mappedPath, parseRepoPaths, setRepoPath } from '../shared/sessions'
-import { skillNames } from '../shared/settings'
+import { setupChecks } from '../shared/checks'
+import { inboxSettings, skillNames } from '../shared/settings'
 import { useAccounts, useInbox, usePlaces, useSkills } from './inbox'
 import { useMessages } from './messages'
 import { Choice, PickerBody, PickerButtons } from './model-picker'
@@ -151,39 +152,59 @@ export function SkillsRow({ c, compact, value, onSave }: { c: Colors; compact: b
   )
 }
 
-// The repository folders as one row counting how each repository on the lists is placed: Auto (the main checkout of a Paseo project whose
-// git remote names it, as the panel finds it), picked in the repoPaths setting, or not found. Its modal lists them to search and filter;
-// one opened picks Auto, a Paseo project or a typed folder and writes only that repository's own entry, so typed rules such as `owner/*`
-// stay as they are, then returns to the list.
-export function FoldersRow({ c, compact, hostId, value, onSave }: { c: Colors; compact: boolean; hostId: string; value: string; onSave: (text: string) => void }) {
-  const { m, t } = useMessages()
+const isMissing = (kind: FolderKind) => kind === 'missing' || kind === 'gone'
+
+// Each repository on the lists with how its folder is placed, for the Repository folders row and the Check section alike.
+export function useFolders(hostId: string) {
   const inbox = useInbox()
   const groups = useWorkspaces({ hosts: [hostId], where: w => !w.background && w.archivingAt === null, groupBy: w => w.directory })
   const dirs = [...new Set(groups.map(g => String(g.key)))]
   const placesQ = usePlaces(dirs)
   const places = placesQ.data ?? {}
-  const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState<string>()
-  const [picked, setPicked] = useState('')
-  const [typed, setTyped] = useState('')
-  const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<'all' | 'missing' | 'picked'>('all')
   const view = inbox.data
-  if (view === undefined) {
-    return inbox.isPending ? <Loading /> : <SettingsRow label={t('settings.repoPaths')} error={inbox.error instanceof Error ? inbox.error.message : String(inbox.error)} />
-  }
   // While the projects' remotes are read, Auto has no answer yet: it shows as pending, not as not found.
   const reading = dirs.length > 0 && placesQ.isPending
-  const home = view.home
   // What a repository's folder is with no entry of its own: the Paseo project the panel would use, ignoring a set folder.
   const auto = (repo: string) => {
     const place = placeFor(repo, {}, undefined, dirs, places)
     return place.kind === 'folder' ? place.path : undefined
   }
-  const entries = [...new Set([...view.items, ...view.mine, ...view.issues].map(card => card.repo))]
+  const entries = view === undefined ? [] : [...new Set([...view.items, ...view.mine, ...view.issues].map(card => card.repo))]
     .sort((a, b) => a.localeCompare(b))
     .map(repo => ({ repo, kind: folderKind(view.folders[repo], auto(repo), reading) }))
-  const isMissing = (kind: FolderKind) => kind === 'missing' || kind === 'gone'
+  return { inbox, view, places, reading, auto, entries, missing: entries.filter(e => isMissing(e.kind)).map(e => e.repo) }
+}
+
+// The Check section's suggestions from the settings, the cards' auto-review lines and the folders not found; none until all are read.
+export function useSetupChecks(hostId: string) {
+  const settings = useSettings(inboxSettings)
+  const { view, missing } = useFolders(hostId)
+  return settings.status === 'ready' && view !== undefined ? setupChecks(settings.values, view.auto, missing) : []
+}
+
+// The repository folders as one row counting how each repository on the lists is placed: Auto (the main checkout of a Paseo project whose
+// git remote names it, as the panel finds it), picked in the repoPaths setting, or not found. Its modal lists them to search and filter;
+// one opened picks Auto, a Paseo project or a typed folder and writes only that repository's own entry, so typed rules such as `owner/*`
+// stay as they are, then returns to the list.
+// `open` is held by the settings screen, so the Check section can open the modal too; it opens on Not found when any is.
+export function FoldersRow({ c, compact, hostId, value, onSave, open, setOpen }: { c: Colors; compact: boolean; hostId: string; value: string; onSave: (text: string) => void; open: boolean; setOpen: (open: boolean) => void }) {
+  const { m, t } = useMessages()
+  const { inbox, view, places, reading, auto, entries } = useFolders(hostId)
+  const [editing, setEditing] = useState<string>()
+  const [picked, setPicked] = useState('')
+  const [typed, setTyped] = useState('')
+  const [query, setQuery] = useState('')
+  const [tab, setTab] = useState<'all' | 'missing' | 'picked'>('all')
+  const anyMissing = entries.some(e => isMissing(e.kind))
+  useEffect(() => {
+    if (!open) return
+    setQuery('')
+    setTab(anyMissing ? 'missing' : 'all')
+  }, [open])
+  if (view === undefined) {
+    return inbox.isPending ? <Loading /> : <SettingsRow label={t('settings.repoPaths')} error={inbox.error instanceof Error ? inbox.error.message : String(inbox.error)} />
+  }
+  const home = view.home
   const counts = { auto: entries.filter(e => e.kind === 'auto').length, picked: entries.filter(e => e.kind === 'picked').length, missing: entries.filter(e => isMissing(e.kind)).length }
   const statusOf = (repo: string, kind: FolderKind) =>
     kind === 'picked' ? shortPath(view.folders[repo]!, home)
@@ -278,7 +299,7 @@ export function FoldersRow({ c, compact, hostId, value, onSave }: { c: Colors; c
   return (
     <>
       <OpenRow c={c} label={t('settings.repoPaths')} hint={t('pick.foldersHint')} now={summary || '…'} warn={counts.missing > 0}
-        onPress={() => (setQuery(''), setTab(counts.missing > 0 ? 'missing' : 'all'), setOpen(true))} />
+        onPress={() => setOpen(true)} />
       <Modal title={editing ?? t('settings.repoPaths')} open={open} onOpenChange={next => (next ? undefined : close())}>
         <PickerBody c={c} footer={footer}>{body}</PickerBody>
       </Modal>

@@ -25,6 +25,7 @@ import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxIt
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
 import { type FillTo, type GoesTo, onNewLine, OpenerContext, useFill, useFillTo, useOpener } from './fill'
 import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePermission, usePlaces, useRefresh, useSeen, useThread } from './inbox'
+import { useSetupChecks } from './setting-pickers'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
 import { Menu } from './menu'
@@ -497,6 +498,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const toast = useToast()
   const buttons = useButtons()
   const settings = useSettings(inboxSettings)
+  const checks = useSetupChecks(hostId)
   const markSeen = useSeen()
   const checkAuto = useAutoCheck()
   const decide = usePermission()
@@ -918,8 +920,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
           <Icon name="RefreshCw" size={14} color={view.status === 'loading' ? c.foregroundMuted : c.foreground} />
         </Pressable>
         {openSettings ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('status.openSettings')} onPress={openSettings} hitSlop={12}>
-            <Icon name="Settings" size={14} color={c.foreground} />
+          <Pressable accessibilityRole="button" accessibilityLabel={checks.length > 0 ? `${t('status.openSettings')} · ${t('check.title')} ${checks.length}` : t('status.openSettings')} onPress={openSettings} hitSlop={12}>
+            <View>
+              <Icon name="Settings" size={14} color={c.foreground} />
+              {/* A suggestion open in the settings' Check section, marked as a setting moved off its default is on the toolbar. */}
+              {checks.length > 0 ? <View style={{ position: 'absolute', top: -2, right: -3, width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent }} /> : null}
+            </View>
           </Pressable>
         ) : null}
       </View>

@@ -92,6 +92,8 @@ export const inboxSettings = defineSettings({
     repoPaths: z.string().default(''),
     // The card parts I turned off with the panel's display button; read through parseHidden, so a later release's part never fails the settings.
     hidden: z.array(z.string()).default([]),
+    // The Check suggestions I dismissed, each keyed by the situation it was made in (see shared/checks), so a changed one comes back.
+    dismissedChecks: z.array(z.string()).default([]),
   }),
 })
 
