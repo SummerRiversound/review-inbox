@@ -70,6 +70,20 @@ export function placeFor(repo: string, folders: Record<string, string | null>, h
   return main === undefined ? { kind: 'unknown' } : { kind: 'folder', path: main }
 }
 
+// Requests sent from the inbox's screen, by the folder each repository is worked in (`placeOf`, as placeFor reads it), in the order
+// first met; requests with no folder of their own (no local clone, or this workspace, which the screen has not) go last, with no path.
+export function byFolder<T extends { repo: string }>(cards: readonly T[], placeOf: (repo: string) => Place): { path?: string; cards: T[] }[] {
+  const groups = new Map<string | undefined, T[]>()
+  for (const card of cards) {
+    const place = placeOf(card.repo)
+    const path = place.kind === 'folder' ? place.path : undefined
+    groups.set(path, [...(groups.get(path) ?? []), card])
+  }
+  const found = [...groups].filter(([path]) => path !== undefined).map(([path, cards]) => ({ path: path!, cards }))
+  const none = groups.get(undefined)
+  return none ? [...found, { cards: none }] : found
+}
+
 // A Paseo agent as the inbox reads it: its id, its workspace's project folder and own folder, and the branch that workspace has out.
 export type AgentAt = { id: string; root: string; directory: string; branch: string | null }
 

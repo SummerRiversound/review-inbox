@@ -45,22 +45,18 @@ export type GoesTo = { kind: 'agent' } | { kind: 'new'; path: string } | { kind:
 // Where a request goes: the focused agent, a named one, or a folder with no agent open, where one is opened for it.
 export type FillTo = { focused: true } | { agentId: string } | { folder: string }
 
-// Puts a request into the agent `to` names and says so. With no agent to take it, an agent is opened in its folder, else the panel's
-// workspace, else the home folder, and the request goes into that agent's prompt; the person sends it. `isAdded` reads whether the
-// composer already holds the request.
-export function useFillTo(to: FillTo = { focused: true }) {
-  const { m, t } = useMessages()
+// Opens an agent in `folder` with the model the settings name, shows it, and puts the request into its prompt; the person sends it. Said
+// in a toast either way. Undefined on a surface with no opener, as the settings screen.
+export function useOpenAgent() {
+  const { t } = useMessages()
   const toast = useToast()
   const paseo = usePaseo()
   const opener = useContext(OpenerContext)
-  const relay = useContext(RelayContext)
   const settings = useSettings(inboxSettings)
   const home = useInbox().data?.home ?? ''
   const models = useModelChoices()
-  const [composer] = useComposers('folder' in to ? { agentId: '' } : to)
-  const folder = openFolder('folder' in to ? to.folder : undefined, opener?.folder, home)
-  const open = async (add: (draft: string) => string) => {
-    if (opener === undefined || folder === undefined) return relay ? relay(add('')) : toast.show(t('noAgent'))
+  if (opener === undefined) return undefined
+  return async (folder: string, add: (draft: string) => string) => {
     const path = shortPath(folder, home)
     try {
       const v = settings.status === 'ready' ? settings.values : DEFAULT_CONFIG
@@ -79,6 +75,22 @@ export function useFillTo(to: FillTo = { focused: true }) {
       toast.show(t('agentFailed', { path, message: error instanceof Error ? error.message : String(error) }))
     }
   }
+}
+
+// Puts a request into the agent `to` names and says so. With no agent to take it, an agent is opened in its folder, else the panel's
+// workspace, else the home folder, and the request goes into that agent's prompt; the person sends it. `isAdded` reads whether the
+// composer already holds the request.
+export function useFillTo(to: FillTo = { focused: true }) {
+  const { m, t } = useMessages()
+  const toast = useToast()
+  const opener = useContext(OpenerContext)
+  const relay = useContext(RelayContext)
+  const home = useInbox().data?.home ?? ''
+  const openAgent = useOpenAgent()
+  const [composer] = useComposers('folder' in to ? { agentId: '' } : to)
+  const folder = openFolder('folder' in to ? to.folder : undefined, opener?.folder, home)
+  const open = (add: (draft: string) => string) =>
+    openAgent === undefined || folder === undefined ? (relay ? relay(add('')) : toast.show(t('noAgent'))) : openAgent(folder, add)
   return {
     // Where a press sends its request now: the agent's prompt, a new agent in a folder, or nowhere yet.
     goesTo: (composer ? { kind: 'agent' } : opener && folder ? { kind: 'new', path: shortPath(folder, home) } : { kind: 'none' }) as GoesTo,

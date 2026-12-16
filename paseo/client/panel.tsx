@@ -1,6 +1,6 @@
 import type { PluginTheme } from '@getpaseo/plugin'
 import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useAgents, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
-import { Icon, Loading, Modal, useToast } from '@getpaseo/plugin/client/ui'
+import { copyText, Icon, Loading, Modal, useToast } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type GestureResponderEvent, Pressable, ScrollView, Text, TextInput, View, type ViewStyle } from 'react-native'
 import { z } from 'zod'
@@ -13,7 +13,8 @@ import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, di
 import { UNDO_MS } from '../shared/activity'
 import { GH_MISSING } from '../shared/fetch'
 import { ageColor, detailsText, hasRequest, isUnchangedRerequest, itemKey, mutedLast, parseReviewSkills, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
-import { type AgentAt, agentIn, isRepoAt, placeFor, shortPath, type Workspace, workspacesOn } from '../shared/link'
+import { type AgentAt, agentIn, byFolder, isRepoAt, placeFor, shortPath, type Workspace, workspacesOn } from '../shared/link'
+import type { Place } from '../shared/sessions'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
@@ -23,7 +24,7 @@ import { rangeOf, roomBelow, toggleKey } from '../shared/select'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
-import { type FillTo, type GoesTo, onNewLine, OpenerContext, useFill, useFillTo, useOpener } from './fill'
+import { type FillTo, type GoesTo, onNewLine, OpenerContext, useFill, useFillTo, useOpenAgent, useOpener } from './fill'
 import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, useInbox, useNote, usePermission, usePlaces, useRefresh, useSeen, useThread } from './inbox'
 import { useSetupChecks } from './setting-pickers'
 import { useMessages } from './messages'
@@ -225,34 +226,75 @@ function WriteRow({ s, c, card, offer, login, allTools = false }: { s: Styles; c
   )
 }
 
-// An All actions press, asked before it fills: what goes in, for which pull requests, and where it goes.
-type BulkAsk = { title: string; cards: InboxItem[]; notes: string[]; add: (draft: string) => string }
-function BulkConfirm({ s, c, ask, goesTo, model, onClose, onConfirm }: { s: Styles; c: PluginTheme['colors']; ask: BulkAsk | undefined; goesTo: GoesTo; model: string; onClose: () => void; onConfirm: () => void }) {
+// An All actions press, asked before it fills: what goes in, for which pull requests, and where it goes. `addFor` builds the request for
+// the pull requests still on the list.
+type BulkAsk = { title: string; cards: InboxItem[]; notes: string[]; addFor: (cards: InboxItem[]) => (draft: string) => string }
+// On the inbox's screen the requests go by repository: each to a new agent in the folder it is worked in (`placeOf`), which a group can
+// change to another Paseo project (`projects`) for this press only, and a pull request can be left out.
+// While the workspaces' remotes are read (`reading`), no group is called a missing clone and nothing is sent yet.
+type ByRepo = { placeOf: (repo: string) => Place; projects: string[]; home: string; reading: boolean }
+type Sent = { path: string; cards: InboxItem[] }[]
+function BulkConfirm({ s, c, ask, goesTo, model, byRepo, onClose, onFill, onSend, onCopy }: { s: Styles; c: PluginTheme['colors']; ask: BulkAsk | undefined; goesTo: GoesTo; model: string; byRepo?: ByRepo; onClose: () => void; onFill: (add: (draft: string) => string) => void; onSend: (groups: Sent, ask: BulkAsk) => void; onCopy: (text: string, count: number) => void }) {
   const { m, t } = useMessages()
-  const count = ask?.cards.length ?? 0
-  const where = goesTo.kind === 'agent' ? { icon: 'MessageSquare', text: t('bulk.toAgent') } : goesTo.kind === 'new' ? { icon: 'SquarePlus', text: `${t('bulk.toNew', { path: goesTo.path })} · ${model}` } : { icon: 'CircleAlert', text: t('noAgent') }
+  const [dropped, setDropped] = useState<string[]>([])
+  const [moved, setMoved] = useState<Record<string, string>>({})
+  // The group whose folder list is open, by its folder ('' for the one with none).
+  const [changing, setChanging] = useState<string>()
+  useEffect(() => (setDropped([]), setMoved({}), setChanging(undefined)), [ask])
+  const cards = (ask?.cards ?? []).filter(card => !dropped.includes(itemKey(card)))
+  const count = cards.length
+  const groups = byRepo ? byFolder(cards, repo => (moved[repo] !== undefined ? { kind: 'folder', path: moved[repo]! } : byRepo.placeOf(repo))) : [{ path: undefined, cards }]
+  const sent: Sent = groups.flatMap(g => (g.path === undefined ? [] : [{ path: g.path, cards: g.cards }]))
+  const sentCount = sent.reduce((n, g) => n + g.cards.length, 0)
+  const where = byRepo ? { icon: 'SquarePlus', text: `${t('bulk.toFolders', { count: sent.length })} · ${model}` }
+    : goesTo.kind === 'agent' ? { icon: 'MessageSquare', text: t('bulk.toAgent') } : goesTo.kind === 'new' ? { icon: 'SquarePlus', text: `${t('bulk.toNew', { path: goesTo.path })} · ${model}` } : { icon: 'CircleAlert', text: t('noAgent') }
   const line = (icon: string, text: string, key: string) => (
     <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Icon name={icon} size={14} color={c.foregroundMuted} />
       <Text style={{ flex: 1, color: c.foregroundMuted, fontSize: 12 }}>{text}</Text>
     </View>
   )
+  const moveTo = (from: InboxItem[], path: string) => (setMoved(was => ({ ...was, ...Object.fromEntries(from.map(card => [card.repo, path])) })), setChanging(undefined))
   return (
     <Modal title={ask?.title ?? ''} open={ask !== undefined} onOpenChange={open => (open ? undefined : onClose())}>
       <Modal.Content>
         <Text style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{t('bulk.lead', { count })}</Text>
         <View style={{ gap: 6 }}>{[line(where.icon, where.text, 'to'), ...(ask?.notes ?? []).map((note, n) => line('Info', note, `note${n}`))]}</View>
-        <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 8, backgroundColor: c.surface1 }}>
-          {(ask?.cards ?? []).map((card, n) => (
-            <View key={`${card.repo}#${card.number}`} style={{ paddingHorizontal: 10, paddingVertical: 8, gap: 2, borderTopWidth: n === 0 ? 0 : 1, borderTopColor: c.border }}>
-              <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{`${card.repo} #${card.number}`}</Text>
-              <Text style={{ color: c.foreground, fontSize: 13 }} numberOfLines={1}>{card.title}</Text>
+        {groups.filter(g => g.cards.length > 0).map(g => {
+          const key = g.path ?? ''
+          return (
+            <View key={key} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 8, backgroundColor: c.surface1, overflow: 'hidden' }}>
+              {byRepo ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: c.surface2 }}>
+                  <Icon name={g.path === undefined && !byRepo.reading ? 'CircleAlert' : 'Folder'} size={14} color={g.path === undefined && !byRepo.reading ? c.statusWarning : c.foregroundMuted} />
+                  <Text style={{ flex: 1, color: g.path === undefined && !byRepo.reading ? c.statusWarning : c.foreground, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{g.path !== undefined ? shortPath(g.path, byRepo.home) : byRepo.reading ? '…' : t('bulk.noFolder')}</Text>
+                  {byRepo.projects.length > 0 ? <Button s={s} label={g.path === undefined ? t('bulk.pick') : t('bulk.change')} expanded={changing === key} onPress={() => setChanging(changing === key ? undefined : key)} /> : null}
+                </View>
+              ) : null}
+              {byRepo && changing === key ? byRepo.projects.map(path => (
+                <Press key={path} accessibilityRole="radio" accessibilityState={{ checked: path === g.path }} onPress={() => moveTo(g.cards, path)} scale={0.99}
+                  style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: hovered ? c.surface2 : 'transparent' })}>
+                  <View style={{ width: 14 }}>{path === g.path ? <Icon name="Check" size={14} color={c.accent} /> : null}</View>
+                  <Text style={{ flex: 1, color: c.foreground, fontSize: 12 }} numberOfLines={1}>{shortPath(path, byRepo.home)}</Text>
+                </Press>
+              )) : null}
+              {g.cards.map((card, n) => (
+                <View key={itemKey(card)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: n === 0 && !byRepo ? 0 : 1, borderTopColor: c.border }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{`${card.repo} #${card.number}`}</Text>
+                    <Text style={{ color: c.foreground, fontSize: 13 }} numberOfLines={1}>{card.title}</Text>
+                  </View>
+                  {byRepo ? <Button s={s} label={t('bulk.drop')} icon="X" color={c.foregroundMuted} onPress={() => setDropped(was => [...was, itemKey(card)])} /> : null}
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          )
+        })}
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
           <Button s={s} label={m.direct.cancel} onPress={onClose} />
-          <Button s={s} main label={t('bulk.confirm', { count })} onPress={onConfirm} />
+          {ask && count > 0 ? <Button s={s} label={t('bulk.copy')} onPress={() => onCopy(ask.addFor(cards)(''), count)} /> : null}
+          {ask && !byRepo ? <Button s={s} main label={t('bulk.confirm', { count })} onPress={() => onFill(ask.addFor(cards))} /> : null}
+          {ask && byRepo && !byRepo.reading && sentCount > 0 ? <Button s={s} main label={t('bulk.send', { places: sent.length, count: sentCount })} onPress={() => onSend(sent, ask)} /> : null}
         </View>
       </Modal.Content>
     </Modal>
@@ -523,6 +565,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // Grant all asks first, over the requests listed when it was pressed.
   const [granting, setGranting] = useState<PermissionRequest[]>()
   const focused = useFillTo()
+  const openAgent = useOpenAgent()
   const models = useModelChoices()
   // The card whose note is being written, one at a time as in the drawer.
   const [editing, setEditing] = useState('')
@@ -588,6 +631,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // Where a card's next step is worked on: this workspace, the folder repoPaths names, or the main checkout of a Paseo workspace that holds
   // the repository.
   const placeOf = (repo: string) => placeFor(repo, view.folders, workspace?.directory, dirs, places)
+  // On the inbox's screen, with no workspace of its own, Review with Claude goes to each repository's folder rather than to the agent on
+  // screen; a request with no known folder still goes there. In a workspace's panel it goes to the agent on screen or this workspace.
+  const byRepo = workspace === undefined && openAgent !== undefined
+  const reviewTo = (repo: string): FillTo => {
+    const place = placeOf(repo)
+    return byRepo && place.kind === 'folder' ? { folder: place.path } : { focused: true }
+  }
   // A button's {{.RepoPath}}: that folder, or this workspace's when the card is from its repository.
   const pathOf = (repo: string) => {
     const place = placeOf(repo)
@@ -637,10 +687,11 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const pending = Object.fromEntries(cards.flatMap(i => { const p = pendingOf(i); return p ? [[itemKey(i), p]] : [] }))
     const reviewNotes = [...(skill ? [t('bulk.skill', { skill })] : []), ...(Object.keys(pending).length > 0 ? [t('bulk.refine', { count: Object.keys(pending).length })] : [])]
     return [
-      askItem('review', m.card.review, { title: m.card.review, cards, notes: reviewNotes, add: d => reviewPrompts(d, cards, m, pending, skill) }, d => cards.every(i => hasRequest(d, i.url))),
+      askItem('review', m.card.review, { title: m.card.review, cards, notes: reviewNotes, addFor: some => d => reviewPrompts(d, some, m, pending, skill) }, d => cards.every(i => hasRequest(d, i.url))),
       ...cardButtons(m, own, 'review').map(b => {
-        const presses = cards.map(i => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } }))
-        return askItem(b.id, b.name, { title: b.name, cards, notes: [], add: d => buttonPrompts(d, presses) }, d => presses.every(p => d.includes(fillTemplate(p.prompt, p.vars))))
+        const press = (i: InboxItem) => ({ prompt: b.prompt, vars: { ...reviewVars(i), RepoPath: pathOf(i.repo) } })
+        const presses = cards.map(press)
+        return askItem(b.id, b.name, { title: b.name, cards, notes: [], addFor: some => d => buttonPrompts(d, some.map(press)) }, d => presses.every(p => d.includes(fillTemplate(p.prompt, p.vars))))
       }),
     ]
   }
@@ -690,16 +741,19 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // A next step's button, and beside it the folder it is worked in as the drawer names it. The request goes to an agent in that folder, the
   // one on the PR's branch first, never to one in another repository's folder; with no agent there, one is opened there for it. This
   // workspace's own goes to the agent on screen, and so does no local clone, whose request asks where the clone is.
+  const placeText = (repo: string) => {
+    const place = placeOf(repo)
+    return place.kind === 'here' ? m.card.here : place.kind === 'folder' ? m.card.at(shortPath(place.path, view.home)) : placesQ.isLoading ? '…' : m.card.noClone
+  }
   const taskButton = (card: MyPr | IssueItem, task: Task, branch?: string) => {
     const place = placeOf(card.repo)
-    const path = place.kind === 'folder' ? shortPath(place.path, view.home) : ''
     const agent = place.kind === 'folder' ? agentIn(place.path, agents, branch, places) : undefined
     const to: FillTo = place.kind !== 'folder' ? { focused: true } : agent ? { agentId: agent } : { folder: place.path }
     return (
       <>
         <FillButton s={s} main label={m.card.task[task.kind]} to={to} add={d => taskPrompts(d, [{ task, place }], m)} has={d => hasRequest(d, task.url)} />
         {/* Until the workspaces' remotes are read, no folder is named rather than a no local clone that may be wrong. */}
-        <Text style={s.place} numberOfLines={1}>{place.kind === 'here' ? m.card.here : place.kind === 'folder' ? m.card.at(path) : placesQ.isLoading ? '…' : m.card.noClone}</Text>
+        <Text style={s.place} numberOfLines={1}>{placeText(card.repo)}</Text>
       </>
     )
   }
@@ -735,7 +789,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
           {auto?.findings?.map((f, n) => <Text key={n} style={s.details} numberOfLines={1}>{f}</Text>)}
           <View style={s.buttons}><View style={s.buttonGroup}>
             {/* With my pending review on the PR, the request works on that review rather than starting one. */}
-            <FillButton s={s} main label={offer.refine ? m.auto.refine : m.card.review} add={d => reviewPrompt(d, item, m, pendingOf(item), skill)} has={d => hasRequest(d, item.url)} />
+            <FillButton s={s} main label={offer.refine ? m.auto.refine : m.card.review} to={reviewTo(item.repo)} add={d => reviewPrompt(d, item, m, pendingOf(item), skill)} has={d => hasRequest(d, item.url)} />
+            {byRepo ? <Text style={s.place} numberOfLines={1}>{placeText(item.repo)}</Text> : null}
             {pendingOf(item) !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
             {noteButtons(noteKey)}
             <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
@@ -1034,7 +1089,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // The model a new agent would start on, as the settings name it.
   const agentModel = settings.status === 'ready' ? settings.values.agentModel : AUTO
   const agentModelName = isAuto(agentModel) ? t('settings.agentLatest') : (models.data?.choices.find(choice => choice.value === agentModel)?.label ?? agentModel)
-  const bulkConfirm = <BulkConfirm s={s} c={c} ask={ask} goesTo={focused.goesTo} model={agentModelName} onClose={() => setAsk(undefined)} onConfirm={() => (ask ? focused.fill(ask.add) : undefined, setAsk(undefined))} />
+  // Each group into a new agent in its folder, one after another so each is shown as it opens.
+  const sendByFolder = (sent: Sent, ask: BulkAsk) => void sent.reduce<Promise<void>>((last, g) => last.then(() => openAgent?.(g.path, ask.addFor(g.cards))), Promise.resolve())
+  const copyRequests = (text: string, count: number) => copyText(text).then(() => toast.show(t('bulk.copied', { count })), error => toast.show(t('bulk.copyFailed', { message: error instanceof Error ? error.message : String(error) })))
+  const projects = [...new Set(Object.values(places).map(p => p.main))].sort((a, b) => a.localeCompare(b))
+  const bulkConfirm = <BulkConfirm s={s} c={c} ask={ask} goesTo={focused.goesTo} model={agentModelName} {...(byRepo ? { byRepo: { placeOf, projects, home: view.home, reading: placesQ.isLoading } } : {})} onClose={() => setAsk(undefined)}
+    onFill={add => (focused.fill(add), setAsk(undefined))} onSend={(sent, ask) => (sendByFolder(sent, ask), setAsk(undefined))} onCopy={(text, count) => (void copyRequests(text, count), setAsk(undefined))} />
   const toolbar = (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
       {allCards.length > 0 ? (
