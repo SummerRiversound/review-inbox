@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSettingsBridge, type SettingsWant } from '../server/setter'
-import { settingTools, toolsFor } from '../server/tools'
+import { runRequestTools, settingTools, toolsFor } from '../server/tools'
 import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
 
 const context = { agent: {} as never, paseo: undefined as never, signal: new AbortController().signal }
@@ -78,7 +78,7 @@ test("the set tool says the change was not saved when no app could save it, and 
 })
 
 test("my own agents get the settings tools, and a background helper such as the auto reviewer does not", () => {
-  const setup = settingTools(async () => ({ status: 'invalid', error: '' }), async () => undefined, none)
-  assert.deepEqual(toolsFor({ cwd: '/work', background: false }, setup).map(t => t.name), ['auto_review_settings', 'set_auto_review_setting'])
+  const setup = [...settingTools(async () => ({ status: 'invalid', error: '' }), async () => undefined, none), ...runRequestTools(async () => [], async () => ({ decided: 0 }))]
+  assert.deepEqual(toolsFor({ cwd: '/work', background: false }, setup).map(t => t.name), ['auto_review_settings', 'set_auto_review_setting', 'auto_review_run_requests', 'decide_auto_review_run'])
   assert.deepEqual(toolsFor({ cwd: '/work', background: true }, setup), [])
 })

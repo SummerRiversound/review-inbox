@@ -18,7 +18,7 @@ import { summarizer } from './server/summarize'
 import { createSettingsBridge } from './server/setter'
 import { createStyle } from './server/style'
 import { createSync } from './server/sync'
-import { settingTools, toolsFor } from './server/tools'
+import { runRequestTools, settingTools, toolsFor } from './server/tools'
 import { ghLogins } from './shared/pickers'
 import { PASEO_ENV } from './shared/host'
 import { UNDO_MS } from './shared/activity'
@@ -91,7 +91,13 @@ export default function contribute(server: PluginServerContext) {
   // Not async: a subscription whose handler's promise settles is closed.
   server.handle(settingsWantSub, (_, { push, signal }) => bridge.listen(push, signal))
   server.handle(settingsAnswerRpc, async ({ id, error }) => (bridge.answer(id, error), {}))
-  const setup = settingTools(async () => {
+  // Grant or Deny on run requests, from the drawer or my agents: the reviews that follow start through the queue at once.
+  const decide = async (decision: 'grant' | 'deny', requests: { key: string; sha: string }[]) => {
+    const out = await review.decide(decision, requests)
+    if (out.decided > 0) startReview()
+    return out
+  }
+  const settingsTools = settingTools(async () => {
     const state = await settings.read()
     return state.status === 'ready' ? state : { status: 'invalid', error: state.error }
   }, bridge.save, async () => {
@@ -103,9 +109,14 @@ export default function contribute(server: PluginServerContext) {
     ])
     return { models, skills, inbox }
   })
+  const runTools = runRequestTools(async () => {
+    const c = await config()
+    return permissionsOf(await loadAuto(c), (await loadInbox(c))?.items ?? [])
+  }, decide)
+  const setup = [...settingsTools, ...runTools]
 
   // Claude sessions Paseo opens carry the mark, so the review-inbox mod in them stops fetching.
-  // An auto reviewer opened in its run folder gets the tool it answers with; my own agents get the settings tools.
+  // An auto reviewer opened in its run folder gets the tool it answers with; my own agents get the settings and run request tools.
   server.addHook('agent.open.before', async ({ request }, { paseo }) => {
     keep(paseo)
     const tools = toolsFor(request, setup)
@@ -169,13 +180,7 @@ export default function contribute(server: PluginServerContext) {
   })
   server.handle(accountsRpc, async () => ({ logins: ghLogins(await gh(['auth', 'status', '--json', 'hosts'], {}).catch(() => '')) }))
   server.handle(autoCheckRpc, async ({ ats }) => (await review.check(ats), {}))
-  // Grant or Deny on run requests: the reviews that follow start through the queue at once.
-  server.handle(permissionRpc, async ({ decision, requests }, { paseo }) => {
-    keep(paseo)
-    const out = await review.decide(decision, requests)
-    if (out.decided > 0) startReview()
-    return out
-  })
+  server.handle(permissionRpc, async ({ decision, requests }, { paseo }) => (keep(paseo), decide(decision, requests)))
   server.handle(autoSetupRpc, async () => ({ first: await review.setup() }))
   server.handle(seenRpc, async () => (await saveSeen(await config(), Date.now()), {}))
   server.handle(refreshRpc, async (_, { paseo }) => (keep(paseo), fetch(true), {}))

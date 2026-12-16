@@ -76,8 +76,9 @@ export type AutoJob = {
   // permission: a reviewer held to reading asked to run code (the Paseo plugin's `permission`), and the review waits for my decision.
   status?: 'running' | 'done' | 'failed' | 'closed' | 'stale' | 'permission'
   // That request, kept from when it is made until the review that follows my decision finishes. `association` is the author's
-  // author_association on the PR as GitHub gave it, empty when it could not be read.
-  permission?: RunRequest & { association: string; askedAt: number; decision?: 'grant' | 'deny' }
+  // author_association on the PR as GitHub gave it, empty when it could not be read; `private` whether the repository is private,
+  // false when that could not be read or the request was kept before it was.
+  permission?: RunRequest & { association: string; private?: boolean; askedAt: number; decision?: 'grant' | 'deny' }
   attempts?: number
   // The running review: its subagent, the session holding it and when that session last said so.
   agentId?: string
@@ -137,7 +138,7 @@ export type AutoReviewFile = {
 export type RunRequest = { what: string; why: string; notes?: string }
 
 // A run request as the drawer lists it: facts the plugin read itself, and the reviewer's words.
-export type PermissionRequest = RunRequest & { key: string; repo: string; number: number; title: string; url: string; head: string; author: string; outside: boolean; askedAt: number }
+export type PermissionRequest = RunRequest & { key: string; repo: string; number: number; title: string; url: string; head: string; author: string; association: string; outside: boolean; private: boolean; askedAt: number }
 
 // What a card's auto-review line says.
 export type AutoState =
