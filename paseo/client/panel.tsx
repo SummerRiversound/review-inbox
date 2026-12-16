@@ -234,7 +234,7 @@ type BulkAsk = { title: string; cards: InboxItem[]; notes: string[]; addFor: (ca
 // While the workspaces' remotes are read (`reading`), no group is called a missing clone and nothing is sent yet.
 type ByRepo = { placeOf: (repo: string) => Place; projects: string[]; home: string; reading: boolean }
 type Sent = { path: string; cards: InboxItem[] }[]
-function BulkConfirm({ s, c, ask, goesTo, model, byRepo, onClose, onFill, onSend, onCopy }: { s: Styles; c: PluginTheme['colors']; ask: BulkAsk | undefined; goesTo: GoesTo; model: string; byRepo?: ByRepo; onClose: () => void; onFill: (add: (draft: string) => string) => void; onSend: (groups: Sent, ask: BulkAsk) => void; onCopy: (text: string, count: number) => void }) {
+function BulkConfirm({ s, c, compact, ask, goesTo, model, byRepo, onClose, onFill, onSend, onCopy }: { s: Styles; c: PluginTheme['colors']; compact: boolean; ask: BulkAsk | undefined; goesTo: GoesTo; model: string; byRepo?: ByRepo; onClose: () => void; onFill: (add: (draft: string) => string) => void; onSend: (groups: Sent, ask: BulkAsk) => void; onCopy: (text: string, count: number) => void }) {
   const { m, t } = useMessages()
   const [dropped, setDropped] = useState<string[]>([])
   const [moved, setMoved] = useState<Record<string, string>>({})
@@ -260,36 +260,51 @@ function BulkConfirm({ s, c, ask, goesTo, model, byRepo, onClose, onFill, onSend
       <Modal.Content>
         <Text style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{t('bulk.lead', { count })}</Text>
         <View style={{ gap: 6 }}>{[line(where.icon, where.text, 'to'), ...(ask?.notes ?? []).map((note, n) => line('Info', note, `note${n}`))]}</View>
-        {groups.filter(g => g.cards.length > 0).map(g => {
-          const key = g.path ?? ''
-          return (
-            <View key={key} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 8, backgroundColor: c.surface1, overflow: 'hidden' }}>
-              {byRepo ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: c.surface2 }}>
-                  <Icon name={g.path === undefined && !byRepo.reading ? 'CircleAlert' : 'Folder'} size={14} color={g.path === undefined && !byRepo.reading ? c.statusWarning : c.foregroundMuted} />
-                  <Text style={{ flex: 1, color: g.path === undefined && !byRepo.reading ? c.statusWarning : c.foreground, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{g.path !== undefined ? shortPath(g.path, byRepo.home) : byRepo.reading ? '…' : t('bulk.noFolder')}</Text>
-                  {byRepo.projects.length > 0 ? <Button s={s} label={g.path === undefined ? t('bulk.pick') : t('bulk.change')} expanded={changing === key} onPress={() => setChanging(changing === key ? undefined : key)} /> : null}
-                </View>
-              ) : null}
-              {byRepo && changing === key ? byRepo.projects.map(path => (
-                <Press key={path} accessibilityRole="radio" accessibilityState={{ checked: path === g.path }} onPress={() => moveTo(g.cards, path)} scale={0.99}
-                  style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: hovered ? c.surface2 : 'transparent' })}>
-                  <View style={{ width: 14 }}>{path === g.path ? <Icon name="Check" size={14} color={c.accent} /> : null}</View>
-                  <Text style={{ flex: 1, color: c.foreground, fontSize: 12 }} numberOfLines={1}>{shortPath(path, byRepo.home)}</Text>
-                </Press>
-              )) : null}
-              {g.cards.map((card, n) => (
-                <View key={itemKey(card)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: n === 0 && !byRepo ? 0 : 1, borderTopColor: c.border }}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{`${card.repo} #${card.number}`}</Text>
-                    <Text style={{ color: c.foreground, fontSize: 13 }} numberOfLines={1}>{card.title}</Text>
+        {/* One hairline-bordered list: on the screen a muted caption per folder with its change link, then one line per pull request. Small
+            text links and ✕ keep a 44-point target on a phone. */}
+        <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 8, backgroundColor: c.surface1, paddingVertical: 4 }}>
+          {groups.filter(g => g.cards.length > 0).map((g, n) => {
+            const key = g.path ?? ''
+            const warn = byRepo !== undefined && g.path === undefined && !byRepo.reading
+            // Under a folder holding one repository the number says enough; elsewhere the repository goes with it.
+            const oneRepo = byRepo !== undefined && g.path !== undefined && new Set(g.cards.map(card => card.repo)).size === 1
+            return (
+              <View key={key} style={{ borderTopWidth: n === 0 ? 0 : 1, borderTopColor: c.border, marginTop: n === 0 ? 0 : 4, paddingTop: n === 0 ? 0 : 4 }}>
+                {byRepo ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, minHeight: compact ? 44 : 22 }}>
+                    {warn ? <Icon name="CircleAlert" size={12} color={c.statusWarning} /> : null}
+                    <Text style={{ flex: 1, color: warn ? c.statusWarning : c.foregroundMuted, fontSize: 11, fontWeight: '600' }} numberOfLines={1}>{g.path !== undefined ? shortPath(g.path, byRepo.home) : byRepo.reading ? '…' : t('bulk.noFolder')}</Text>
+                    {byRepo.projects.length > 0 ? (
+                      <Press accessibilityRole="button" aria-expanded={changing === key} hitSlop={8} onPress={() => setChanging(changing === key ? undefined : key)} scale={0.97}
+                        style={({ hovered }) => ({ minHeight: compact ? 44 : 22, justifyContent: 'center', opacity: hovered ? 0.8 : 1 })}>
+                        <Text style={{ color: c.foregroundMuted, fontSize: 11, textDecorationLine: 'underline' }}>{g.path === undefined ? t('bulk.pick') : t('bulk.change')}</Text>
+                      </Press>
+                    ) : null}
                   </View>
-                  {byRepo ? <Button s={s} label={t('bulk.drop')} icon="X" color={c.foregroundMuted} onPress={() => setDropped(was => [...was, itemKey(card)])} /> : null}
-                </View>
-              ))}
-            </View>
-          )
-        })}
+                ) : null}
+                {byRepo && changing === key ? byRepo.projects.map(path => (
+                  <Press key={path} accessibilityRole="radio" accessibilityState={{ checked: path === g.path }} onPress={() => moveTo(g.cards, path)} scale={0.99}
+                    style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, minHeight: compact ? 44 : 24, backgroundColor: hovered ? c.surface2 : 'transparent' })}>
+                    <View style={{ width: 12 }}>{path === g.path ? <Icon name="Check" size={12} color={c.accent} /> : null}</View>
+                    <Text style={{ flex: 1, color: c.foreground, fontSize: 12 }} numberOfLines={1}>{shortPath(path, byRepo.home)}</Text>
+                  </Press>
+                )) : null}
+                {g.cards.map(card => (
+                  <View key={itemKey(card)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, minHeight: compact ? 44 : 24 }}>
+                    <Text style={{ color: c.foregroundMuted, fontSize: 12, flexShrink: 0 }} numberOfLines={1}>{oneRepo ? `#${card.number}` : `${card.repo} #${card.number}`}</Text>
+                    <Text style={{ flex: 1, color: c.foreground, fontSize: 12 }} numberOfLines={1}>{card.title}</Text>
+                    {byRepo ? (
+                      <Press accessibilityRole="button" accessibilityLabel={t('bulk.drop')} hitSlop={8} onPress={() => setDropped(was => [...was, itemKey(card)])} scale={0.9}
+                        style={({ hovered }) => ({ minWidth: compact ? 44 : 20, minHeight: compact ? 44 : 20, alignItems: 'center', justifyContent: 'center', borderRadius: 4, backgroundColor: hovered ? c.surface2 : 'transparent' })}>
+                        <Icon name="X" size={12} color={c.foregroundMuted} />
+                      </Press>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            )
+          })}
+        </View>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
           <Button s={s} label={m.direct.cancel} onPress={onClose} />
           {ask && count > 0 ? <Button s={s} label={t('bulk.copy')} onPress={() => onCopy(ask.addFor(cards)(''), count)} /> : null}
@@ -1093,7 +1108,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const sendByFolder = (sent: Sent, ask: BulkAsk) => void sent.reduce<Promise<void>>((last, g) => last.then(() => openAgent?.(g.path, ask.addFor(g.cards))), Promise.resolve())
   const copyRequests = (text: string, count: number) => copyText(text).then(() => toast.show(t('bulk.copied', { count })), error => toast.show(t('bulk.copyFailed', { message: error instanceof Error ? error.message : String(error) })))
   const projects = [...new Set(Object.values(places).map(p => p.main))].sort((a, b) => a.localeCompare(b))
-  const bulkConfirm = <BulkConfirm s={s} c={c} ask={ask} goesTo={focused.goesTo} model={agentModelName} {...(byRepo ? { byRepo: { placeOf, projects, home: view.home, reading: placesQ.isLoading } } : {})} onClose={() => setAsk(undefined)}
+  const bulkConfirm = <BulkConfirm s={s} c={c} compact={layout.compact} ask={ask} goesTo={focused.goesTo} model={agentModelName} {...(byRepo ? { byRepo: { placeOf, projects, home: view.home, reading: placesQ.isLoading } } : {})} onClose={() => setAsk(undefined)}
     onFill={add => (focused.fill(add), setAsk(undefined))} onSend={(sent, ask) => (sendByFolder(sent, ask), setAsk(undefined))} onCopy={(text, count) => (void copyRequests(text, count), setAsk(undefined))} />
   const toolbar = (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
