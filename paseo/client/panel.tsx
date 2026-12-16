@@ -20,7 +20,7 @@ import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
-import { rangeOf, roomBelow, toggleKey } from '../shared/select'
+import { groupState, pickGroup, rangeOf, roomBelow, toggleKey } from '../shared/select'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
@@ -386,14 +386,17 @@ function Where({ s, where, flag, dot, unread }: { s: Styles; where: string; flag
 
 // One card: its top line, name and first line always; the rest only while it is open.
 // `away`: a search result I hid or snoozed, marked so above where it is from.
-function Row({ s, c, first, open, picked, onPress, onLongPress, where, flag, dot, unread, tag, tagColor, strong, name, line, lead, chips, note, away, children, label, flash }: {
-  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; picked: boolean; onPress: (e: GestureResponderEvent) => void; onLongPress: () => void; flash: string; where: string; flag?: string; dot?: string; unread?: boolean; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; away?: string; children: ReactNode; label: string
+function Row({ s, c, first, open, picked, picking, onPress, onLongPress, where, flag, dot, unread, tag, tagColor, strong, name, line, lead, chips, note, away, children, label, flash }: {
+  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; picked: boolean; picking: boolean; onPress: (e: GestureResponderEvent) => void; onLongPress: () => void; flash: string; where: string; flag?: string; dot?: string; unread?: boolean; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; away?: string; children: ReactNode; label: string
 }) {
   const [hovered, setHovered] = useState(false)
   return (
     <View style={s.row(open || picked, first, hovered)}>
       <Flash trigger={flash} color={c.accent} />
       <Press accessibilityRole="button" aria-expanded={open} accessibilityState={{ selected: picked }} accessibilityLabel={label} onPress={onPress} onLongPress={onLongPress} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} scale={0.99}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+        {picking ? <Tick c={c} state={picked ? 'all' : 'none'} /> : null}
+        <View style={{ flex: 1, minWidth: 0 }}>
         {away ? <Text style={s.where}>{away}</Text> : null}
         <View style={s.top}>
           <Where s={s} where={where} flag={flag} dot={dot} unread={unread} />
@@ -407,6 +410,8 @@ function Row({ s, c, first, open, picked, onPress, onLongPress, where, flag, dot
         <Text style={s.name} numberOfLines={open ? undefined : 2}>{name}</Text>
         {line ? <Text style={s.line} numberOfLines={open ? undefined : 1}>{line}</Text> : null}
         <Chips s={s} chips={chips} />
+        </View>
+        </View>
       </Press>
       <Collapse open={open}>{children}</Collapse>
     </View>
@@ -430,15 +435,33 @@ type Card = {
   item?: InboxItem
 }
 
+// A picked row's or a group's mark while rows are picked: empty, ticked, or a dash for a group with some of its rows picked.
+type GroupPick = { state: 'all' | 'some' | 'none'; onPress: () => void }
+function Tick({ c, state }: { c: PluginTheme['colors']; state: GroupPick['state'] }) {
+  return (
+    <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', borderColor: state === 'none' ? c.foregroundMuted : c.accent, backgroundColor: state === 'all' ? c.accent : 'transparent' }}>
+      {state === 'all' ? <Icon name="Check" size={13} color={c.accentForeground} /> : state === 'some' ? <Icon name="Minus" size={13} color={c.accent} /> : null}
+    </View>
+  )
+}
+
 // A group of cards under a header that folds it away; the header keeps its count while folded.
-function Group({ s, c, title, folded, onFold, children }: { s: Styles; c: PluginTheme['colors']; title: string; folded: boolean; onFold: () => void; children: ReactNode[] }) {
+function Group({ s, c, title, folded, onFold, pick, children }: { s: Styles; c: PluginTheme['colors']; title: string; folded: boolean; onFold: () => void; pick?: GroupPick; children: ReactNode[] }) {
   if (children.length === 0) return null
   return (
     <View style={s.group}>
-      <Press accessibilityRole="button" aria-expanded={!folded} accessibilityLabel={title} onPress={onFold} scale={0.99} style={({ hovered }) => [s.groupHeadRow, hovered && { backgroundColor: c.surface2 }]}>
-        <Text style={s.groupHead} accessibilityRole="header">{title}</Text>
-        <Chevron open={!folded} color={c.foregroundMuted} />
-      </Press>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {pick ? (
+          <Press accessibilityRole="checkbox" accessibilityState={{ checked: pick.state === 'all' ? true : pick.state === 'some' ? 'mixed' : false }} accessibilityLabel={title} onPress={pick.onPress} hitSlop={6} scale={0.9}
+            style={() => ({ minHeight: s.groupHeadRow.minHeight, justifyContent: 'center', paddingLeft: 10 })}>
+            <Tick c={c} state={pick.state} />
+          </Press>
+        ) : null}
+        <Press accessibilityRole="button" aria-expanded={!folded} accessibilityLabel={title} onPress={onFold} scale={0.99} containerStyle={{ flex: 1 }} style={({ hovered }) => [s.groupHeadRow, hovered && { backgroundColor: c.surface2 }]}>
+          <Text style={s.groupHead} accessibilityRole="header">{title}</Text>
+          <Chevron open={!folded} color={c.foregroundMuted} />
+        </Press>
+      </View>
       <Collapse open={!folded}>{children}</Collapse>
     </View>
   )
@@ -579,7 +602,9 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const [ask, setAsk] = useState<BulkAsk>()
   // The folding list's picked rows, apart from its open ones; the desk keeps its own. Another tab lets go of them.
   const [listPicked, setListPicked] = useState<string[]>([])
-  useEffect(() => setListPicked(was => (was.length === 0 ? was : [])), [state.tab])
+  // Select, or a long press on a row, turns picking on until Done, so a press picks even with nothing picked yet.
+  const [listMode, setListMode] = useState(false)
+  useEffect(() => (setListPicked(was => (was.length === 0 ? was : [])), setListMode(false)), [state.tab])
   // Grant all asks first, over the requests listed when it was pressed.
   const [granting, setGranting] = useState<PermissionRequest[]>()
   const focused = useFillTo()
@@ -970,27 +995,49 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const flashOf = (key: string) => (flash.startsWith(`${key}@`) ? flash : '')
   // The folding list's cards in the order drawn, those in folded groups left out, for Shift's range and the picked rows' bar.
   const listCards: Card[] = []
-  // Picked rows fold: picking is for acting on several at once, not for reading them.
-  const pickRows = (keys: string[]) => {
-    setListPicked(keys)
-    if (keys.some(isOpen)) setState({ ...state, open: state.open.filter(k => !keys.includes(k)) })
+  const picking = listMode || listPicked.length > 0
+  // Picking folds every open row on the list: it is for acting on several at once, not for reading them.
+  const startPicking = () => {
+    const keys = listCards.map(card => card.key)
+    if (state.open.some(k => keys.includes(k))) setState({ ...state, open: state.open.filter(k => !keys.includes(k)) })
   }
-  // Cmd or Ctrl and a press, or a long press, picks a row or lets it go; Shift and a press picks every row from the last one pressed to it.
-  // While rows are picked, a press picks too on a phone, which has no Cmd; elsewhere it lets go and opens the row, as on the desk.
+  const pickRows = (keys: string[]) => {
+    if (!picking) startPicking()
+    setListPicked(keys)
+  }
+  const donePicking = () => (setListPicked([]), setListMode(false))
+  // While picking, a press picks a row or lets it go; so does Cmd or Ctrl and a press at any time. Shift and a press picks every row from the
+  // last one pressed to it. Otherwise a press opens the row.
   const pressRow = (key: string, e: GestureResponderEvent) => {
     const keyboard = e.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
     const keys = listCards.map(card => card.key)
     if (keyboard.shiftKey) return pickRows(rangeOf(keys, keys.includes(anchor.current) ? anchor.current : key, key))
     anchor.current = key
-    if (keyboard.metaKey || keyboard.ctrlKey || (layout.compact && listPicked.length > 0)) return pickRows(toggleKey(listPicked, key))
-    if (listPicked.length > 0) setListPicked([])
+    if (picking || keyboard.metaKey || keyboard.ctrlKey) return pickRows(toggleKey(listPicked, key))
     toggle(key)
+  }
+  const longPressRow = (key: string) => {
+    anchor.current = key
+    setListMode(true)
+    pickRows(toggleKey(listPicked, key))
+  }
+  // A group's tick while picking: all its rows picked or let go at once, unfolding it so they show.
+  const groupPick = (id: string, cards: Card[]): GroupPick | undefined => {
+    if (!picking || cards.length === 0) return undefined
+    const keys = cards.map(card => card.key)
+    return {
+      state: groupState(listPicked, keys),
+      onPress: () => {
+        setListPicked(pickGroup(listPicked, keys))
+        if (state.folded.includes(id)) foldGroup(id)
+      },
+    }
   }
   const row = (card: Card, first: boolean, group: string) => {
     if (!state.folded.includes(group)) listCards.push(card)
     const picked = listPicked.includes(card.key)
     return (
-    <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key) && !picked} picked={picked} onPress={e => pressRow(card.key, e)} onLongPress={() => ((anchor.current = card.key), pickRows(toggleKey(listPicked, card.key)))} label={labelOf(card)}
+    <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key) && !picked} picked={picked} picking={picking} onPress={e => pressRow(card.key, e)} onLongPress={() => longPressRow(card.key)} label={labelOf(card)}
       where={card.where} flag={card.flag} dot={urgent(card)} unread={card.unread} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips} note={card.note} away={card.away ? m.search.hidden : undefined}>
       {card.detail}
     </Row>
@@ -1148,6 +1195,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
             </Press>
           } />
       ) : null}
+      {desk ? null : (
+        <Press accessibilityRole="button" accessibilityLabel={picking ? t('desk.done') : t('desk.select')} onPress={() => (picking ? donePicking() : (startPicking(), setListMode(true)))} scale={0.97}
+          style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: picking ? c.accent : c.border, backgroundColor: picking ? c.accent : hovered ? c.surface1 : 'transparent' })}>
+          {picking ? null : <Icon name="SquareCheck" size={14} color={c.foreground} />}
+          <Text style={{ color: picking ? c.accentForeground : c.foreground, fontSize: 12, fontWeight: '600' }}>{picking ? t('desk.done') : t('desk.select')}</Text>
+        </Press>
+      )}
       <View style={{ flex: 1 }} />
       <Menu c={c} compact={layout.compact} title={m.sort[order]} align="right" open={menu === 'sort'} onClose={closeMenu} select="one" trigger={iconTrigger('sort', m.sort[order], 'ArrowUpDown', order !== 'default', order === 'default' ? undefined : m.sort[order])}
         items={SORTS.filter(sort => sort !== 'size' || state.tab === 'review').map((sort: Sort) => ({ key: sort, label: m.sort[sort], checked: sort === order, onPress: () => setState({ ...state, sort }) }))} />
@@ -1179,7 +1233,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // It waits for my saved searches, as one counted in the band may need me.
   const zero = !results && !buttons.isPending && needsNothing(view, band(view, searches, now)) ? <Text style={[s.empty, { color: c.statusSuccess, paddingTop: 0 }]} accessibilityLiveRegion="polite">{m.empty.zero}</Text> : null
   // Two or more cards picked: a bar over the list's foot with how many, All actions' menu over the review requests among them, and Clear.
-  const pickBar = (count: number, items: InboxItem[], clear: () => void) => count < 2 ? null : (
+  // On the folding list (`done`) it shows while picking, from none picked, and ends picking with Done.
+  const pickBar = (count: number, items: InboxItem[], clear: () => void, done?: boolean) => (done ? !picking : count < 2) ? null : (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center', pointerEvents: 'box-none' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4, paddingLeft: 12, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2 }}>
         <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600', marginRight: 4 }} accessibilityLiveRegion="polite">{t('desk.selected', { count })}</Text>
@@ -1194,9 +1249,9 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
               </Press>
             } />
         ) : null}
-        <Press accessibilityRole="button" accessibilityLabel={t('desk.clear')} onPress={clear} scale={0.95}
-          style={({ hovered }) => ({ alignItems: 'center', justifyContent: 'center', minHeight: target, minWidth: target, borderRadius: 8, backgroundColor: hovered ? c.surface1 : 'transparent' })}>
-          <Icon name="X" size={14} color={c.foregroundMuted} />
+        <Press accessibilityRole="button" accessibilityLabel={done ? t('desk.done') : t('desk.clear')} onPress={clear} scale={0.95}
+          style={({ hovered }) => ({ alignItems: 'center', justifyContent: 'center', minHeight: target, minWidth: target, paddingHorizontal: done ? 10 : 0, borderRadius: 8, backgroundColor: hovered ? c.surface1 : 'transparent' })}>
+          {done ? <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{t('desk.done')}</Text> : <Icon name="X" size={14} color={c.foregroundMuted} />}
         </Press>
       </View>
     </View>
@@ -1380,7 +1435,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
 
   const hiddenKeys = state.tab === 'review' ? review.hidden : state.tab === 'work' ? work.hidden : []
   const group = (id: string, title: string, cards: Card[]) => (
-    <Group key={id} s={s} c={c} folded={state.folded.includes(id)} onFold={() => foldGroup(id)} title={title}>{cards.map((card, n) => row(card, n === 0, id))}</Group>
+    <Group key={id} s={s} c={c} folded={state.folded.includes(id)} onFold={() => foldGroup(id)} pick={groupPick(id, cards)} title={title}>{cards.map((card, n) => row(card, n === 0, id))}</Group>
   )
   // The drawer's search results: All actions over the matching ready requests, then the matches of each tab in a group of their own.
   const found = results && (
@@ -1391,12 +1446,14 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {known && results.review.length + results.mine.length + results.issues.length === 0 ? <Text style={s.empty}>{m.search.empty}</Text> : null}
     </>
   )
+  const permissionCards = view.permissions.map(permissionCard)
+  const postedCards = view.posted.map(postedCard)
   const list = found ?? (state.tab === 'review' ? (
     <>
       {view.permissions.length > 0 ? (
-        <Group s={s} c={c} folded={state.folded.includes('permissions')} onFold={() => foldGroup('permissions')} title={permissionsHead}>{[...view.permissions.map((p, n) => row(permissionCard(p), n === 0, 'permissions')), permissionMenu]}</Group>
+        <Group s={s} c={c} folded={state.folded.includes('permissions')} onFold={() => foldGroup('permissions')} pick={groupPick('permissions', permissionCards)} title={permissionsHead}>{[...permissionCards.map((card, n) => row(card, n === 0, 'permissions')), permissionMenu]}</Group>
       ) : null}
-      <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...view.posted.map((p, n) => row(postedCard(p), n === 0, 'auto')), checkAll] : []}</Group>
+      <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} pick={groupPick('auto', postedCards)} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...postedCards.map((card, n) => row(card, n === 0, 'auto')), checkAll] : []}</Group>
       {group('session', m.sections.session(review.session.length), sorted(review.session).map(reviewCard))}
       {group('direct', m.sections.direct(review.direct.length), sorted(review.direct).map(reviewCard))}
       {group('team', m.sections.team(review.team.length), sorted(review.team).map(reviewCard))}
@@ -1407,11 +1464,15 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     <>
       <Text style={s.heading} accessibilityRole="header">{m.tabs.searches}</Text>
       {searches.length === 0 ? <Text style={s.empty}>{t('browse.noSearches')}</Text> : null}
-      {searches.map(g => (
-        <Group key={g.id} s={s} c={c} folded={state.folded.includes(`searches:${g.id}`)} onFold={() => foldGroup(`searches:${g.id}`)} title={searchHead(g)}>
-          {[...hitsOf(g).map((h, n) => row(hitCard(g, h), n === 0, `searches:${g.id}`)), ...searchNotes(g)]}
-        </Group>
-      ))}
+      {searches.map(g => {
+        const id = `searches:${g.id}`
+        const cards = hitsOf(g).map(h => hitCard(g, h))
+        return (
+          <Group key={g.id} s={s} c={c} folded={state.folded.includes(id)} onFold={() => foldGroup(id)} pick={groupPick(id, cards)} title={searchHead(g)}>
+            {[...cards.map((card, n) => row(card, n === 0, id)), ...searchNotes(g)]}
+          </Group>
+        )
+      })}
       {tooManySearches}
       <Text style={s.heading} accessibilityRole="header">{m.tabs.activity(`${notified.unread}`)}</Text>
       {activityNotes}
@@ -1431,7 +1492,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     </>
   ))
   const picked = listCards.filter(card => listPicked.includes(card.key))
-  const bar = pickBar(picked.length, picked.flatMap(card => (card.item ? [card.item] : [])), () => setListPicked([]))
+  const bar = pickBar(picked.length, picked.flatMap(card => (card.item ? [card.item] : [])), donePicking, true)
   return (
     <View style={s.screen}>
       {head}

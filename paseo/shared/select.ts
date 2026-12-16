@@ -16,3 +16,13 @@ export const rangeOf = (keys: readonly string[], from: string, to: string): stri
 
 // Room under the list's end so a section near it can still be scrolled to the top: what the viewport shows past the rest of the list.
 export const roomBelow = (viewport: number, body: number, sectionTop: number): number => Math.max(0, viewport - (body - sectionTop))
+
+// A group's tick while picking: ticked with all its rows picked, a dash with some, empty with none.
+export const groupState = (picked: readonly string[], keys: readonly string[]): 'all' | 'some' | 'none' => {
+  const n = keys.filter(k => picked.includes(k)).length
+  return n > 0 && n === keys.length ? 'all' : n > 0 ? 'some' : 'none'
+}
+
+// A press on a group's tick: lets go of all its rows when all are picked, else picks the rest of them.
+export const pickGroup = (picked: readonly string[], keys: readonly string[]): string[] =>
+  groupState(picked, keys) === 'all' ? picked.filter(k => !keys.includes(k)) : [...new Set([...picked, ...keys])]
