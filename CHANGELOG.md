@@ -2,6 +2,25 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.44.0 — 2026-12-16
+
+### Added
+
+- Paseo plugin: in the side panel and on a phone, Select in the toolbar or a long press on a row starts picking rows. Open rows fold, each row and group header shows a round tick, and a group's tick picks all its rows at once. A bar over the list's foot counts the picked rows from the first one and runs All actions' menu on the review requests among them; Done ends picking. Cmd or Ctrl and a press, or Shift and a press for a range, pick without Select.
+- Paseo plugin: on the full-screen desk, a section on the left picks all its rows and brings its header to the top of the list. Cmd or Ctrl and a press, Shift and a press, or a drag across rows picks several rows, and the same bar runs All actions' menu on just those.
+- Paseo plugin: the settings screen opens with a Check section that suggests a setting to change when the inbox has seen it hold reviews back: reviews stopped at the turn limit, requests waiting on the daily limit, or repositories whose folder was not found. The panel's gear carries a dot while a suggestion waits.
+
+### Changed
+
+- Paseo plugin: Review with Claude asks for the skills of its own setting, Review with Claude skills (`reviewSkill`, as the mod names it), instead of the skills auto reviews load. Empty, it asks for a plain review.
+- Paseo plugin: on the inbox's own screen, Review with Claude opens a new agent in each pull request's repository folder instead of the home folder. The All actions confirm shows where each group goes, lets you change the folder for that press, can copy the requests instead, and lists each pull request on one line.
+- Paseo plugin: an auto review held to reading is told which of your repositories it can ask for files from (those your inbox has cards from and those Repository folders names), and asks for them before it writes that it could not check something.
+- Paseo plugin: Grant all and Deny all are buttons under the permission requests, instead of a menu the next group drew over.
+
+### Fixed
+
+- Paseo plugin: an auto review no longer raises a permission request in Paseo to submit its review or to ask for more data. Its own two tools are allowed from the start.
+
 ## 0.43.0 — 2026-12-09
 
 ### Added
