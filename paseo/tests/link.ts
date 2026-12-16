@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { openFolder, prOfWorkspace, reviewSignal } from '../shared/link'
+import { byFolder, openFolder, prOfWorkspace, reviewSignal } from '../shared/link'
+import type { Place } from '../shared/sessions'
 import { type GqlMyPr, toMyPrs } from '../shared/tabs'
 import type { MyPr } from '../shared/types'
 import { axesFor } from './my-pr'
@@ -45,4 +46,17 @@ test("an agent for a request with no agent open opens in the card's folder, else
   assert.equal(openFolder(undefined, undefined, '/h'), '/h')
   // Before the inbox is read the home folder is unknown, and nothing is opened.
   assert.equal(openFolder(undefined, undefined, ''), undefined)
+})
+
+test('review requests sent from the screen are grouped by the folder each repository is worked in, those with no known folder last', () => {
+  const places: Record<string, Place> = { 'acme/web': { kind: 'folder', path: '/x/web' }, 'acme/api': { kind: 'folder', path: '/x/api' }, 'acme/ops': { kind: 'unknown' }, 'acme/app': { kind: 'here' } }
+  const card = (repo: string, number: number) => ({ repo, number })
+  const [web1, ops, api, web2, app] = [card('acme/web', 1), card('acme/ops', 2), card('acme/api', 3), card('acme/web', 4), card('acme/app', 5)]
+  assert.deepEqual(byFolder([web1, ops, api, web2, app], repo => places[repo]!), [
+    { path: '/x/web', cards: [web1, web2] },
+    { path: '/x/api', cards: [api] },
+    { cards: [ops, app] },
+  ])
+  assert.deepEqual(byFolder([api], () => ({ kind: 'folder', path: '/x/api/' })), [{ path: '/x/api/', cards: [api] }])
+  assert.deepEqual(byFolder([], () => ({ kind: 'unknown' })), [])
 })
