@@ -386,14 +386,14 @@ function Where({ s, where, flag, dot, unread }: { s: Styles; where: string; flag
 
 // One card: its top line, name and first line always; the rest only while it is open.
 // `away`: a search result I hid or snoozed, marked so above where it is from.
-function Row({ s, c, first, open, onToggle, where, flag, dot, unread, tag, tagColor, strong, name, line, lead, chips, note, away, children, label, flash }: {
-  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; onToggle: () => void; flash: string; where: string; flag?: string; dot?: string; unread?: boolean; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; away?: string; children: ReactNode; label: string
+function Row({ s, c, first, open, picked, onPress, onLongPress, where, flag, dot, unread, tag, tagColor, strong, name, line, lead, chips, note, away, children, label, flash }: {
+  s: Styles; c: PluginTheme['colors']; first: boolean; open: boolean; picked: boolean; onPress: (e: GestureResponderEvent) => void; onLongPress: () => void; flash: string; where: string; flag?: string; dot?: string; unread?: boolean; tag: string; tagColor: string; strong: boolean; name: string; line?: string; lead?: Card['lead']; chips?: Card['chips']; note?: string; away?: string; children: ReactNode; label: string
 }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <View style={s.row(open, first, hovered)}>
+    <View style={s.row(open || picked, first, hovered)}>
       <Flash trigger={flash} color={c.accent} />
-      <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={label} onPress={onToggle} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} scale={0.99}>
+      <Press accessibilityRole="button" aria-expanded={open} accessibilityState={{ selected: picked }} accessibilityLabel={label} onPress={onPress} onLongPress={onLongPress} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} scale={0.99}>
         {away ? <Text style={s.where}>{away}</Text> : null}
         <View style={s.top}>
           <Where s={s} where={where} flag={flag} dot={dot} unread={unread} />
@@ -577,6 +577,9 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const [menu, setMenu] = useState('')
   const closeMenu = () => setMenu('')
   const [ask, setAsk] = useState<BulkAsk>()
+  // The folding list's picked rows, apart from its open ones; the desk keeps its own. Another tab lets go of them.
+  const [listPicked, setListPicked] = useState<string[]>([])
+  useEffect(() => setListPicked(was => (was.length === 0 ? was : [])), [state.tab])
   // Grant all asks first, over the requests listed when it was pressed.
   const [granting, setGranting] = useState<PermissionRequest[]>()
   const focused = useFillTo()
@@ -965,12 +968,34 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const labelOf = (card: Card) => (card.unread ? `${card.label}, ${t('browse.unread')}` : card.label)
   // The flash names a card key and when it was asked for, so the same card can be flashed again.
   const flashOf = (key: string) => (flash.startsWith(`${key}@`) ? flash : '')
-  const row = (card: Card, first: boolean) => (
-    <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key)} onToggle={() => toggle(card.key)} label={labelOf(card)}
+  // The folding list's cards in the order drawn, those in folded groups left out, for Shift's range and the picked rows' bar.
+  const listCards: Card[] = []
+  // Picked rows fold: picking is for acting on several at once, not for reading them.
+  const pickRows = (keys: string[]) => {
+    setListPicked(keys)
+    if (keys.some(isOpen)) setState({ ...state, open: state.open.filter(k => !keys.includes(k)) })
+  }
+  // Cmd or Ctrl and a press, or a long press, picks a row or lets it go; Shift and a press picks every row from the last one pressed to it.
+  // While rows are picked, a press picks too on a phone, which has no Cmd; elsewhere it lets go and opens the row, as on the desk.
+  const pressRow = (key: string, e: GestureResponderEvent) => {
+    const keyboard = e.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+    const keys = listCards.map(card => card.key)
+    if (keyboard.shiftKey) return pickRows(rangeOf(keys, keys.includes(anchor.current) ? anchor.current : key, key))
+    anchor.current = key
+    if (keyboard.metaKey || keyboard.ctrlKey || (layout.compact && listPicked.length > 0)) return pickRows(toggleKey(listPicked, key))
+    if (listPicked.length > 0) setListPicked([])
+    toggle(key)
+  }
+  const row = (card: Card, first: boolean, group: string) => {
+    if (!state.folded.includes(group)) listCards.push(card)
+    const picked = listPicked.includes(card.key)
+    return (
+    <Row key={card.key} s={s} c={c} first={first} flash={flashOf(card.key)} open={isOpen(card.key) && !picked} picked={picked} onPress={e => pressRow(card.key, e)} onLongPress={() => ((anchor.current = card.key), pickRows(toggleKey(listPicked, card.key)))} label={labelOf(card)}
       where={card.where} flag={card.flag} dot={urgent(card)} unread={card.unread} tag={card.tag} tagColor={card.tagColor} strong={card.strong} name={card.name} line={card.line} lead={card.lead} chips={card.chips} note={card.note} away={card.away ? m.search.hidden : undefined}>
       {card.detail}
     </Row>
-  )
+    )
+  }
 
   // Show hidden brings back this tab's cards I hid or snoozed, ending their snoozes; their notes stay.
   const showHidden = (keys: string[]) => (
@@ -1153,6 +1178,29 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // The drawer's ✓ Nothing needs you above the tabs, while no search is typed.
   // It waits for my saved searches, as one counted in the band may need me.
   const zero = !results && !buttons.isPending && needsNothing(view, band(view, searches, now)) ? <Text style={[s.empty, { color: c.statusSuccess, paddingTop: 0 }]} accessibilityLiveRegion="polite">{m.empty.zero}</Text> : null
+  // Two or more cards picked: a bar over the list's foot with how many, All actions' menu over the review requests among them, and Clear.
+  const pickBar = (count: number, items: InboxItem[], clear: () => void) => count < 2 ? null : (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center', pointerEvents: 'box-none' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4, paddingLeft: 12, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2 }}>
+        <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600', marginRight: 4 }} accessibilityLiveRegion="polite">{t('desk.selected', { count })}</Text>
+        {items.length > 0 ? (
+          <Menu c={c} compact={layout.compact} up title={m.buttons.more} open={menu === 'picked'} onClose={closeMenu} items={allItems(items)}
+            trigger={
+              <Press accessibilityRole="button" accessibilityLabel={m.buttons.more} aria-expanded={menu === 'picked'} onPress={() => setMenu(menu === 'picked' ? '' : 'picked')} scale={0.97}
+                style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: menu === 'picked' ? c.surface1 : hovered ? c.surface1 : c.surface2 })}>
+                <Icon name="ListChecks" size={14} color={c.foreground} />
+                <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{m.buttons.more}</Text>
+                <Icon name="ChevronUp" size={12} color={c.foregroundMuted} />
+              </Press>
+            } />
+        ) : null}
+        <Press accessibilityRole="button" accessibilityLabel={t('desk.clear')} onPress={clear} scale={0.95}
+          style={({ hovered }) => ({ alignItems: 'center', justifyContent: 'center', minHeight: target, minWidth: target, borderRadius: 8, backgroundColor: hovered ? c.surface1 : 'transparent' })}>
+          <Icon name="X" size={14} color={c.foregroundMuted} />
+        </Press>
+      </View>
+    </View>
+  )
 
   if (desk) {
     // `title` names the section on the left; `head` is the panel's own group header, count included. A saved search counts GitHub's total, not
@@ -1254,30 +1302,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       if (desk.folded.includes(x.id)) desk.fold(x.id)
     }
     const room = found || !shown.some(x => x.id === desk.section) ? 0 : roomBelow(listBox.view, listBox.body, offsets.current[desk.section] ?? 0)
-    // Two or more cards picked: a bar over the list's foot with how many, All actions' menu over the review requests among them, and Clear.
-    const pickedItems = picked.flatMap(card => (card.item ? [card.item] : []))
-    const pickBar = picked.length >= 2 ? (
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center', pointerEvents: 'box-none' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4, paddingLeft: 12, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2 }}>
-          <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600', marginRight: 4 }} accessibilityLiveRegion="polite">{t('desk.selected', { count: picked.length })}</Text>
-          {pickedItems.length > 0 ? (
-            <Menu c={c} compact={layout.compact} up title={m.buttons.more} open={menu === 'picked'} onClose={closeMenu} items={allItems(pickedItems)}
-              trigger={
-                <Press accessibilityRole="button" accessibilityLabel={m.buttons.more} aria-expanded={menu === 'picked'} onPress={() => setMenu(menu === 'picked' ? '' : 'picked')} scale={0.97}
-                  style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: menu === 'picked' ? c.surface1 : hovered ? c.surface1 : c.surface2 })}>
-                  <Icon name="ListChecks" size={14} color={c.foreground} />
-                  <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{m.buttons.more}</Text>
-                  <Icon name="ChevronUp" size={12} color={c.foregroundMuted} />
-                </Press>
-              } />
-          ) : null}
-          <Press accessibilityRole="button" accessibilityLabel={t('desk.clear')} onPress={() => desk.select([])} scale={0.95}
-            style={({ hovered }) => ({ alignItems: 'center', justifyContent: 'center', minHeight: target, minWidth: target, borderRadius: 8, backgroundColor: hovered ? c.surface1 : 'transparent' })}>
-            <Icon name="X" size={14} color={c.foregroundMuted} />
-          </Press>
-        </View>
-      </View>
-    ) : null
+    const bar = pickBar(picked.length, picked.flatMap(card => (card.item ? [card.item] : [])), () => desk.select([]))
     return (
       <View style={s.screen}>
         {head}
@@ -1327,8 +1352,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
             {buttonWarnings}
             </Appear></View>
             {/* Room for a picked section to reach the top, and for the last rows to clear the bar over them. */}
-            <View style={{ height: Math.max(room, pickBar ? 56 : 0) }} />
-          </ScrollView>{pickBar}</View> : null}
+            <View style={{ height: Math.max(room, bar ? 56 : 0) }} />
+          </ScrollView>{bar}</View> : null}
           {wide || open ? <View style={s.detail}><ScrollView contentContainerStyle={s.detailBody}>
             {open ? (
               <Appear id={open.key}>
@@ -1355,7 +1380,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
 
   const hiddenKeys = state.tab === 'review' ? review.hidden : state.tab === 'work' ? work.hidden : []
   const group = (id: string, title: string, cards: Card[]) => (
-    <Group key={id} s={s} c={c} folded={state.folded.includes(id)} onFold={() => foldGroup(id)} title={title}>{cards.map((card, n) => row(card, n === 0))}</Group>
+    <Group key={id} s={s} c={c} folded={state.folded.includes(id)} onFold={() => foldGroup(id)} title={title}>{cards.map((card, n) => row(card, n === 0, id))}</Group>
   )
   // The drawer's search results: All actions over the matching ready requests, then the matches of each tab in a group of their own.
   const found = results && (
@@ -1366,6 +1391,47 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {known && results.review.length + results.mine.length + results.issues.length === 0 ? <Text style={s.empty}>{m.search.empty}</Text> : null}
     </>
   )
+  const list = found ?? (state.tab === 'review' ? (
+    <>
+      {view.permissions.length > 0 ? (
+        <Group s={s} c={c} folded={state.folded.includes('permissions')} onFold={() => foldGroup('permissions')} title={permissionsHead}>{[...view.permissions.map((p, n) => row(permissionCard(p), n === 0, 'permissions')), permissionMenu]}</Group>
+      ) : null}
+      <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...view.posted.map((p, n) => row(postedCard(p), n === 0, 'auto')), checkAll] : []}</Group>
+      {group('session', m.sections.session(review.session.length), sorted(review.session).map(reviewCard))}
+      {group('direct', m.sections.direct(review.direct.length), sorted(review.direct).map(reviewCard))}
+      {group('team', m.sections.team(review.team.length), sorted(review.team).map(reviewCard))}
+      {group('drafts', m.sections.drafts(review.drafts.length), sorted(review.drafts).map(reviewCard))}
+      {known ? emptyLines : null}
+    </>
+  ) : state.tab === 'browse' ? (
+    <>
+      <Text style={s.heading} accessibilityRole="header">{m.tabs.searches}</Text>
+      {searches.length === 0 ? <Text style={s.empty}>{t('browse.noSearches')}</Text> : null}
+      {searches.map(g => (
+        <Group key={g.id} s={s} c={c} folded={state.folded.includes(`searches:${g.id}`)} onFold={() => foldGroup(`searches:${g.id}`)} title={searchHead(g)}>
+          {[...hitsOf(g).map((h, n) => row(hitCard(g, h), n === 0, `searches:${g.id}`)), ...searchNotes(g)]}
+        </Group>
+      ))}
+      {tooManySearches}
+      <Text style={s.heading} accessibilityRole="header">{m.tabs.activity(`${notified.unread}`)}</Text>
+      {activityNotes}
+      {notified.sections.map(([reason, list]) => group(`activity:${reason}`, `${reasonText(reason)} ${list.length}`, list.map(threadCard)))}
+    </>
+  ) : (
+    <>
+      {/* My PRs, then my issues, each under its heading as the drawer's My work has them. */}
+      <Text style={s.heading} accessibilityRole="header">{m.tabs.mine(known ? atLeast(work.prs.length, view.capped.mine === true) : '')}</Text>
+      {known && work.prs.length === 0 ? <Text style={s.empty}>{m.empty.mine}</Text> : null}
+      {group('pr:session', m.sections.session(work.session.length), sorted(work.session).map(prCard))}
+      {turns.map(({ turn, prs }: { turn: Turn; prs: MyPr[] }) => group(`pr:${turn}`, `${m.myPr.turn[turn]} ${prs.length}`, prs.map(prCard)))}
+      <Text style={s.heading} accessibilityRole="header">{issuesHeading}</Text>
+      {known && work.issues.length + work.references.length === 0 ? <Text style={s.empty}>{m.empty.issues}</Text> : null}
+      {issueGroups.map(({ kind, issues }) => group(`issues:${kind}`, `${m.issueKind[kind]} ${issues.length}`, issues.map(issueCard)))}
+      {group('references', m.sections.references(REFERENCE_DAYS, work.references.length), sorted(work.references).map(issueCard))}
+    </>
+  ))
+  const picked = listCards.filter(card => listPicked.includes(card.key))
+  const bar = pickBar(picked.length, picked.flatMap(card => (card.item ? [card.item] : [])), () => setListPicked([]))
   return (
     <View style={s.screen}>
       {head}
@@ -1377,48 +1443,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {grantAll}
       {toolbar}
       <ScrollView key={found ? 'search' : state.tab}><Appear id={found ? 'search' : state.tab}>
-        {found ?? (state.tab === 'review' ? (
-          <>
-            {view.permissions.length > 0 ? (
-              <Group s={s} c={c} folded={state.folded.includes('permissions')} onFold={() => foldGroup('permissions')} title={permissionsHead}>{[...view.permissions.map((p, n) => row(permissionCard(p), n === 0)), permissionMenu]}</Group>
-            ) : null}
-            <Group s={s} c={c} folded={state.folded.includes('auto')} onFold={() => foldGroup('auto')} title={m.sections.autoDone(view.posted.length)}>{view.posted.length > 0 ? [...view.posted.map((p, n) => row(postedCard(p), n === 0)), checkAll] : []}</Group>
-            {group('session', m.sections.session(review.session.length), sorted(review.session).map(reviewCard))}
-            {group('direct', m.sections.direct(review.direct.length), sorted(review.direct).map(reviewCard))}
-            {group('team', m.sections.team(review.team.length), sorted(review.team).map(reviewCard))}
-            {group('drafts', m.sections.drafts(review.drafts.length), sorted(review.drafts).map(reviewCard))}
-            {known ? emptyLines : null}
-          </>
-        ) : state.tab === 'browse' ? (
-          <>
-            <Text style={s.heading} accessibilityRole="header">{m.tabs.searches}</Text>
-            {searches.length === 0 ? <Text style={s.empty}>{t('browse.noSearches')}</Text> : null}
-            {searches.map(g => (
-              <Group key={g.id} s={s} c={c} folded={state.folded.includes(`searches:${g.id}`)} onFold={() => foldGroup(`searches:${g.id}`)} title={searchHead(g)}>
-                {[...hitsOf(g).map((h, n) => row(hitCard(g, h), n === 0)), ...searchNotes(g)]}
-              </Group>
-            ))}
-            {tooManySearches}
-            <Text style={s.heading} accessibilityRole="header">{m.tabs.activity(`${notified.unread}`)}</Text>
-            {activityNotes}
-            {notified.sections.map(([reason, list]) => group(`activity:${reason}`, `${reasonText(reason)} ${list.length}`, list.map(threadCard)))}
-          </>
-        ) : (
-          <>
-            {/* My PRs, then my issues, each under its heading as the drawer's My work has them. */}
-            <Text style={s.heading} accessibilityRole="header">{m.tabs.mine(known ? atLeast(work.prs.length, view.capped.mine === true) : '')}</Text>
-            {known && work.prs.length === 0 ? <Text style={s.empty}>{m.empty.mine}</Text> : null}
-            {group('pr:session', m.sections.session(work.session.length), sorted(work.session).map(prCard))}
-            {turns.map(({ turn, prs }: { turn: Turn; prs: MyPr[] }) => group(`pr:${turn}`, `${m.myPr.turn[turn]} ${prs.length}`, prs.map(prCard)))}
-            <Text style={s.heading} accessibilityRole="header">{issuesHeading}</Text>
-            {known && work.issues.length + work.references.length === 0 ? <Text style={s.empty}>{m.empty.issues}</Text> : null}
-            {issueGroups.map(({ kind, issues }) => group(`issues:${kind}`, `${m.issueKind[kind]} ${issues.length}`, issues.map(issueCard)))}
-            {group('references', m.sections.references(REFERENCE_DAYS, work.references.length), sorted(work.references).map(issueCard))}
-          </>
-        ))}
+        {list}
         {!found && hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
         {buttonWarnings}
+        {/* Room for the last rows to clear the bar over them. */}
+        {bar ? <View style={{ height: 56 }} /> : null}
       </Appear></ScrollView>
+      {bar}
     </View>
   )
 }
