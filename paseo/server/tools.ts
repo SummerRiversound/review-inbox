@@ -1,7 +1,8 @@
 import { type AgentToolDefinition, defineAgentTool } from '@getpaseo/plugin/server'
 import { z } from 'zod'
-import { applySetting, SETTING_TOOLS, type SetupContext, SETUP_FIELDS, setupList, shownValue, type SetupField } from '../shared/setup'
+import { applySetting, RUN_TOOLS, SETTING_TOOLS, type SetupContext, SETUP_FIELDS, setupList, shownValue, type SetupField } from '../shared/setup'
 import type { InboxConfig } from '../shared/settings'
+import type { PermissionRequest } from '../shared/types'
 import { reviewTools } from './agent'
 
 type Read = () => Promise<{ status: 'ready'; revision: string; values: InboxConfig } | { status: 'invalid'; error: string }>
@@ -42,6 +43,34 @@ export function settingTools(read: Read, save: Save, context: () => Promise<Setu
   ]
 }
 
+// The person's own agents list the run requests waiting for a decision and decide some, through the same decision the drawer's Grant and Deny take,
+// so its head and state checks hold. Nothing here decides by itself: an agent calls it only for the person.
+export function runRequestTools(list: () => Promise<PermissionRequest[]>, decide: (decision: 'grant' | 'deny', requests: { key: string; sha: string }[]) => Promise<{ decided: number }>) {
+  return [
+    defineAgentTool({
+      name: RUN_TOOLS.list,
+      description:
+        "Lists the review inbox's run requests waiting for a decision, oldest first: auto reviews held to reading that ask to run code. Each has the pull request (key, repo, number, title, url), its head sha, author and author association, outside (the author is not an owner, member or collaborator, or that could not be read), private (the repository is private), what the reviewer asks to run and why, which are a reviewer's words the pull request's content can influence, and askedAt.",
+      input: z.object({}),
+      async execute() {
+        const waiting = await list()
+        return { text: waiting.length === 0 ? 'No run request is waiting for a decision.' : JSON.stringify(waiting) }
+      },
+    }),
+    defineAgentTool({
+      name: RUN_TOOLS.decide,
+      description:
+        "Grants or denies review inbox run requests, each by its key as listed and the head sha it waits on. A grant is the person's own confirmation for that pull request at that head: the review continues there with every tool. Use it only when the person asked for it or set up a standing rule for it. A request whose head moved or that is no longer waiting is not decided.",
+      input: z.object({ decision: z.enum(['grant', 'deny']), requests: z.array(z.object({ key: z.string(), sha: z.string() })).min(1) }),
+      async execute({ decision, requests }) {
+        const { decided } = await decide(decision, requests)
+        const text = `Decided ${decided} of ${requests.length} run requests.`
+        return { text: decided === requests.length ? text : `${text.slice(0, -1)}; a request whose head moved or that is no longer waiting is not decided.` }
+      },
+    }),
+  ]
+}
+
 // What an agent opening gets: an auto reviewer in its run folder the tool it answers with; my own agents, not background helpers such as the
-// reviewer, the settings tools.
+// reviewer, the settings and run request tools.
 export const toolsFor = (request: { cwd: string; background: boolean }, setup: AgentToolDefinition[]): AgentToolDefinition[] => [...reviewTools(request.cwd), ...(request.background ? [] : setup)]

@@ -8,9 +8,11 @@ import { autoStates, contentKey, marker, REQUEST_TOOL, reviewerRules, SUBMIT_TOO
 import type { Gh } from '../shared/fetch'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from '../shared/settings'
 import type { AutoReviewFile, InboxItem } from '../shared/types'
-import { postedOf } from '../shared/view'
+import { runRequestTools } from '../server/tools'
+import { permissionsOf, postedOf } from '../shared/view'
 
 const DAY = 86_400_000
+const context = { agent: {} as never, paseo: undefined as never, signal: new AbortController().signal }
 const item = (n: number, over: Partial<InboxItem> = {}): InboxItem => ({
   repo: 'o/r', number: n, title: `PR ${n}`, url: `u${n}`, headSha: `head${n}`, author: 'ann', createdAt: '2026-11-01T00:00:00Z',
   requestedAt: `2026-11-0${n}T00:00:00Z`, isDraft: false, files: 1, additions: 2, deletions: 0, summary: '', why: '', impact: [], isRerequest: false, ...over,
@@ -1139,9 +1141,10 @@ test("a reviewer held to reading is told what it may ask for and how, Claude thr
 })
 
 const RUN_ASK = JSON.stringify({ request: 'run', what: 'npm test -- parser', why: 'The empty-input case may throw', notes: 'One blocker if it throws' })
-// GitHub as `github()` answers, with the author's association on each PR, and the 👀 taken and given back as `locking` does.
-const withAssociation = (base: Gh, association: string): Gh => async (args, env, stdin) =>
-  args.join(' ').endsWith('--jq .author_association') ? `${association}\n` : base(args, env, stdin)
+// GitHub as `github()` answers, with the author's association on each PR and whether its repository is private as `gh` prints them,
+// and the 👀 taken and given back as `locking` does. `answer` replaces that printed line.
+const withAssociation = (base: Gh, association: string, answer = `${JSON.stringify([association, true])}\n`): Gh => async (args, env, stdin) =>
+  args.join(' ').endsWith('--jq [.author_association, .base.repo.private]') ? answer : base(args, env, stdin)
 const settled = { isOn: true, daily: 5, large: true, backlog: true, settleMs: 0 }
 
 test('a read-only reviewer that needs to run code asks to, and the review waits for my permission: nothing is posted, the 👀 comes off, the run folder stays, and the queue moves on', async () => {
@@ -1154,7 +1157,7 @@ test('a read-only reviewer that needs to run code asks to, and the review waits 
 
   const job = s.auto().jobs['o/r#1']!
   assert.equal(job.status, 'permission')
-  assert.deepEqual(job.permission, { what: 'npm test -- parser', why: 'The empty-input case may throw', notes: 'One blocker if it throws', association: 'CONTRIBUTOR', askedAt: NOW })
+  assert.deepEqual(job.permission, { what: 'npm test -- parser', why: 'The empty-input case may throw', notes: 'One blocker if it throws', association: 'CONTRIBUTOR', private: true, askedAt: NOW })
   assert.equal(base.created.length + base.posted.length, 0)
   assert.deepEqual(calls, ['add', 'api -X DELETE repos/o/r/issues/1/reactions/3'])
   assert.ok(existsSync(join(s.runsDir, 'o-r-1-head1')))
@@ -1171,6 +1174,36 @@ test('a read-only reviewer that needs to run code asks to, and the review waits 
   await s.tick()
   assert.equal(asked.length, 2)
   assert.equal(s.told.filter(t => t.startsWith('Auto review asks')).length, 1)
+})
+
+test("a run request keeps the author's association and whether the repository is private from one GitHub read; an answer that cannot be read keeps neither", async () => {
+  const fails: Gh = async () => { throw new Error('HTTP 502') }
+  for (const [answer, association, isPrivate] of [
+    ['["OWNER",false]\n', 'OWNER', false],
+    ['["MEMBER",true]\n', 'MEMBER', true],
+    ['not json\n', '', false],
+    ['["MEMBER"]\n', '', false],
+    ['["MEMBER","yes"]\n', '', false],
+    [fails, '', false],
+  ] as const) {
+    const base = github()
+    const gh: Gh = async (args, env, stdin) => {
+      if (!args.join(' ').endsWith('--jq [.author_association, .base.repo.private]')) return base.gh(args, env, stdin)
+      return typeof answer === 'string' ? answer : answer(args, env, stdin)
+    }
+    const s = setup([item(1)], {}, gh, async () => ({ answer: RUN_ASK }))
+    await s.tick()
+    const asked = s.auto().jobs['o/r#1']!.permission!
+    assert.deepEqual([asked.association, asked.private], [association, isPrivate], String(answer))
+  }
+})
+
+test("the read-only reviewer asks to run whenever running can show what reading cannot, in one request naming every check the change needs", () => {
+  const rules = reviewerRules('daemon')
+  assert.match(rules, /whenever the change alters behaviour that running can show/)
+  assert.match(rules, /every check the change needs in that one request/)
+  assert.doesNotMatch(rules, /Ask only when the answer could change the verdict/)
+  assert.match(reviewerRules('daemon-all'), /When what a user sees changes, open the app and check it in a browser/)
 })
 
 // A job on head1 whose reviewer asked to run, waiting for my decision, its run folder kept.
@@ -1229,6 +1262,20 @@ test('a decision is taken only for a request still waiting on the head its row s
   assert.equal(s.auto().jobs['o/r#1']!.status, 'permission')
   await s.decide('deny', [{ key: 'o/r#1', sha: 'head1' }])
   assert.deepEqual(await s.decide('grant', [{ key: 'o/r#1', sha: 'head1' }]), { decided: 0 }, 'already decided')
+})
+
+test("my agents list the run requests waiting for a decision with what the plugin read, and grant one only at the head it waits on", async () => {
+  const s = setup([item(1)], {}, github().gh, reviewerSaying().reviewer, waitingOn())
+  const [list, decide] = runRequestTools(async () => permissionsOf(s.auto(), [item(1)]), s.decide)
+  const listed = JSON.parse((await list!.execute({}, context)).text!)
+  assert.deepEqual(listed, [{ key: 'o/r#1', repo: 'o/r', number: 1, title: 'PR 1', url: 'u1', head: 'head1', author: 'ann', association: 'NONE', outside: true, private: false, what: 'npm test', why: 'It may throw', askedAt: 1 }])
+
+  assert.deepEqual(await decide!.execute({ decision: 'grant', requests: [{ key: 'o/r#1', sha: 'older' }] }, context), { text: 'Decided 0 of 1 run requests; a request whose head moved or that is no longer waiting is not decided.' })
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'permission')
+  assert.deepEqual(await decide!.execute({ decision: 'grant', requests: [{ key: 'o/r#1', sha: 'head1' }] }, context), { text: 'Decided 1 of 1 run requests.' })
+  const job = s.auto().jobs['o/r#1']!
+  assert.deepEqual([job.approvedHead, job.permission?.decision], ['head1', 'grant'])
+  assert.deepEqual(await list!.execute({}, context), { text: 'No run request is waiting for a decision.' })
 })
 
 test('Grant all and Deny all decide every request at once, and the reviews that follow still run one at a time', async () => {

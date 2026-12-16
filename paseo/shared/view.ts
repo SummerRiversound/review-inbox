@@ -42,7 +42,7 @@ export function permissionsOf(file: AutoReviewFile | undefined, items: InboxItem
       const asked = job.status === 'permission' ? job.permission : undefined
       if (!item || !asked) return []
       const { what, why, association, askedAt } = asked
-      return [{ key, repo: item.repo, number: item.number, title: item.title, url: item.url, head: job.headSha, author: item.author, outside: !TEAM.includes(association), what, why, askedAt }]
+      return [{ key, repo: item.repo, number: item.number, title: item.title, url: item.url, head: job.headSha, author: item.author, association, outside: !TEAM.includes(association), private: asked.private === true, what, why, askedAt }]
     })
     .sort((a, b) => a.askedAt - b.askedAt)
 }

@@ -4,6 +4,8 @@ import { type InboxConfig, inboxSettings, skillNames } from './settings'
 
 // The drawer's two settings tools, as the person's agents get them in Paseo, and as the setup request names them.
 export const SETTING_TOOLS = { list: 'auto_review_settings', set: 'set_auto_review_setting' } as const
+// The two run request tools the person's agents get beside them.
+export const RUN_TOOLS = { list: 'auto_review_run_requests', decide: 'decide_auto_review_run' } as const
 
 // What the tools know beyond the settings: the models the daemon offers now, the skills installed for Claude and a line on the inbox,
 // each undefined when it could not be read.

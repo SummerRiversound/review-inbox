@@ -474,10 +474,10 @@ export function createAutoReview(deps: ReviewDeps) {
       if (!isManual) await edit(config, file => ({ ...file, day: new Date(deps.now()).toDateString(), started: startedToday(file, deps.now()) + 1 }))
       // A run request ends the run: nothing goes to GitHub, the 👀 comes off, and the job waits for my decision with the author's standing.
       const toWait = async (asked: RunRequest): Promise<Outcome> => {
-        const association = (await deps.gh(['api', `repos/${item.repo}/pulls/${item.number}`, '--jq', '.author_association'], env).catch(() => '')).trim()
+        const standing = await deps.gh(['api', `repos/${item.repo}/pulls/${item.number}`, '--jq', '[.author_association, .base.repo.private]'], env).catch(() => '')
         signal.throwIfAborted()
         waits = true
-        return { status: 'permission', permission: { ...asked, association, askedAt: deps.now() }, ...(held.checkout ? { checkout: held.checkout } : {}) }
+        return { status: 'permission', permission: { ...asked, ...authorStanding(standing), askedAt: deps.now() }, ...(held.checkout ? { checkout: held.checkout } : {}) }
       }
       const task = [reviewerPrompt(item, facts), permission && decided ? decisionPrompt(permission, decided) : ''].filter(Boolean).join('\n')
       const draft = await ask(task, `Auto review ${item.repo} #${item.number}`)
@@ -698,4 +698,13 @@ export function createAutoReview(deps: ReviewDeps) {
     await edit(config, ({ posted, ...file }) => (file.postedFrom === undefined ? { ...file, postedFrom: deps.now() } : undefined))
   }
   return { tick, act, decide, switched, setup, check, startDone }
+}
+
+// gh's answer to `[.author_association, .base.repo.private]`, such as `["OWNER",false]`; anything else reads as off the team in a public repository.
+export function authorStanding(text: string): { association: string; private: boolean } {
+  try {
+    const read: unknown = JSON.parse(text)
+    if (Array.isArray(read) && read.length === 2 && typeof read[0] === 'string' && typeof read[1] === 'boolean') return { association: read[0], private: read[1] }
+  } catch {}
+  return { association: '', private: false }
 }

@@ -115,6 +115,9 @@ test('run requests are listed oldest first with facts the plugin read, only whil
   }
   const list = permissionsOf(file, [item(1), item(2, { author: 'stranger' }), item(3), item(4), item(5)])
   assert.deepEqual(list.map(p => [p.number, p.author, p.head, p.outside]), [[2, 'stranger', 'h2', true], [1, 'ann', 'h1', false], [4, 'ann', 'h4', true]])
-  assert.deepEqual(Object.keys(list[0]!).sort(), ['askedAt', 'author', 'head', 'key', 'number', 'outside', 'repo', 'title', 'url', 'what', 'why'])
+  assert.deepEqual(Object.keys(list[0]!).sort(), ['askedAt', 'association', 'author', 'head', 'key', 'number', 'outside', 'private', 'repo', 'title', 'url', 'what', 'why'])
+  // Read where the repository is private; a request stored before that was kept reads as public.
+  assert.deepEqual(permissionsOf({ jobs: { 'o/r#1': { ...file.jobs['o/r#1'], permission: { ...asked(2, 'MEMBER'), private: true } } } }, [item(1)]).map(p => p.private), [true])
+  assert.equal(list[0]!.private, false)
   assert.deepEqual(autoLine({ kind: 'permission' }, MESSAGES.en, 0, MESSAGES.en.auto.severities), { text: 'Waiting for your permission to run code', tone: 'warning' })
 })
