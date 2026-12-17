@@ -40,7 +40,7 @@ Bandeja de revisiones muestra los pull requests de GitHub que esperan tu revisi�
 | Ajuste | Valor predeterminado |
 | --- | --- |
 | Ámbito de búsqueda y Alcance de revisión | Vacíos: calificadores de búsqueda de GitHub como `org:my-org`, `-label:wip` |
-| Revisión automática | Desactivada; debajo están Revisiones al día, la espera tras el último commit, el modelo del revisor, las skills y tus indicaciones |
+| Revisión automática | Desactivada; debajo están Revisiones al día, la espera tras el último commit, el límite de tiempo de una revisión, el modelo del revisor, las skills y tus indicaciones |
 | En qué se convierte una revisión terminada | Se deja pendiente (Mi revisión pendiente); o se publica como comentario o con su veredicto |
 | Herramientas de una revisión que inicias | Solo lectura; o Todas las herramientas |
 | Acciones directas en GitHub | Desactivadas |

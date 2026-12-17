@@ -346,6 +346,7 @@ export const ja: Messages = {
     unreadable: 'レビュアーの回答を読み取れませんでした',
     turnLimit: (turns: number) => `レビュアーが回答する前に ${turns} ターンを使い切りました。/config の autoReviewMaxTurns で増やせます`,
     turnLimitSettings: (turns: number) => `レビュアーが回答する前に ${turns} ターンを使い切りました。自動レビュー設定のターン数で増やせます`,
+    timeLimitSettings: (minutes: number) => `レビュアーが ${minutes} 分以内に回答しませんでした。自動レビュー設定の制限時間で増やせます`,
     carried: (sha: string) => `${sha} から移動、内容は同じ`,
     stale: (sha: string) => `${sha} の保留中レビュー以降に新しいコミットあり: 今投稿すると消えたコードのレビューになる`,
     refine: "セッションで仕上げる",

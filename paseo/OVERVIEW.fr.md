@@ -40,7 +40,7 @@ La boîte de réception des revues affiche à côté de vos agents dans Paseo le
 | Réglage | Par défaut |
 | --- | --- |
 | Portée de la recherche et portée des revues | Vide : des filtres de recherche GitHub comme `org:my-org`, `-label:wip` |
-| Revue automatique | Désactivée ; les revues par jour, l'attente après le dernier commit, le modèle du relecteur, les skills et vos consignes s'y trouvent |
+| Revue automatique | Désactivée ; les revues par jour, l'attente après le dernier commit, la limite de temps d'une revue, le modèle du relecteur, les skills et vos consignes s'y trouvent |
 | Ce que devient une revue terminée | Laissée en attente ; ou publiée en commentaire, ou avec son verdict |
 | Outils d'une revue que vous lancez | Lecture seule ; ou Tous les outils |
 | Actions GitHub directes | Désactivées |

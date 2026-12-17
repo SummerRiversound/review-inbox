@@ -21,7 +21,7 @@ import {
   type GhReview,
   isLockPath,
   jsonLines,
-  LOCK_MS,
+  lockMs,
   lockArgs,
   lockPath,
   MAX_ATTEMPTS,
@@ -66,7 +66,7 @@ import { type Exec, prepareEnv, withFindings } from './env'
 import { answerReads, parseReadRequest, parseRunRequest } from './requests'
 
 // One review run handed to an agent: its answer, the last message of its turn, or why there is none.
-// `check` says why an answer cannot stand, so the reviewer can correct it before its turn ends; `outOfTurns` says the turn limit stopped it.
+// `check` says why an answer cannot stand, so the reviewer can correct it before its turn ends; `outOfTurns` and `outOfTime` say which limit stopped it.
 export type Reviewer = (run: {
   folder: string
   system: string
@@ -79,12 +79,13 @@ export type Reviewer = (run: {
   // With every tool, start in the mode that asks nothing.
   skipApprovals: boolean
   maxTurns: number
+  maxMinutes: number
   check: (answer: AutoResult) => string | undefined
   // Called with each answer the reviewer ends a turn on: a follow-up to send the same reviewer, which goes on, or undefined when that answer stands.
   followUp: (answer: string) => Promise<string | undefined>
   // Aborted when the PR got new commits, closed or stopped asking for me: the reviewer stops and gives no answer.
   signal: AbortSignal
-}) => Promise<{ answer: string } | { error: string; outOfTurns?: true }>
+}) => Promise<{ answer: string } | { error: string; outOfTurns?: true; outOfTime?: true }>
 
 export type ReviewDeps = {
   gh: Gh
@@ -248,11 +249,11 @@ export function createAutoReview(deps: ReviewDeps) {
     await rm(folder, { recursive: true, force: true })
   }
 
-  // My 👀 on the PR, added now or taken over from a machine that stopped an hour ago; no path when the repository takes no reactions, and the run goes ahead.
-  const takeLock = async (item: InboxItem, env: Record<string, string>): Promise<{ path?: string } | { elsewhere: number }> => {
+  // My 👀 on the PR, added now or taken over from a machine that stopped mid-review; no path when the repository takes no reactions, and the run goes ahead.
+  const takeLock = async (item: InboxItem, maxMinutes: number, env: Record<string, string>): Promise<{ path?: string } | { elsewhere: number }> => {
     const add = async () => readLock(await deps.gh(lockArgs(item), env).catch(() => ''))
     let lock = await add()
-    if (lock && !lock.isNew && deps.now() - lock.createdAt > LOCK_MS) {
+    if (lock && !lock.isNew && deps.now() - lock.createdAt > lockMs(maxMinutes)) {
       // shortcut: two machines taking over the same stale 👀 at once both review; it needs a machine to stop mid-review first
       await deps.gh(['api', '-X', 'DELETE', lockPath(item, lock.id)], env).catch(() => undefined)
       lock = await add()
@@ -334,7 +335,7 @@ export function createAutoReview(deps: ReviewDeps) {
     } else if (before) return { status: 'done', ...(before.kind === 'pending' ? { reviewId: before.id } : {}) }
 
     // Another machine of mine, or the mod, reviews it: looked at again in a few minutes, uncounted.
-    const lock = await takeLock(item, env)
+    const lock = await takeLock(item, config.maxMinutes, env)
     if ('elsewhere' in lock) return { status: undefined, elsewhere: { since: lock.elsewhere, until: deps.now() + ELSEWHERE_MS } }
     const folder = join(deps.runsDir, runName(key, head))
     // The folder a run request left, read as it is; one that is gone is filled again.
@@ -488,11 +489,12 @@ export function createAutoReview(deps: ReviewDeps) {
           tools: config.tools,
           skipApprovals: config.skipApprovals,
           maxTurns: config.maxTurns,
+          maxMinutes: config.maxMinutes,
           check,
           followUp,
           signal,
         })
-        if ('error' in out) throw out.outOfTurns ? new OutOfTurns(out.error) : new Error(out.error)
+        if ('error' in out) throw out.outOfTurns ? new OutOfTurns(out.error) : new Error(out.outOfTime ? m.auto.timeLimitSettings(config.maxMinutes) : out.error)
         const runAsk = mayAskRun ? parseRunRequest(out.answer) : undefined
         if (runAsk) return { run: runAsk }
         const answer = parseReview(out.answer)

@@ -670,7 +670,7 @@ test('a review that starts puts my 👀 on the PR, kept on its job while it runs
   }
 })
 
-test("another machine's 👀 from within the hour leaves the PR to it: no review here, the card says it runs there, and it is looked at again after five minutes", async () => {
+test("another machine's 👀 that may still be reviewing leaves the PR to it: no review here, the card says it runs there, and it is looked at again after five minutes", async () => {
   const calls: string[] = []
   const { reviewer, runs } = reviewerSaying()
   const s = setup([item(1)], {}, locking(github().gh, [{ status: 200, id: 3, at: NOW - 10 * 60_000 }, { status: 201, id: 4, at: NOW }], calls), reviewer)
@@ -689,13 +689,36 @@ test("another machine's 👀 from within the hour leaves the PR to it: no review
   assert.equal(s.auto().jobs['o/r#1']!.elsewhere, undefined)
 })
 
-test('a 👀 older than the hour, left by a machine that stopped mid-review, is taken over and the review runs here', async () => {
+test('a 👀 older than any review may take, left by a machine that stopped mid-review, is taken over and the review runs here', async () => {
   const calls: string[] = []
   const { reviewer, runs } = reviewerSaying()
-  const s = setup([item(1)], {}, locking(github().gh, [{ status: 200, id: 3, at: NOW - 2 * 60 * 60_000 }, { status: 201, id: 4, at: NOW }], calls), reviewer)
+  const s = setup([item(1)], {}, locking(github().gh, [{ status: 200, id: 3, at: NOW - 3 * 60 * 60_000 }, { status: 201, id: 4, at: NOW }], calls), reviewer)
   await s.tick()
   assert.equal(runs.length, 1)
   assert.deepEqual(calls, ['add', 'api -X DELETE repos/o/r/issues/1/reactions/3', 'add', 'api -X DELETE repos/o/r/issues/1/reactions/4'])
+})
+
+test("another machine's 👀 stands for as long as a review may take under the time limit: the draft and its check, and the time around them", async () => {
+  const at = async (maxMinutes: number, minutesAgo: number) => {
+    const { reviewer, runs } = reviewerSaying()
+    const s = setup([item(1)], { maxMinutes }, locking(github().gh, [{ status: 200, id: 3, at: NOW - minutesAgo * 60_000 }, { status: 201, id: 4, at: NOW }], []), reviewer)
+    await s.tick()
+    return runs.length
+  }
+  assert.deepEqual([await at(30, 60), await at(30, 100)], [0, 1])
+  assert.deepEqual([await at(120, 240), await at(120, 280)], [0, 1])
+})
+
+test('the time limit of the settings goes to the reviewer; one that runs out is tried once more, then its card says which setting allows more', async () => {
+  const seen: number[] = []
+  const reviewer: Reviewer = async run => (seen.push(run.maxMinutes), { error: 'the reviewer ran out of time', outOfTime: true })
+  const s = setup([item(1)], { maxMinutes: 90 }, github().gh, reviewer)
+  await s.tick()
+  const error = 'the reviewer did not answer within 90 minutes; Time limit in the auto review settings allows more'
+  assert.deepEqual([s.auto().jobs['o/r#1']!.status, s.auto().jobs['o/r#1']!.error], [undefined, error])
+  await s.tick()
+  assert.deepEqual([s.auto().jobs['o/r#1']!.status, s.auto().jobs['o/r#1']!.error], ['failed', error])
+  assert.deepEqual(seen, [90, 90])
 })
 
 test('a run the daemon left when it stopped has its 👀 and worktree taken off before the review starts again', async () => {
@@ -764,7 +787,7 @@ test('a carry GitHub refuses puts my pending review back on its commit, and the 
 
 test('with the repository folder known, the reviewer reads a detached worktree at the head inside its run folder, removed when the run ends either way', async () => {
   const repo = mkdtempSync(join(tmpdir(), 'review-inbox-repo-'))
-  for (const [tools, answer] of [['read', { answer: ANSWER }], ['all', { error: 'the review took longer than 30 minutes' }]] as const) {
+  for (const [tools, answer] of [['read', { answer: ANSWER }], ['all', { error: 'the reviewer ran out of time' }]] as const) {
     const calls: string[] = []
     const git = async (cwd: string, args: string[]) => {
       calls.push([cwd === repo ? 'repo' : cwd, ...args].join(' '))

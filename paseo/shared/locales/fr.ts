@@ -349,6 +349,7 @@ export const fr: Messages = {
     unreadable: "la réponse du relecteur n'a pas pu être lue",
     turnLimit: (turns: number) => `le relecteur a épuisé ses ${turns} tours avant de répondre ; autoReviewMaxTurns dans /config en permet plus`,
     turnLimitSettings: (turns: number) => `le relecteur a épuisé ses ${turns} tours avant de répondre ; Tours dans les réglages de la revue automatique en permet plus`,
+    timeLimitSettings: (minutes: number) => `le relecteur n'a pas répondu en ${minutes} minutes ; Limite de temps dans les réglages de la revue automatique en permet plus`,
     carried: (sha: string) => `Reprise de ${sha}, même contenu`,
     stale: (sha: string) => `Nouveaux commits depuis votre revue en attente sur ${sha} : la publier relirait du code disparu`,
     refine: "Affiner en session",

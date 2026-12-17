@@ -40,6 +40,7 @@ test("the set tool changes one setting to one of its choices, as the settings sc
   assert.equal(set('large', 'off').large, false)
   assert.equal(set('post', 'verdict').post, 'verdict')
   assert.equal(set('maxTurns', '80').maxTurns, 80)
+  assert.equal(set('maxMinutes', '120').maxMinutes, 120)
   assert.equal(set('tools', 'all').tools, 'all')
   assert.equal(set('daily', '10').daily, 10)
   assert.equal(set('daily', 'unlimited').daily, null)
@@ -64,6 +65,7 @@ test('the set tool refuses a setting or a value the list does not have', () => {
   assert.match(refused('scope', 'org:x'), /no auto review setting is called scope/)
   assert.equal(refused('verify', 'yes'), 'verify takes on | off')
   assert.equal(refused('maxTurns', '50'), 'maxTurns takes 40 | 60 | 80 | 120')
+  assert.equal(refused('maxMinutes', '45'), 'maxMinutes takes 30 | 60 | 90 | 120')
   assert.equal(refused('post', 'approve'), 'post takes pending | comment | verdict')
   assert.equal(refused('daily', '7'), 'daily takes 3 | 5 | 10 | 20 | unlimited')
   assert.equal(refused('daily', ''), 'daily takes 3 | 5 | 10 | 20 | unlimited')
@@ -72,8 +74,8 @@ test('the set tool refuses a setting or a value the list does not have', () => {
 })
 
 test('a stored value the settings do not offer reads as its default, so the settings never fail to load', () => {
-  const read = inboxSettings.schema.parse({ refreshMinutes: 7, maxTurns: 50, daily: 2, settleMinutes: 45, reviewer: 'no-slash', language: 'xx' })
-  assert.deepEqual([read.refreshMinutes, read.maxTurns, read.daily, read.settleMinutes, read.reviewer, read.language], [10, 40, 5, 30, 'auto', 'auto'])
+  const read = inboxSettings.schema.parse({ refreshMinutes: 7, maxTurns: 50, maxMinutes: 45, daily: 2, settleMinutes: 45, reviewer: 'no-slash', language: 'xx' })
+  assert.deepEqual([read.refreshMinutes, read.maxTurns, read.maxMinutes, read.daily, read.settleMinutes, read.reviewer, read.language], [10, 40, 60, 5, 30, 'auto', 'auto'])
   const kept = inboxSettings.schema.parse({ refreshMinutes: 60, maxTurns: 120, daily: null, settleMinutes: 0, reviewer: 'codex/gpt-5.5', language: 'ko' })
   assert.deepEqual([kept.refreshMinutes, kept.maxTurns, kept.daily, kept.settleMinutes, kept.reviewer, kept.language], [60, 120, null, 0, 'codex/gpt-5.5', 'ko'])
 })

@@ -6,6 +6,7 @@ import { AUTO } from './models'
 // The drawer's fixed choices. A stored value that is not one of them reads as the default, as the drawer's /config only offers these.
 export const REFRESH_CHOICES = [5, 10, 15, 30, 60] as const
 export const TURN_CHOICES = [40, 60, 80, 120] as const
+export const TIME_CHOICES = [30, 60, 90, 120] as const
 // null has no limit, the drawer's `unlimited`.
 export const DAILY_CHOICES = [3, 5, 10, 20, null] as const
 export const SETTLE_CHOICES = [0, 10, 30, 60, 120] as const
@@ -65,6 +66,8 @@ export const inboxSettings = defineSettings({
     backlog: z.boolean().default(true),
     // The mod's autoReviewMaxTurns: the turns the reviewer may take before it must answer.
     maxTurns: oneOf<number>(TURN_CHOICES, 40),
+    // Minutes a reviewer may take before its review is given up on; a second reviewer that checks the draft gets as many again.
+    maxMinutes: oneOf<number>(TIME_CHOICES, 60),
     // The mod's autoReviewTools: read holds the reviewer to the run folder's files; all starts it with the person's own setup for a review
     // started from the card for its head. A review that starts by itself always reads only. A stored always, every tool for every review,
     // which earlier releases offered, reads as all: the nearest choice left, never one that quietly takes away what I chose.

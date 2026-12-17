@@ -40,7 +40,7 @@ Der Review-Posteingang zeigt die GitHub-Pull-Requests, die auf dein Review warte
 | Einstellung | Standard |
 | --- | --- |
 | Suchbereich und Review-Bereich | Leer: GitHub-Suchfilter wie `org:my-org`, `-label:wip` |
-| Auto-Review | Aus; Reviews pro Tag, Wartezeit nach dem letzten Commit, Modell des Reviewers, Skills und deine Hinweise stehen darunter |
+| Auto-Review | Aus; Reviews pro Tag, Wartezeit nach dem letzten Commit, Zeitlimit für ein Review, Modell des Reviewers, Skills und deine Hinweise stehen darunter |
 | Was aus einem fertigen Review wird | Bleibt ausstehend; oder als Kommentar veröffentlicht, oder mit seinem Urteil |
 | Werkzeuge für ein von dir gestartetes Review | Nur lesen; oder Alle Werkzeuge |
 | Direkte GitHub-Aktionen | Aus |

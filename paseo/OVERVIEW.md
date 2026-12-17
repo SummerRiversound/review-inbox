@@ -40,7 +40,7 @@ Review Inbox shows the GitHub pull requests waiting for your review, each with a
 | Setting | Default |
 | --- | --- |
 | Search scope and review scope | Empty: GitHub search qualifiers such as `org:my-org`, `-label:wip` |
-| Auto review | Off; reviews a day, wait after the last commit, reviewer model, skills and your instructions are under it |
+| Auto review | Off; reviews a day, wait after the last commit, time limit for a review, reviewer model, skills and your instructions are under it |
 | What a finished review becomes | Left pending; or posted as a comment, or with its verdict |
 | Tools for a review you start | Read only; or All tools |
 | Direct GitHub actions | Off |
