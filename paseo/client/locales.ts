@@ -26,6 +26,8 @@ export const en = {
     selected: '{{count}} selected',
     select: 'Select',
     done: 'Done',
+    copy: 'Copy',
+    copied: 'Copied {{count}} items with their links',
     clear: 'Clear selection',
   },
   link: {
@@ -157,6 +159,8 @@ export const ko: PluginWords = {
     selected: '{{count}}개 선택됨',
     select: '선택',
     done: '완료',
+    copy: '복사',
+    copied: '{{count}}개의 제목과 링크를 복사했어요',
     clear: '선택 해제',
   },
   link: {
@@ -280,7 +284,7 @@ export const ja: PluginWords = {
   ghMissing: 'Paseo を実行しているマシンに GitHub CLI (gh) がありません。cli.github.com からインストールし、gh auth login でサインインしてください。',
   github: 'GitHub で開く',
   status: { off: '自動レビューはオフ', on: '自動レビュー オン', today: '今日 {{count}}/{{limit}} 件', todayAll: '今日 {{count}} 件', reviewing: '{{target}} をレビュー中', waiting: '{{count}} 件待ち', noLimit: '上限なし', minutes: '{{count}} 分', yes: 'オン', no: 'オフ', none: 'なし', openSettings: '設定を開く', details: '自動レビューの詳細' },
-  desk: { session: 'セッションで作業中', direct: '直接リクエスト', team: 'チームへのリクエスト', drafts: 'ドラフト', references: '他の場所で参照された自分の作業', pick: '行を選ぶとここに表示されます', back: '一覧に戻る', selected: '{{count}} 件を選択中', select: '選択', done: '完了', clear: '選択を解除' },
+  desk: { session: 'セッションで作業中', direct: '直接リクエスト', team: 'チームへのリクエスト', drafts: 'ドラフト', references: '他の場所で参照された自分の作業', pick: '行を選ぶとここに表示されます', back: '一覧に戻る', selected: '{{count}} 件を選択中', select: '選択', done: '完了', copy: 'コピー', copied: '{{count}} 件のタイトルとリンクをコピーしました', clear: '選択を解除' },
   link: {
     badge: '自分の PR のレビュー状況',
     newReviews: '新しいレビュー {{count}}',
@@ -399,7 +403,7 @@ export const zhCN: PluginWords = {
   ghMissing: '运行 Paseo 的机器上没有 GitHub CLI (gh)。请从 cli.github.com 安装，然后用 gh auth login 登录。',
   github: '在 GitHub 打开',
   status: { off: '自动审查已关闭', on: '自动审查已开启', today: '今天 {{count}}/{{limit}}', todayAll: '今天 {{count}} 个', reviewing: '正在审查 {{target}}', waiting: '{{count}} 个等待中', noLimit: '不限', minutes: '{{count}} 分钟', yes: '开', no: '关', none: '无', openSettings: '打开设置', details: '自动审查详情' },
-  desk: { session: '会话中正在处理', direct: '直接请求', team: '团队请求', drafts: '草稿', references: '我的工作在别处被引用', pick: '选中一行即可在此查看', back: '返回列表', selected: '已选 {{count}} 个', select: '选择', done: '完成', clear: '取消选择' },
+  desk: { session: '会话中正在处理', direct: '直接请求', team: '团队请求', drafts: '草稿', references: '我的工作在别处被引用', pick: '选中一行即可在此查看', back: '返回列表', selected: '已选 {{count}} 个', select: '选择', done: '完成', copy: '复制', copied: '已复制 {{count}} 项的标题和链接', clear: '取消选择' },
   link: {
     badge: '我的 PR 的审查状态',
     newReviews: '{{count}} 条新审查',
@@ -518,7 +522,7 @@ export const zhTW: PluginWords = {
   ghMissing: '執行 Paseo 的機器上沒有 GitHub CLI (gh)。請從 cli.github.com 安裝，再用 gh auth login 登入。',
   github: '在 GitHub 開啟',
   status: { off: '自動審查已關閉', on: '自動審查已開啟', today: '今天 {{count}}/{{limit}}', todayAll: '今天 {{count}} 個', reviewing: '正在審查 {{target}}', waiting: '{{count}} 個等待中', noLimit: '不限', minutes: '{{count}} 分鐘', yes: '開', no: '關', none: '無', openSettings: '開啟設定', details: '自動審查詳情' },
-  desk: { session: '工作階段中正在處理', direct: '直接請求', team: '團隊請求', drafts: '草稿', references: '我的工作在別處被引用', pick: '選一列即可在此查看', back: '回到列表', selected: '已選 {{count}} 個', select: '選取', done: '完成', clear: '取消選取' },
+  desk: { session: '工作階段中正在處理', direct: '直接請求', team: '團隊請求', drafts: '草稿', references: '我的工作在別處被引用', pick: '選一列即可在此查看', back: '回到列表', selected: '已選 {{count}} 個', select: '選取', done: '完成', copy: '複製', copied: '已複製 {{count}} 項的標題和連結', clear: '取消選取' },
   link: {
     badge: '我的 PR 的審查狀態',
     newReviews: '{{count}} 則新審查',
@@ -637,7 +641,7 @@ export const es: PluginWords = {
   ghMissing: 'GitHub CLI (gh) no está instalado en el equipo que ejecuta Paseo. Instálalo desde cli.github.com y luego inicia sesión con gh auth login.',
   github: 'Abrir en GitHub',
   status: { off: 'Revisión automática desactivada', on: 'Revisión automática activada', today: '{{count}} de {{limit}} hoy', todayAll: '{{count}} hoy', reviewing: 'revisando {{target}}', waiting: '{{count}} en espera', noLimit: 'Sin límite', minutes: '{{count}} min', yes: 'Sí', no: 'No', none: 'Ninguna', openSettings: 'Abrir ajustes', details: 'Detalles de la revisión automática' },
-  desk: { session: 'En curso en una sesión', direct: 'Solicitudes directas', team: 'Solicitudes al equipo', drafts: 'Borradores', references: 'Referencias a mi trabajo en otros lugares', pick: 'Elige una fila para verla aquí', back: 'Volver a la lista', selected: '{{count}} seleccionadas', select: 'Seleccionar', done: 'Listo', clear: 'Quitar la selección' },
+  desk: { session: 'En curso en una sesión', direct: 'Solicitudes directas', team: 'Solicitudes al equipo', drafts: 'Borradores', references: 'Referencias a mi trabajo en otros lugares', pick: 'Elige una fila para verla aquí', back: 'Volver a la lista', selected: '{{count}} seleccionadas', select: 'Seleccionar', done: 'Listo', copy: 'Copiar', copied: 'Se copiaron los títulos y enlaces de {{count}} elementos', clear: 'Quitar la selección' },
   link: {
     badge: 'Estado de revisión de mi PR',
     newReviews: '{{count}} revisiones nuevas',
@@ -756,7 +760,7 @@ export const ptBR: PluginWords = {
   ghMissing: 'O GitHub CLI (gh) não está instalado na máquina que roda o Paseo. Instale em cli.github.com e entre com gh auth login.',
   github: 'Abrir no GitHub',
   status: { off: 'Revisão automática desligada', on: 'Revisão automática ligada', today: '{{count}} de {{limit}} hoje', todayAll: '{{count}} hoje', reviewing: 'revisando {{target}}', waiting: '{{count}} aguardando', noLimit: 'Sem limite', minutes: '{{count}} min', yes: 'Sim', no: 'Não', none: 'Nenhuma', openSettings: 'Abrir configurações', details: 'Detalhes da revisão automática' },
-  desk: { session: 'Em andamento em uma sessão', direct: 'Solicitações diretas', team: 'Solicitações à equipe', drafts: 'Rascunhos', references: 'Meu trabalho referenciado em outros lugares', pick: 'Escolha uma linha para vê-la aqui', back: 'Voltar à lista', selected: '{{count}} selecionadas', select: 'Selecionar', done: 'Concluir', clear: 'Limpar seleção' },
+  desk: { session: 'Em andamento em uma sessão', direct: 'Solicitações diretas', team: 'Solicitações à equipe', drafts: 'Rascunhos', references: 'Meu trabalho referenciado em outros lugares', pick: 'Escolha uma linha para vê-la aqui', back: 'Voltar à lista', selected: '{{count}} selecionadas', select: 'Selecionar', done: 'Concluir', copy: 'Copiar', copied: 'Títulos e links de {{count}} itens copiados', clear: 'Limpar seleção' },
   link: {
     badge: 'Estado da revisão do meu PR',
     newReviews: '{{count}} revisões novas',
@@ -875,7 +879,7 @@ export const de: PluginWords = {
   ghMissing: 'Auf dem Rechner, auf dem Paseo läuft, ist GitHub CLI (gh) nicht installiert. Installiere es von cli.github.com und melde dich mit gh auth login an.',
   github: 'Auf GitHub öffnen',
   status: { off: 'Auto-Review ist aus', on: 'Auto-Review an', today: 'heute {{count}} von {{limit}}', todayAll: 'heute {{count}}', reviewing: 'prüft {{target}}', waiting: '{{count}} wartend', noLimit: 'Kein Limit', minutes: '{{count}} Min.', yes: 'An', no: 'Aus', none: 'Keine', openSettings: 'Einstellungen öffnen', details: 'Details zum Auto-Review' },
-  desk: { session: 'In Arbeit in einer Sitzung', direct: 'Direkte Anfragen', team: 'Team-Anfragen', drafts: 'Entwürfe', references: 'Anderswo auf meine Arbeit verwiesen', pick: 'Wähle eine Zeile, um sie hier zu sehen', back: 'Zurück zur Liste', selected: '{{count}} ausgewählt', select: 'Auswählen', done: 'Fertig', clear: 'Auswahl aufheben' },
+  desk: { session: 'In Arbeit in einer Sitzung', direct: 'Direkte Anfragen', team: 'Team-Anfragen', drafts: 'Entwürfe', references: 'Anderswo auf meine Arbeit verwiesen', pick: 'Wähle eine Zeile, um sie hier zu sehen', back: 'Zurück zur Liste', selected: '{{count}} ausgewählt', select: 'Auswählen', done: 'Fertig', copy: 'Kopieren', copied: 'Titel und Links von {{count}} Einträgen kopiert', clear: 'Auswahl aufheben' },
   link: {
     badge: 'Review-Stand meines PRs',
     newReviews: '{{count}} neue Reviews',
@@ -994,7 +998,7 @@ export const fr: PluginWords = {
   ghMissing: 'GitHub CLI (gh) n’est pas installé sur la machine qui fait tourner Paseo. Installez-le depuis cli.github.com, puis connectez-vous avec gh auth login.',
   github: 'Ouvrir sur GitHub',
   status: { off: 'Revue automatique désactivée', on: 'Revue automatique activée', today: '{{count}} sur {{limit}} aujourd’hui', todayAll: '{{count}} aujourd’hui', reviewing: 'revue de {{target}} en cours', waiting: '{{count}} en attente', noLimit: 'Sans limite', minutes: '{{count}} min', yes: 'Oui', no: 'Non', none: 'Aucune', openSettings: 'Ouvrir les réglages', details: 'Détails de la revue automatique' },
-  desk: { session: 'En cours dans une session', direct: 'Demandes directes', team: 'Demandes via l\'équipe', drafts: 'Brouillons', references: 'Mon travail référencé ailleurs', pick: 'Choisissez une ligne pour la voir ici', back: 'Retour à la liste', selected: '{{count}} sélectionnées', select: 'Sélectionner', done: 'Terminé', clear: 'Effacer la sélection' },
+  desk: { session: 'En cours dans une session', direct: 'Demandes directes', team: 'Demandes via l\'équipe', drafts: 'Brouillons', references: 'Mon travail référencé ailleurs', pick: 'Choisissez une ligne pour la voir ici', back: 'Retour à la liste', selected: '{{count}} sélectionnées', select: 'Sélectionner', done: 'Terminé', copy: 'Copier', copied: 'Titres et liens de {{count}} éléments copiés', clear: 'Effacer la sélection' },
   link: {
     badge: 'État de revue de ma PR',
     newReviews: '{{count}} nouvelles revues',

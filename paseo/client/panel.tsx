@@ -20,7 +20,7 @@ import { inboxSettings } from '../shared/settings'
 import { DISPLAY_PARTS, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
-import { groupState, pickGroup, rangeOf, roomBelow, toggleKey } from '../shared/select'
+import { groupState, pickedText, pickGroup, rangeOf, roomBelow, toggleKey, type Ref } from '../shared/select'
 import { resultOf, searchGroups, searchUrl } from '../shared/searches'
 import type { Actions, ButtonScope, CardDetails, DirectAction, GroupHit, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, SearchGroup, Sort, Thread } from '../shared/types'
 import { awayTests, band, cardKey, focusTab, isUnread, needsNothing, notifications, search, thisRepoFirst } from '../shared/view'
@@ -433,6 +433,8 @@ type Card = {
   note?: string; away?: boolean; unread?: boolean
   // The review request a card stands for, which the picked cards' actions work on as All actions does.
   item?: InboxItem
+  // The pull request, issue or notification behind the row, which Copy on the picked rows' bar writes out.
+  ref: Ref
 }
 
 // A picked row's or a group's mark while rows are picked: empty, ticked, or a dash for a group with some of its rows picked.
@@ -813,7 +815,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const replies = item.isRerequest && item.repliesSince ? m.card.repliesSince(item.repliesSince) : undefined
     const noteKey = itemKey(item)
     return {
-      item, key, where, flag, unread: isUnread(item.updatedAt, seenAt.current ?? 0), note: noteText(view.notes[noteKey], m), tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
+      item, ref: item, key, where, flag, unread: isUnread(item.updatedAt, seenAt.current ?? 0), note: noteText(view.notes[noteKey], m), tag: m.card.waiting(days), tagColor: item.isDraft || days < 3 ? c.foregroundMuted : toneColor(c, ageColor(days)), strong: days >= 3,
       name: item.title, line: shows('summary') ? since ?? (item.summary !== item.title ? item.summary : undefined) : undefined, label: [item.title, where, flag, m.card.waiting(days)].filter(Boolean).join(', '),
       detail: (
         <>
@@ -857,7 +859,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       <View key={`${mark}${text}`} style={s.fact}><Text style={s.factMark(markColor)}>{mark}</Text><Text style={s.factText}>{text}</Text></View>
     )
     return {
-      key: cardKey(pr), where: `${pr.repo} #${pr.number}${hereTag(pr.repo)}`, unread: isUnread(pr.updatedAt, seenAt.current ?? 0), note: noteText(view.notes[prHideKey(pr)], m), tag: days, tagColor: c.foregroundMuted, strong: false,
+      key: cardKey(pr), ref: pr, where: `${pr.repo} #${pr.number}${hereTag(pr.repo)}`, unread: isUnread(pr.updatedAt, seenAt.current ?? 0), note: noteText(view.notes[prHideKey(pr)], m), tag: days, tagColor: c.foregroundMuted, strong: false,
       lead: { text: next, color }, dot: a?.turn === 'me' ? (tone === 'text' ? c.accent : color) : undefined,
       chips: prChips(pr, m, hiddenParts).map(chip => ({ text: chip.text, color: factColor(c, chip.tone), border: chip.tone === 'error' ? c.statusDanger : c.border })),
       name: pr.title, label: `${pr.title}, ${pr.repo} #${pr.number}, ${next}, ${days}`,
@@ -899,7 +901,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const task = taskOf(issue)
     const tag = `${m.issueKind[issue.kind]} · ${m.card.ago(waitingDays(issue.at, now))}`
     return {
-      key: cardKey(issue), where: `${issue.repo} #${issue.number}${hereTag(issue.repo)}`, unread: isUnread(issue.at, seenAt.current ?? 0), note: noteText(view.notes[issueHideKey(issue)], m), tag, tagColor: c.foregroundMuted, strong: false,
+      key: cardKey(issue), ref: issue, where: `${issue.repo} #${issue.number}${hereTag(issue.repo)}`, unread: isUnread(issue.at, seenAt.current ?? 0), note: noteText(view.notes[issueHideKey(issue)], m), tag, tagColor: c.foregroundMuted, strong: false,
       name: issue.title, line: issue.by && issue.target ? m.card.referenced(issue.by, issue.target) : undefined, label: `${issue.title}, ${issue.repo} #${issue.number}, ${tag}`,
       detail: (
         <>
@@ -951,7 +953,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const hitCard = (group: SearchGroup, hit: GroupHit): Card => {
     const tag = `${hit.author} · ${m.card.ago(waitingDays(hit.updatedAt, now))}`
     return {
-      key: `hit:${group.id}:${hit.url}`, where: `${hit.repo} #${hit.number}`, tag, tagColor: c.foregroundMuted, strong: false, name: hit.title, label: `${hit.title}, ${hit.repo} #${hit.number}, ${tag}`,
+      key: `hit:${group.id}:${hit.url}`, ref: hit, where: `${hit.repo} #${hit.number}`, tag, tagColor: c.foregroundMuted, strong: false, name: hit.title, label: `${hit.title}, ${hit.repo} #${hit.number}, ${tag}`,
       detail: <View style={s.buttons}><View style={s.buttonGroup}><Button s={s} main label={t('github')} onPress={() => void openExternalUrl(hit.url)} /></View></View>,
     }
   }
@@ -961,7 +963,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const tag = m.card.ago(waitingDays(th.updatedAt, now))
     const press = (action: 'done' | 'unsubscribe', undo?: boolean) => thread.mutate({ id: th.id, action, ...(undo ? { undo } : {}) }, { onError: () => toast.show(m.toast.retry) })
     return {
-      key: `thread:${th.id}`, where: th.repo, dot: th.unread && !pending ? c.accent : undefined, tag, tagColor: c.foregroundMuted, strong: false, name: th.title,
+      key: `thread:${th.id}`, ref: th, where: th.repo, dot: th.unread && !pending ? c.accent : undefined, tag, tagColor: c.foregroundMuted, strong: false, name: th.title,
       line: pending === undefined ? undefined : pending === 'done' ? m.activity.wasDone : m.activity.wasUnsubscribed,
       label: [th.title, th.repo, reasonText(th.reason), th.unread ? t('browse.unread') : '', tag].filter(Boolean).join(', '),
       detail: (
@@ -1079,7 +1081,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // The drawer's Auto review done: reviews posted by themselves under my name, with their verdict, kept after their request leaves the
   // list so none is missed, atop To review until Check all; one posted after the press stays.
   const postedCard = (p: PostedReview): Card => ({
-    key: `posted:${p.repo}#${p.number}@${p.at}`, where: `${p.repo} #${p.number}`, tag: m.auto.verdicts[p.verdict], tagColor: c.foregroundMuted, strong: false, name: p.title,
+    key: `posted:${p.repo}#${p.number}@${p.at}`, ref: p, where: `${p.repo} #${p.number}`, tag: m.auto.verdicts[p.verdict], tagColor: c.foregroundMuted, strong: false, name: p.title,
     label: `${p.title}, ${p.repo} #${p.number}, ${m.auto.verdicts[p.verdict]}`,
     detail: <View style={s.buttons}><View style={s.buttonGroup}><Button s={s} main label={t('github')} onPress={() => void openExternalUrl(p.url)} /></View></View>,
   })
@@ -1093,7 +1095,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const decideOn = (decision: 'grant' | 'deny', list: PermissionRequest[]) =>
     decide.mutate({ decision, requests: list.map(p => ({ key: p.key, sha: p.head })) }, { onError: () => toast.show(m.toast.retry) })
   const permissionCard = (p: PermissionRequest): Card => ({
-    key: `permission:${p.key}`, where: `${p.repo} #${p.number}`, tag: p.outside ? t('perm.outside') : '', tagColor: c.statusWarning, strong: p.outside, name: p.title,
+    key: `permission:${p.key}`, ref: p, where: `${p.repo} #${p.number}`, tag: p.outside ? t('perm.outside') : '', tagColor: c.statusWarning, strong: p.outside, name: p.title,
     label: `${p.title}, ${p.repo} #${p.number}${p.outside ? `, ${t('perm.outside')}` : ''}`,
     detail: (
       <View style={{ gap: 4 }}>
@@ -1178,10 +1180,10 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const agentModelName = isAuto(agentModel) ? t('settings.agentLatest') : (models.data?.choices.find(choice => choice.value === agentModel)?.label ?? agentModel)
   // Each group into a new agent in its folder, one after another so each is shown as it opens.
   const sendByFolder = (sent: Sent, ask: BulkAsk) => void sent.reduce<Promise<void>>((last, g) => last.then(() => openAgent?.(g.path, ask.addFor(g.cards))), Promise.resolve())
-  const copyRequests = (text: string, count: number) => copyText(text).then(() => toast.show(t('bulk.copied', { count })), error => toast.show(t('bulk.copyFailed', { message: error instanceof Error ? error.message : String(error) })))
+  const copy = (text: string, copied: string) => void copyText(text).then(() => toast.show(copied), error => toast.show(t('bulk.copyFailed', { message: error instanceof Error ? error.message : String(error) })))
   const projects = [...new Set(Object.values(places).map(p => p.main))].sort((a, b) => a.localeCompare(b))
   const bulkConfirm = <BulkConfirm s={s} c={c} compact={layout.compact} ask={ask} goesTo={focused.goesTo} model={agentModelName} {...(byRepo ? { byRepo: { placeOf, projects, home: view.home, reading: placesQ.isLoading } } : {})} onClose={() => setAsk(undefined)}
-    onFill={add => (focused.fill(add), setAsk(undefined))} onSend={(sent, ask) => (sendByFolder(sent, ask), setAsk(undefined))} onCopy={(text, count) => (void copyRequests(text, count), setAsk(undefined))} />
+    onFill={add => (focused.fill(add), setAsk(undefined))} onSend={(sent, ask) => (sendByFolder(sent, ask), setAsk(undefined))} onCopy={(text, count) => (copy(text, t('bulk.copied', { count })), setAsk(undefined))} />
   const toolbar = (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
       {allCards.length > 0 ? (
@@ -1232,12 +1234,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // The drawer's ✓ Nothing needs you above the tabs, while no search is typed.
   // It waits for my saved searches, as one counted in the band may need me.
   const zero = !results && !buttons.isPending && needsNothing(view, band(view, searches, now)) ? <Text style={[s.empty, { color: c.statusSuccess, paddingTop: 0 }]} accessibilityLiveRegion="polite">{m.empty.zero}</Text> : null
-  // Two or more cards picked: a bar over the list's foot with how many, All actions' menu over the review requests among them, and Clear.
+  // Two or more cards picked: a bar over the list's foot with how many, All actions' menu over the review requests among them, Copy, and Clear.
   // On the folding list (`done`) it shows while picking, from none picked, and ends picking with Done.
-  const pickBar = (count: number, items: InboxItem[], clear: () => void, done?: boolean) => (done ? !picking : count < 2) ? null : (
+  const pickBar = (cards: Card[], items: InboxItem[], clear: () => void, done?: boolean) => (done ? !picking : cards.length < 2) ? null : (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center', pointerEvents: 'box-none' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4, paddingLeft: 12, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2 }}>
-        <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600', marginRight: 4 }} accessibilityLiveRegion="polite">{t('desk.selected', { count })}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%', padding: 4, paddingLeft: 12, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2 }}>
+        <Text style={{ flexShrink: 1, color: c.foreground, fontSize: 12, fontWeight: '600', marginRight: 4 }} numberOfLines={1} accessibilityLiveRegion="polite">{t('desk.selected', { count: cards.length })}</Text>
         {items.length > 0 ? (
           <Menu c={c} compact={layout.compact} up title={m.buttons.more} open={menu === 'picked'} onClose={closeMenu} items={allItems(items)}
             trigger={
@@ -1248,6 +1250,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
                 <Icon name="ChevronUp" size={12} color={c.foregroundMuted} />
               </Press>
             } />
+        ) : null}
+        {cards.length > 0 ? (
+          <Press accessibilityRole="button" accessibilityLabel={t('desk.copy')} onPress={() => copy(pickedText(cards.map(card => card.ref)), t('desk.copied', { count: cards.length }))} scale={0.97}
+            style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: hovered ? c.surface1 : c.surface2 })}>
+            <Icon name="Copy" size={14} color={c.foreground} />
+            <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{t('desk.copy')}</Text>
+          </Press>
         ) : null}
         <Press accessibilityRole="button" accessibilityLabel={done ? t('desk.done') : t('desk.clear')} onPress={clear} scale={0.95}
           style={({ hovered }) => ({ alignItems: 'center', justifyContent: 'center', minHeight: target, minWidth: target, paddingHorizontal: done ? 10 : 0, borderRadius: 8, backgroundColor: hovered ? c.surface1 : 'transparent' })}>
@@ -1357,7 +1366,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       if (desk.folded.includes(x.id)) desk.fold(x.id)
     }
     const room = found || !shown.some(x => x.id === desk.section) ? 0 : roomBelow(listBox.view, listBox.body, offsets.current[desk.section] ?? 0)
-    const bar = pickBar(picked.length, picked.flatMap(card => (card.item ? [card.item] : [])), () => desk.select([]))
+    const bar = pickBar(picked, picked.flatMap(card => (card.item ? [card.item] : [])), () => desk.select([]))
     return (
       <View style={s.screen}>
         {head}
@@ -1492,7 +1501,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     </>
   ))
   const picked = listCards.filter(card => listPicked.includes(card.key))
-  const bar = pickBar(picked.length, picked.flatMap(card => (card.item ? [card.item] : [])), donePicking, true)
+  const bar = pickBar(picked, picked.flatMap(card => (card.item ? [card.item] : [])), donePicking, true)
   return (
     <View style={s.screen}>
       {head}

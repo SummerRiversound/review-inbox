@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { groupState, pickGroup, rangeOf, roomBelow, toggleKey } from '../shared/select'
+import { groupState, pickGroup, pickedText, rangeOf, roomBelow, toggleKey } from '../shared/select'
 
 test('Cmd or Ctrl and a press adds a card to what is picked, and takes it out again', () => {
   assert.deepEqual(toggleKey(['a'], 'b'), ['a', 'b'])
@@ -36,4 +36,19 @@ test("a group's tick is full with all its rows picked, a dash with some, and emp
 test("a press on a group's tick picks the rest of its rows, keeping other picks, and a second press lets all of them go", () => {
   assert.deepEqual(pickGroup(['x', 'a'], ['a', 'b']), ['x', 'a', 'b'])
   assert.deepEqual(pickGroup(['x', 'a', 'b'], ['a', 'b']), ['x'])
+})
+
+test('copying the picked rows gives each one its repository, number, title and link, in the order given', () => {
+  assert.equal(
+    pickedText([
+      { repo: 'acme/api', number: 12, title: 'Retry failed jobs', url: 'https://github.com/acme/api/pull/12' },
+      { repo: 'acme/web', title: 'A notification, which has no number', url: 'https://github.com/acme/web/pull/7' },
+    ]),
+    '- acme/api#12 Retry failed jobs\n  https://github.com/acme/api/pull/12\n- acme/web A notification, which has no number\n  https://github.com/acme/web/pull/7',
+  )
+})
+
+test('a pull request picked in two groups is copied once', () => {
+  const pr = { repo: 'acme/api', number: 12, title: 'Retry failed jobs', url: 'https://github.com/acme/api/pull/12' }
+  assert.equal(pickedText([pr, { ...pr }]), '- acme/api#12 Retry failed jobs\n  https://github.com/acme/api/pull/12')
 })

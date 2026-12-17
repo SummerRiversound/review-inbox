@@ -26,3 +26,10 @@ export const groupState = (picked: readonly string[], keys: readonly string[]): 
 // A press on a group's tick: lets go of all its rows when all are picked, else picks the rest of them.
 export const pickGroup = (picked: readonly string[], keys: readonly string[]): string[] =>
   groupState(picked, keys) === 'all' ? picked.filter(k => !keys.includes(k)) : [...new Set([...picked, ...keys])]
+
+// What a row stands for on GitHub. A notification has no number.
+export type Ref = { repo: string; number?: number; title: string; url: string }
+
+// The picked rows as text to paste into a session or a message: one entry each, a pull request picked in two groups once.
+export const pickedText = (refs: readonly Ref[]): string =>
+  [...new Map(refs.map(r => [r.url, r])).values()].map(r => `- ${r.repo}${r.number === undefined ? '' : `#${r.number}`} ${r.title}\n  ${r.url}`).join('\n')
