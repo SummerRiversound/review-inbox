@@ -132,7 +132,12 @@ export type AutoReviewFile = {
   posted?: PostedReview[]
   // When the plugin first started with Auto review done; reviews posted before were never in a group to check, so they count as checked.
   postedFrom?: number
+  // My folder of each repository that a review with every tool found too stale to borrow its test environment from, until a run finds it fresh.
+  staleFolders?: Record<string, StaleFolder>
 }
+
+// Why my folder could not lend a review its packages: its lockfile is behind the base branch, its node_modules does not match its lockfile, or uv's cache lacks a package.
+export type StaleFolder = { reason: 'behind' | 'unsynced' | 'cache'; ecosystem: 'uv' | 'npm'; at: number }
 
 // What a reviewer held to reading asks to run, in its own words: what to run, which finding it settles, and its findings so far.
 export type RunRequest = { what: string; why: string; notes?: string }

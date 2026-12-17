@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { paseoReviewer } from './server/agent'
 import { modelResolver, offeredModels } from './server/models'
-import { gh, ghEnv, git, gitOut } from './server/gh'
+import { exec, gh, ghEnv, git, gitOut } from './server/gh'
 import { claudeAsk } from './server/ask'
 import { createAnnouncer, type Notice } from './server/notify'
 import { actionsPath, languageOf, loadActions, loadAuto, loadHidden, loadInbox, loadNotes, loadSeen, loadShown, loadStyle, clonesDir, runsDir, saveAuto, saveHidden, saveInbox, saveNotes, saveSeen, saveShown, saveStyle } from './server/store'
@@ -64,7 +64,7 @@ export default function contribute(server: PluginServerContext) {
   // shortcut: auto review waits for the first RPC or hook after the plugin starts; Paseo in use always sends one.
   let api: PluginHandlerContext['paseo'] | undefined
   const keep = (paseo: PluginHandlerContext['paseo']) => void (api ??= paseo)
-  const review = createAutoReview({ gh, git, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), clonesDir: clonesDir(), reviewer: paseoReviewer(() => api), pickModel: modelResolver(() => api), skill: name => findSkill(name), now: Date.now, language: languageOf, style: async c => learnedStyle(await loadStyle(c)), ...(announcer ? { announce: announcer.reviewed } : {}) })
+  const review = createAutoReview({ gh, git, exec, env: user => ghEnv(gh, user), config, loadInbox, loadAuto, saveAuto, runsDir: runsDir(), clonesDir: clonesDir(), reviewer: paseoReviewer(() => api), pickModel: modelResolver(() => api), skill: name => findSkill(name), now: Date.now, language: languageOf, style: async c => learnedStyle(await loadStyle(c)), ...(announcer ? { announce: announcer.reviewed } : {}) })
   const startReview = () => void review.tick().catch(error => console.error('[review-inbox] auto review failed:', error))
   const tick = () => {
     fetch(false)
@@ -135,7 +135,7 @@ export default function contribute(server: PluginServerContext) {
     // The repoPaths setting read where the folders are: on the daemon machine, with its home for ~.
     const repos = [...new Set([...(file?.items ?? []), ...(file?.mine ?? []), ...(file?.issues ?? [])].map(card => card.repo))]
     const folders = repoFolders(repos, c.repoPaths, homedir(), existsSync)
-    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), posted: postedOf(jobs), permissions: permissionsOf(jobs, file?.items ?? []), hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, seenAt: await loadSeen(c), folders, home: homedir(), ...threads.state() })
+    const view = toView(file, isFetching(), { auto, autoToday: startedToday(jobs, now), posted: postedOf(jobs), permissions: permissionsOf(jobs, file?.items ?? []), staleFolders: jobs.staleFolders ?? {}, hidden: await loadHidden(c), notes: (await loadNotes(c)) ?? {}, unchanged: c.unchangedRerequests, notifies: notifications !== undefined, seenAt: await loadSeen(c), folders, home: homedir(), ...threads.state() })
     const hasWrite = c.directActions || Object.values(auto).some(a => a.kind === 'stale' || (a.kind === 'done' && a.reviewId !== undefined))
     const login = hasWrite ? await loginOf(c).catch(() => undefined) : undefined
     return login === undefined ? view : { ...view, login }

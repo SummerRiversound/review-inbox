@@ -1,6 +1,6 @@
 // Words the mod has no use for. Everything else on screen is the mod's own table, in the app's language.
 export const en = {
-  check: { title: 'Check', turns: 'Allow reviews more turns, {{to}}?', turnsWhy: '{{count}} reviews stopped at the turn limit of {{from}}', daily: 'Raise reviews a day to {{to}}?', dailyWhy: '{{count}} requests wait because today’s limit is reached', dailyCost: '⚠ Raises daily token use', folders: 'Connect the folders of repositories not found?', foldersWhy: 'Not found: {{names}}', more: '+{{count}}', apply: 'Apply', connect: 'Connect folders', dismiss: 'Dismiss' },
+  check: { title: 'Check', turns: 'Allow reviews more turns, {{to}}?', turnsWhy: '{{count}} reviews stopped at the turn limit of {{from}}', daily: 'Raise reviews a day to {{to}}?', dailyWhy: '{{count}} requests wait because today’s limit is reached', dailyCost: '⚠ Raises daily token use', folders: 'Connect the folders of repositories not found?', foldersWhy: 'Not found: {{names}}', more: '+{{count}}', apply: 'Apply', connect: 'Connect folders', dismiss: 'Dismiss', env: 'Update your folder of {{repo}}?', envBehind: 'Its lockfile is behind the base branch, so reviews with every tool install packages from scratch. On the base branch there, run: {{command}}', envUnsynced: 'Its node_modules does not match its lockfile, so reviews with every tool install packages from scratch. There, run: {{command}}', envCache: 'uv’s cache lacks packages it uses, so reviews with every tool download them. There, run: {{command}}' },
   refresh: 'Refresh',
   autoRunning: 'auto review running',
   noAgent: 'Open an agent first: the request goes into its prompt.',
@@ -131,7 +131,7 @@ export const en = {
 }
 
 export const ko: PluginWords = {
-  check: { title: '점검', turns: '리뷰 턴 수를 {{to}}까지 늘릴까요?', turnsWhy: '턴 한도 {{from}}에 걸려 멈춘 리뷰 {{count}}건', daily: '하루 리뷰 수를 {{to}}까지 늘릴까요?', dailyWhy: '오늘 한도에 걸려 기다리는 요청 {{count}}건', dailyCost: '⚠ 하루 토큰 사용량이 늘어요', folders: '찾지 못한 저장소 폴더를 연결할까요?', foldersWhy: '찾지 못함: {{names}}', more: '+{{count}}', apply: '적용', connect: '폴더 연결', dismiss: '무시' },
+  check: { title: '점검', turns: '리뷰 턴 수를 {{to}}까지 늘릴까요?', turnsWhy: '턴 한도 {{from}}에 걸려 멈춘 리뷰 {{count}}건', daily: '하루 리뷰 수를 {{to}}까지 늘릴까요?', dailyWhy: '오늘 한도에 걸려 기다리는 요청 {{count}}건', dailyCost: '⚠ 하루 토큰 사용량이 늘어요', folders: '찾지 못한 저장소 폴더를 연결할까요?', foldersWhy: '찾지 못함: {{names}}', more: '+{{count}}', apply: '적용', connect: '폴더 연결', dismiss: '무시', env: '{{repo}} 폴더를 최신으로 맞출까요?', envBehind: 'lockfile이 기준 브랜치보다 뒤처져 있어, 모든 도구로 하는 리뷰가 패키지를 처음부터 설치해요. 그 폴더의 기준 브랜치에서 실행하세요: {{command}}', envUnsynced: 'node_modules가 lockfile과 맞지 않아, 모든 도구로 하는 리뷰가 패키지를 처음부터 설치해요. 그 폴더에서 실행하세요: {{command}}', envCache: 'uv 캐시에 쓰는 패키지가 없어, 모든 도구로 하는 리뷰가 패키지를 내려받아요. 그 폴더에서 실행하세요: {{command}}' },
   refresh: '새로고침',
   autoRunning: '자동 리뷰 진행 중',
   noAgent: '먼저 에이전트를 열어 주세요. 요청은 그 입력창에 들어갑니다.',
@@ -265,7 +265,7 @@ export type PluginWords = typeof en
 
 // The plugin's own words in the mod's other languages, with the mod's own terms for the same things.
 export const ja: PluginWords = {
-  check: { title: '点検', turns: 'レビューのターン数を {{to}} に増やしますか?', turnsWhy: 'ターン上限 {{from}} で止まったレビュー {{count}} 件', daily: '1日のレビュー数を {{to}} に増やしますか?', dailyWhy: '今日の上限で待っているリクエスト {{count}} 件', dailyCost: '⚠ 1日のトークン使用量が増えます', folders: '見つからないリポジトリのフォルダーを接続しますか?', foldersWhy: '見つからない: {{names}}', more: '+{{count}}', apply: '適用', connect: 'フォルダーを接続', dismiss: '無視' },
+  check: { title: '点検', turns: 'レビューのターン数を {{to}} に増やしますか?', turnsWhy: 'ターン上限 {{from}} で止まったレビュー {{count}} 件', daily: '1日のレビュー数を {{to}} に増やしますか?', dailyWhy: '今日の上限で待っているリクエスト {{count}} 件', dailyCost: '⚠ 1日のトークン使用量が増えます', folders: '見つからないリポジトリのフォルダーを接続しますか?', foldersWhy: '見つからない: {{names}}', more: '+{{count}}', apply: '適用', connect: 'フォルダーを接続', dismiss: '無視', env: '{{repo}} のフォルダーを更新しますか?', envBehind: 'lockfile がベースブランチより古いため、すべてのツールを使うレビューがパッケージを一から入れます。そのフォルダーのベースブランチで実行: {{command}}', envUnsynced: 'node_modules が lockfile と一致しないため、すべてのツールを使うレビューがパッケージを一から入れます。そのフォルダーで実行: {{command}}', envCache: 'uv のキャッシュに使うパッケージがないため、すべてのツールを使うレビューがダウンロードします。そのフォルダーで実行: {{command}}' },
   refresh: '更新',
   autoRunning: '自動レビュー実行中',
   noAgent: '先にエージェントを開いてください。依頼はその入力欄に入ります。',
@@ -384,7 +384,7 @@ export const ja: PluginWords = {
 }
 
 export const zhCN: PluginWords = {
-  check: { title: '检查', turns: '将评审轮数增加到 {{to}}?', turnsWhy: '{{count}} 个评审因轮数上限 {{from}} 而停止', daily: '将每日评审数提高到 {{to}}?', dailyWhy: '{{count}} 个请求因已达今日上限而等待', dailyCost: '⚠ 会增加每日 token 用量', folders: '连接未找到的仓库文件夹?', foldersWhy: '未找到: {{names}}', more: '+{{count}}', apply: '应用', connect: '连接文件夹', dismiss: '忽略' },
+  check: { title: '检查', turns: '将评审轮数增加到 {{to}}?', turnsWhy: '{{count}} 个评审因轮数上限 {{from}} 而停止', daily: '将每日评审数提高到 {{to}}?', dailyWhy: '{{count}} 个请求因已达今日上限而等待', dailyCost: '⚠ 会增加每日 token 用量', folders: '连接未找到的仓库文件夹?', foldersWhy: '未找到: {{names}}', more: '+{{count}}', apply: '应用', connect: '连接文件夹', dismiss: '忽略', env: '更新 {{repo}} 的文件夹?', envBehind: '其 lockfile 落后于基础分支,使用全部工具的评审会从头安装依赖包。在该文件夹的基础分支上运行: {{command}}', envUnsynced: '其 node_modules 与 lockfile 不一致,使用全部工具的评审会从头安装依赖包。在该文件夹中运行: {{command}}', envCache: 'uv 缓存缺少它用到的包,使用全部工具的评审会下载它们。在该文件夹中运行: {{command}}' },
   refresh: '刷新',
   autoRunning: '自动审查进行中',
   noAgent: '请先打开一个智能体，请求会放进它的输入框。',
@@ -503,7 +503,7 @@ export const zhCN: PluginWords = {
 }
 
 export const zhTW: PluginWords = {
-  check: { title: '檢查', turns: '將審查輪數增加到 {{to}}?', turnsWhy: '{{count}} 個審查因輪數上限 {{from}} 而停止', daily: '將每日審查數提高到 {{to}}?', dailyWhy: '{{count}} 個請求因已達今日上限而等待', dailyCost: '⚠ 會增加每日 token 用量', folders: '連接找不到的儲存庫資料夾?', foldersWhy: '找不到: {{names}}', more: '+{{count}}', apply: '套用', connect: '連接資料夾', dismiss: '忽略' },
+  check: { title: '檢查', turns: '將審查輪數增加到 {{to}}?', turnsWhy: '{{count}} 個審查因輪數上限 {{from}} 而停止', daily: '將每日審查數提高到 {{to}}?', dailyWhy: '{{count}} 個請求因已達今日上限而等待', dailyCost: '⚠ 會增加每日 token 用量', folders: '連接找不到的儲存庫資料夾?', foldersWhy: '找不到: {{names}}', more: '+{{count}}', apply: '套用', connect: '連接資料夾', dismiss: '忽略', env: '更新 {{repo}} 的資料夾?', envBehind: '其 lockfile 落後於基礎分支,使用全部工具的審查會從頭安裝套件。在該資料夾的基礎分支上執行: {{command}}', envUnsynced: '其 node_modules 與 lockfile 不一致,使用全部工具的審查會從頭安裝套件。在該資料夾中執行: {{command}}', envCache: 'uv 快取缺少它用到的套件,使用全部工具的審查會下載它們。在該資料夾中執行: {{command}}' },
   refresh: '重新整理',
   autoRunning: '自動審查進行中',
   noAgent: '請先開啟一個代理，請求會放進它的輸入框。',
@@ -622,7 +622,7 @@ export const zhTW: PluginWords = {
 }
 
 export const es: PluginWords = {
-  check: { title: 'Revisión', turns: '¿Dar a las revisiones más turnos, {{to}}?', turnsWhy: '{{count}} revisiones se detuvieron en el límite de {{from}} turnos', daily: '¿Subir las revisiones al día a {{to}}?', dailyWhy: '{{count}} solicitudes esperan porque se alcanzó el límite de hoy', dailyCost: '⚠ Aumenta el uso diario de tokens', folders: '¿Conectar las carpetas de los repositorios no encontrados?', foldersWhy: 'No encontrados: {{names}}', more: '+{{count}}', apply: 'Aplicar', connect: 'Conectar carpetas', dismiss: 'Descartar' },
+  check: { title: 'Revisión', turns: '¿Dar a las revisiones más turnos, {{to}}?', turnsWhy: '{{count}} revisiones se detuvieron en el límite de {{from}} turnos', daily: '¿Subir las revisiones al día a {{to}}?', dailyWhy: '{{count}} solicitudes esperan porque se alcanzó el límite de hoy', dailyCost: '⚠ Aumenta el uso diario de tokens', folders: '¿Conectar las carpetas de los repositorios no encontrados?', foldersWhy: 'No encontrados: {{names}}', more: '+{{count}}', apply: 'Aplicar', connect: 'Conectar carpetas', dismiss: 'Descartar', env: '¿Actualizar tu carpeta de {{repo}}?', envBehind: 'Su lockfile va por detrás de la rama base, así que las revisiones con todas las herramientas instalan los paquetes desde cero. En la rama base de esa carpeta, ejecuta: {{command}}', envUnsynced: 'Su node_modules no coincide con su lockfile, así que las revisiones con todas las herramientas instalan los paquetes desde cero. En esa carpeta, ejecuta: {{command}}', envCache: 'A la caché de uv le faltan paquetes que usa, así que las revisiones con todas las herramientas los descargan. En esa carpeta, ejecuta: {{command}}' },
   refresh: 'Actualizar',
   autoRunning: 'revisión automática en curso',
   noAgent: 'Abre primero un agente: la petición va a su campo de mensaje.',
@@ -741,7 +741,7 @@ export const es: PluginWords = {
 }
 
 export const ptBR: PluginWords = {
-  check: { title: 'Verificação', turns: 'Dar mais turnos às revisões, {{to}}?', turnsWhy: '{{count}} revisões pararam no limite de {{from}} turnos', daily: 'Aumentar as revisões por dia para {{to}}?', dailyWhy: '{{count}} solicitações aguardam porque o limite de hoje foi atingido', dailyCost: '⚠ Aumenta o uso diário de tokens', folders: 'Conectar as pastas dos repositórios não encontrados?', foldersWhy: 'Não encontrados: {{names}}', more: '+{{count}}', apply: 'Aplicar', connect: 'Conectar pastas', dismiss: 'Dispensar' },
+  check: { title: 'Verificação', turns: 'Dar mais turnos às revisões, {{to}}?', turnsWhy: '{{count}} revisões pararam no limite de {{from}} turnos', daily: 'Aumentar as revisões por dia para {{to}}?', dailyWhy: '{{count}} solicitações aguardam porque o limite de hoje foi atingido', dailyCost: '⚠ Aumenta o uso diário de tokens', folders: 'Conectar as pastas dos repositórios não encontrados?', foldersWhy: 'Não encontrados: {{names}}', more: '+{{count}}', apply: 'Aplicar', connect: 'Conectar pastas', dismiss: 'Dispensar', env: 'Atualizar sua pasta de {{repo}}?', envBehind: 'O lockfile dela está atrás da branch base, então as revisões com todas as ferramentas instalam os pacotes do zero. Na branch base dessa pasta, execute: {{command}}', envUnsynced: 'O node_modules dela não corresponde ao lockfile, então as revisões com todas as ferramentas instalam os pacotes do zero. Nessa pasta, execute: {{command}}', envCache: 'Faltam no cache do uv pacotes que ela usa, então as revisões com todas as ferramentas os baixam. Nessa pasta, execute: {{command}}' },
   refresh: 'Atualizar',
   autoRunning: 'revisão automática em andamento',
   noAgent: 'Abra um agente primeiro: o pedido vai para o campo de mensagem dele.',
@@ -860,7 +860,7 @@ export const ptBR: PluginWords = {
 }
 
 export const de: PluginWords = {
-  check: { title: 'Prüfung', turns: 'Reviews mehr Züge erlauben, {{to}}?', turnsWhy: '{{count}} Reviews stoppten am Zuglimit von {{from}}', daily: 'Reviews pro Tag auf {{to}} erhöhen?', dailyWhy: '{{count}} Anfragen warten, weil das heutige Limit erreicht ist', dailyCost: '⚠ Erhöht den täglichen Token-Verbrauch', folders: 'Ordner der nicht gefundenen Repositorys verbinden?', foldersWhy: 'Nicht gefunden: {{names}}', more: '+{{count}}', apply: 'Übernehmen', connect: 'Ordner verbinden', dismiss: 'Ausblenden' },
+  check: { title: 'Prüfung', turns: 'Reviews mehr Züge erlauben, {{to}}?', turnsWhy: '{{count}} Reviews stoppten am Zuglimit von {{from}}', daily: 'Reviews pro Tag auf {{to}} erhöhen?', dailyWhy: '{{count}} Anfragen warten, weil das heutige Limit erreicht ist', dailyCost: '⚠ Erhöht den täglichen Token-Verbrauch', folders: 'Ordner der nicht gefundenen Repositorys verbinden?', foldersWhy: 'Nicht gefunden: {{names}}', more: '+{{count}}', apply: 'Übernehmen', connect: 'Ordner verbinden', dismiss: 'Ausblenden', env: 'Deinen Ordner von {{repo}} aktualisieren?', envBehind: 'Seine Lockfile liegt hinter dem Basis-Branch, daher installieren Reviews mit allen Werkzeugen die Pakete von Grund auf. Führe dort auf dem Basis-Branch aus: {{command}}', envUnsynced: 'Sein node_modules passt nicht zu seiner Lockfile, daher installieren Reviews mit allen Werkzeugen die Pakete von Grund auf. Führe dort aus: {{command}}', envCache: 'Dem Cache von uv fehlen Pakete, die er nutzt, daher laden Reviews mit allen Werkzeugen sie herunter. Führe dort aus: {{command}}' },
   refresh: 'Aktualisieren',
   autoRunning: 'Auto-Review läuft',
   noAgent: 'Öffne zuerst einen Agenten: Die Anfrage kommt in sein Eingabefeld.',
@@ -979,7 +979,7 @@ export const de: PluginWords = {
 }
 
 export const fr: PluginWords = {
-  check: { title: 'Vérification', turns: 'Donner plus de tours aux revues, {{to}} ?', turnsWhy: '{{count}} revues arrêtées à la limite de {{from}} tours', daily: 'Passer les revues par jour à {{to}} ?', dailyWhy: '{{count}} demandes attendent car la limite du jour est atteinte', dailyCost: '⚠ Augmente la consommation quotidienne de tokens', folders: 'Connecter les dossiers des dépôts introuvables ?', foldersWhy: 'Introuvables : {{names}}', more: '+{{count}}', apply: 'Appliquer', connect: 'Connecter les dossiers', dismiss: 'Ignorer' },
+  check: { title: 'Vérification', turns: 'Donner plus de tours aux revues, {{to}} ?', turnsWhy: '{{count}} revues arrêtées à la limite de {{from}} tours', daily: 'Passer les revues par jour à {{to}} ?', dailyWhy: '{{count}} demandes attendent car la limite du jour est atteinte', dailyCost: '⚠ Augmente la consommation quotidienne de tokens', folders: 'Connecter les dossiers des dépôts introuvables ?', foldersWhy: 'Introuvables : {{names}}', more: '+{{count}}', apply: 'Appliquer', connect: 'Connecter les dossiers', dismiss: 'Ignorer', env: 'Mettre à jour ton dossier de {{repo}} ?', envBehind: 'Son lockfile est en retard sur la branche de base, donc les revues avec tous les outils installent les paquets de zéro. Sur la branche de base de ce dossier, lance : {{command}}', envUnsynced: 'Son node_modules ne correspond pas à son lockfile, donc les revues avec tous les outils installent les paquets de zéro. Dans ce dossier, lance : {{command}}', envCache: 'Il manque au cache de uv des paquets qu’il utilise, donc les revues avec tous les outils les téléchargent. Dans ce dossier, lance : {{command}}' },
   refresh: 'Actualiser',
   autoRunning: 'revue automatique en cours',
   noAgent: 'Ouvrez d’abord un agent : la demande va dans son champ de saisie.',

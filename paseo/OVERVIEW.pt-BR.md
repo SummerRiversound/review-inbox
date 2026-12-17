@@ -47,7 +47,7 @@ A Caixa de revisões mostra os pull requests do GitHub que aguardam a sua revis�
 | Pastas dos repositórios | Automático: o projeto do Paseo cujo remoto git nomeia o repositório |
 | Intervalo de atualização | A cada 10 minutos |
 
-As configurações abrem com uma seção Verificação quando alguma configuração está segurando as revisões, como revisões paradas no limite de turnos, com um botão para alterá-la.
+As configurações abrem com uma seção Verificação quando alguma configuração está segurando as revisões, como revisões paradas no limite de turnos, com um botão para alterá-la. Também sugere atualizar uma pasta de repositório antiga demais para uma revisão com todas as ferramentas pegar emprestados seus pacotes, com o comando a executar lá; o plugin nunca altera sua pasta por conta própria.
 
 ![As configurações: Verificação, Caixa de revisões, Revisão automática e Cartões e agentes](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
 
@@ -65,7 +65,7 @@ As configurações abrem com uma seção Verificação quando alguma configuraç
 
 **Revisões somente leitura.** Uma revisão que começa sozinha é sempre somente leitura. No Claude, o agente recebe só Read, Grep e Glob dentro da pasta dele, as duas ferramentas do próprio plugin, nenhum dos seus arquivos de configuração, hooks ou plugins, e qualquer outro pedido de permissão é recusado. No Codex ela roda em um sandbox somente leitura, sem rede, sem busca na web e sem ferramentas do Paseo, embora possa ler outros arquivos e mantenha os apps do ChatGPT aos quais o seu login do Codex está conectado.
 
-**Uma revisão que você inicia.** Executar revisão automática, Tentar de novo e Revisar de novo perguntam antes, nomeando o pull request e o commit dele. Com Todas as ferramentas escolhido, só essa revisão roda como um agente seu comum, com suas próprias ferramentas, configurações, skills e servidores MCP, então pode rodar testes e comandos, e o texto de um pull request pode tentar conduzi-los. Ela não responde a nenhum pedido de permissão, então só faz o que as suas configurações já permitem. Permitir um pedido de execução dá a essa única revisão, para aquele commit, todas as ferramentas do mesmo jeito.
+**Uma revisão que você inicia.** Executar revisão automática, Tentar de novo e Revisar de novo perguntam antes, nomeando o pull request e o commit dele. Com Todas as ferramentas escolhido, só essa revisão roda como um agente seu comum, com suas próprias ferramentas, configurações, skills e servidores MCP, então pode rodar testes e comandos, e o texto de um pull request pode tentar conduzi-los. Ela não responde a nenhum pedido de permissão, então só faz o que as suas configurações já permitem. Permitir um pedido de execução dá a essa única revisão, para aquele commit, todas as ferramentas do mesmo jeito. Antes de começar, o plugin prepara as dependências Python (uv) e Node (npm) do pull request dentro da pasta da revisão: a partir do cache do uv, ou de um clone copy-on-write do `node_modules` da sua pasta do repositório quando o lockfile é o mesmo, instalando só o que faltar.
 
 ## Idiomas
 

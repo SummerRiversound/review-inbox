@@ -48,3 +48,14 @@ test('a dismissed suggestion stays away until its situation changes', () => {
   assert.deepEqual(kinds(setupChecks(dismissed, auto, ['o/a', 'o/b'])), ['folders'])
 })
 
+
+test('a repository folder too stale to lend a review its packages suggests the command to run there, and a dismissed one comes back when the reason changes', () => {
+  const stale = { 'o/web': { reason: 'behind' as const, ecosystem: 'npm' as const, at: 1 }, 'o/api': { reason: 'cache' as const, ecosystem: 'uv' as const, at: 1 } }
+  assert.deepEqual(setupChecks(config(), {}, [], stale), [
+    { id: 'env:o/api:uv:cache', kind: 'env', repo: 'o/api', reason: 'cache', command: 'uv sync' },
+    { id: 'env:o/web:npm:behind', kind: 'env', repo: 'o/web', reason: 'behind', command: 'git pull && npm ci' },
+  ])
+  const dismissed = config({ dismissedChecks: ['env:o/web:npm:behind'] })
+  assert.deepEqual(kinds(setupChecks(dismissed, {}, [], { 'o/web': stale['o/web'] })), [])
+  assert.deepEqual(setupChecks(dismissed, {}, [], { 'o/web': { reason: 'unsynced', ecosystem: 'npm', at: 2 } }), [{ id: 'env:o/web:npm:unsynced', kind: 'env', repo: 'o/web', reason: 'unsynced', command: 'npm ci' }])
+})

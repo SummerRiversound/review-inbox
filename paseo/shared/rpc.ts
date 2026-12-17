@@ -2,7 +2,7 @@ import { defineRpc, defineSubscription } from '@getpaseo/plugin'
 import { z } from 'zod'
 import type { Places } from './link'
 import type { InboxConfig } from './settings'
-import type { Actions, Activity, AutoState, Capped, GroupResult, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, Settling } from './types'
+import type { Actions, Activity, AutoState, Capped, GroupResult, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, Settling, StaleFolder } from './types'
 
 // The fetched lists as the mod keeps them: the panel draws them with the mod's own rules from ./shared.
 // They come from this plugin's own server, so they are typed here and not checked field by field.
@@ -30,6 +30,8 @@ export const inboxView = z.object({
   posted: z.custom<PostedReview[]>(),
   // Run requests waiting for my decision, oldest first.
   permissions: z.custom<PermissionRequest[]>(),
+  // My repository folders a review with every tool found too stale to borrow its test environment from, by repository.
+  staleFolders: z.custom<Record<string, StaleFolder>>(),
   // What I hid, by hide key, until the card changes.
   hidden: z.record(z.string(), z.string()),
   // My notes and snoozes, by the same key as a hide.

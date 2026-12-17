@@ -66,6 +66,8 @@ function setup(items: InboxItem[], config: Partial<InboxConfig>, gh: Gh, reviewe
   const review = createAutoReview({
     gh,
     git,
+    // No package manager here unless a test hands one in.
+    exec: async () => ({ ok: false, out: 'not here' }),
     env: async () => ({}),
     config: async () => ({ ...DEFAULT_CONFIG, autoReview: true, settleMinutes: 0, ...config }),
     loadInbox: async () => ({ items, fetchedAt: now }),
@@ -1321,5 +1323,84 @@ test('a waiting request outlives a daemon restart: the state file keeps it, and 
   await s.tick()
   assert.equal(runs.length, 0)
   assert.equal(s.auto().jobs['o/r#1']!.status, 'permission')
+  assert.ok(existsSync(join(s.runsDir, 'o-r-1-head1')))
+})
+
+// A folder of mine for o/r, and git that checks the head out into the run folder with a uv.lock in it.
+function uvCheckout() {
+  const repo = mkdtempSync(join(tmpdir(), 'review-inbox-repo-'))
+  const git = async (_cwd: string, args: string[]) => {
+    if (args.includes('add')) mkdirSync(args.at(-2)!, { recursive: true }), writeFileSync(join(args.at(-2)!, 'uv.lock'), 'x')
+    return true
+  }
+  return { repo, git }
+}
+
+test('a review with every tool finds its test environment ready in the run folder before it starts; a review held to reading prepares nothing', async () => {
+  for (const [tools, start] of [['all', approvedOn()], ['read', undefined]] as const) {
+    const { repo, git } = uvCheckout()
+    const ran: string[] = []
+    const seen: { envMd: boolean }[] = []
+    const reviewer: Reviewer = async run => (seen.push({ envMd: existsSync(join(run.folder, 'env.md')) }), { answer: ANSWER })
+    const s = setup([item(1)], { tools, repoPaths: `o/r=${repo}` }, github().gh, reviewer, start, git, { exec: async (command, args) => (ran.push([command, ...args].join(' ')), { ok: true, out: '' }) })
+    await s.tick()
+    assert.deepEqual(ran, tools === 'all' ? ['uv sync --frozen --offline'] : [], tools)
+    assert.deepEqual(seen, [{ envMd: tools === 'all' }], tools)
+  }
+})
+
+test('a cache miss is recorded on the repository as stale, and a later run that finds it fresh removes the entry', async () => {
+  const { repo, git } = uvCheckout()
+  let missing = true
+  const exec = async (_: string, args: string[]) => (args.includes('--offline') && missing ? { ok: false, out: "Network connectivity is disabled, but the requested data wasn't found in the cache" } : { ok: true, out: '' })
+  const s = setup([item(1)], { tools: 'all', repoPaths: `o/r=${repo}` }, github().gh, reviewerSaying().reviewer, approvedOn(), git, { exec })
+  await s.tick()
+  assert.deepEqual(s.auto().staleFolders, { 'o/r': { reason: 'cache', ecosystem: 'uv', at: NOW } })
+
+  missing = false
+  const again = setup([item(1)], { tools: 'all', repoPaths: `o/r=${repo}` }, github().gh, reviewerSaying().reviewer, { ...approvedOn(), staleFolders: s.auto().staleFolders }, git, { exec })
+  await again.tick()
+  assert.deepEqual(again.auto().staleFolders, {})
+})
+
+test('a test environment that cannot be prepared does not fail the review', async () => {
+  const { repo, git } = uvCheckout()
+  const { reviewer, runs } = reviewerSaying()
+  const s = setup([item(1)], { tools: 'all', repoPaths: `o/r=${repo}` }, github().gh, reviewer, approvedOn(), git, { exec: async () => Promise.reject(new Error('boom')) })
+  await s.tick()
+  assert.equal(runs.length, 1)
+  assert.equal(s.auto().jobs['o/r#1']!.status, 'done')
+})
+
+test('the reviewer with every tool is told to use the environment env.md names and install only what it says is missing', () => {
+  for (const tools of ['daemon-all', 'daemon-all-text'] as const) assert.match(reviewerRules(tools), /env\.md.*install only what it says is missing/)
+  assert.doesNotMatch(reviewerRules('daemon'), /env\.md/)
+})
+
+test('a run the daemon left when it stopped, whose PR got a new head or left the list meanwhile, has its 👀, worktree and folder taken off', async () => {
+  for (const items of [[item(1, { headSha: 'head2' })], []]) {
+    const calls: string[] = []
+    const git = async (cwd: string, args: string[]) => (calls.push(`${cwd} ${args.join(' ')}`), true)
+    const left: AutoReviewFile = { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, status: 'running', startedAt: 1, lock: 'repos/o/r/issues/1/reactions/3', checkout: '/src/r' } } }
+    const s = setup(items, {}, locking(github({}, { 1: 'head2' }).gh, [{ status: 201, id: 4, at: NOW }], calls), reviewerSaying().reviewer, left, git)
+    mkdirSync(join(s.runsDir, 'o-r-1-head1', 'repo'), { recursive: true })
+    await s.tick()
+    assert.ok(calls.includes('api -X DELETE repos/o/r/issues/1/reactions/3'), `${items.length}`)
+    assert.ok(calls.includes(`/src/r worktree remove --force ${join(s.runsDir, 'o-r-1-head1', 'repo')}`), `${items.length}`)
+    assert.equal(existsSync(join(s.runsDir, 'o-r-1-head1')), false)
+  }
+})
+
+test('at the first step, a run folder no job names is removed with its worktree, and a folder a waiting run request keeps stays', async () => {
+  const calls: string[] = []
+  const git = async (cwd: string, args: string[]) => (calls.push(`${cwd} ${args.join(' ')}`), true)
+  const s = setup([item(1)], {}, github().gh, reviewerSaying().reviewer, waitingOn(), git)
+  keepFolder(s)
+  const orphan = join(s.runsDir, 'o-r-9-abcdef0')
+  mkdirSync(join(orphan, 'repo'), { recursive: true })
+  writeFileSync(join(orphan, 'repo', '.git'), '/src/other/.git/worktrees/repo'.replace(/^/, 'gitdir: '))
+  await s.tick()
+  assert.equal(existsSync(orphan), false)
+  assert.ok(calls.includes(`/src/other/.git worktree remove --force ${join(orphan, 'repo')}`))
   assert.ok(existsSync(join(s.runsDir, 'o-r-1-head1')))
 })
