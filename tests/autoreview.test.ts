@@ -505,9 +505,11 @@ test('a setting is written to its own /config row, which carries the marketplace
   expect(settingRowKey(['theme', 'review-inbox@fork.autoReviewTools'], 'autoReviewModel')).toBeUndefined()
 })
 
-test('the verdict counts only my own findings: other reviewers and the checks go on the second line as facts, and no verdict is conditional', () => {
+test('the verdict counts only my own findings, the review never reports the state of the pull request, and no verdict is conditional', () => {
   expect(REVIEWER_RULES.includes("verdict: counts only your own findings, never another reviewer's or the checks")).toBe(true)
-  expect(REVIEWER_RULES.includes('the second line states as plain facts what the verdict does not count')).toBe(true)
+  expect(REVIEWER_RULES.includes('Never report the state of the pull request')).toBe(true)
+  expect(REVIEWER_RULES.includes('A check that fails because of this change is a finding')).toBe(true)
+  expect(REVIEWER_RULES.includes('second line')).toBe(false)
   expect(REVIEWER_RULES.includes('Never write a conditional verdict')).toBe(true)
   expect(REVIEWER_RULES.includes('open blocker')).toBe(false)
   expect(REVIEWER_RULES.includes('"comment" |')).toBe(false)
