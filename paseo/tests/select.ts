@@ -52,3 +52,20 @@ test('a pull request picked in two groups is copied once', () => {
   const pr = { repo: 'acme/api', number: 12, title: 'Retry failed jobs', url: 'https://github.com/acme/api/pull/12' }
   assert.equal(pickedText([pr, { ...pr }]), '- acme/api#12 Retry failed jobs\n  https://github.com/acme/api/pull/12')
 })
+
+test("copying a review request adds its author and summary, and leaves out a summary that only repeats the title", () => {
+  const pr = { repo: 'acme/api', number: 12, title: 'Retry failed jobs', url: 'https://github.com/acme/api/pull/12', author: 'mina' }
+  assert.equal(
+    pickedText([{ ...pr, summary: 'Failed jobs run again up to three times.' }]),
+    '- acme/api#12 Retry failed jobs (by mina)\n  https://github.com/acme/api/pull/12\n  Failed jobs run again up to three times.',
+  )
+  assert.equal(pickedText([{ ...pr, summary: pr.title }]), '- acme/api#12 Retry failed jobs (by mina)\n  https://github.com/acme/api/pull/12')
+})
+
+test('a pull request picked in two groups keeps the summary only one of them has', () => {
+  const posted = { repo: 'acme/api', number: 12, title: 'Retry failed jobs', url: 'https://github.com/acme/api/pull/12' }
+  const request = { ...posted, author: 'mina', summary: 'Failed jobs run again.' }
+  const full = '- acme/api#12 Retry failed jobs (by mina)\n  https://github.com/acme/api/pull/12\n  Failed jobs run again.'
+  assert.equal(pickedText([posted, request]), full)
+  assert.equal(pickedText([request, posted]), full)
+})
