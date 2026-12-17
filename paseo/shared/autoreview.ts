@@ -624,7 +624,9 @@ export const reviewCommentsArgs = (pr: Pr, id: number) => ['api', '--paginate', 
 export const deleteReviewArgs = (pr: Pr, id: number) => ['api', '-X', 'DELETE', `${pulls(pr)}/reviews/${id}`]
 
 // My 👀 on the PR says one of my machines is reviewing it. GitHub keeps one a person, so only the machine that added it hears 201.
-export const LOCK_MS = 60 * 60_000
+// It stands for the longest run the time limit allows: the draft, its check, and half an hour for what comes before and after them.
+// shortcut: it goes by this machine's own limit, so one set lower than the machine reviewing may take over early; give my machines the same limit.
+export const lockMs = (maxMinutes: number) => (2 * maxMinutes + 30) * 60_000
 // A PR another machine reviews is looked at again this often: its review is there by then, or its 👀 has run out.
 export const ELSEWHERE_MS = 5 * 60_000
 export const lockArgs = (pr: Pr) => ['api', '-i', '-X', 'POST', `repos/${pr.repo}/issues/${pr.number}/reactions`, '-f', 'content=eyes', '--jq', '{id, created_at} | tojson']

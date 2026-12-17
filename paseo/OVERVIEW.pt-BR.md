@@ -40,7 +40,7 @@ A Caixa de revisões mostra os pull requests do GitHub que aguardam a sua revis�
 | Configuração | Padrão |
 | --- | --- |
 | Escopo da busca e Escopo de revisão | Vazio: qualificadores de busca do GitHub, como `org:my-org`, `-label:wip` |
-| Revisão automática | Desligada; revisões por dia, espera após o último commit, modelo do revisor, skills e as suas instruções ficam abaixo dela |
+| Revisão automática | Desligada; revisões por dia, espera após o último commit, limite de tempo de uma revisão, modelo do revisor, skills e as suas instruções ficam abaixo dela |
 | O que a revisão concluída vira | Minha revisão pendente; ou Publicar como comentário, ou Publicar com o veredito |
 | Ferramentas de uma revisão que você inicia | Somente leitura; ou Todas as ferramentas |
 | Ações diretas no GitHub | Desligado |

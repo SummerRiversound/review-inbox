@@ -1,6 +1,6 @@
 import { AUTO_SETTINGS, type AutoSettingKey } from './autoreview'
 import { AUTO, type ModelChoice } from './models'
-import { type InboxConfig, inboxSettings, skillNames } from './settings'
+import { type InboxConfig, inboxSettings, skillNames, TIME_CHOICES } from './settings'
 
 // The drawer's two settings tools, as the person's agents get them in Paseo, and as the setup request names them.
 export const SETTING_TOOLS = { list: 'auto_review_settings', set: 'set_auto_review_setting' } as const
@@ -36,6 +36,10 @@ const FIELDS = {
   severityNames: drawer('autoReviewSeverityNames'),
   large: drawer('autoReviewLarge'),
   maxTurns: drawer('autoReviewMaxTurns'),
+  maxMinutes: {
+    does: 'how many minutes the reviewer may take before its review is given up on, counted again for the second reviewer of verify. One that only reads takes a few; one that runs tests can need an hour',
+    takes: () => TIME_CHOICES.map(String),
+  },
   // The plugin's own meaning: all is for the reviews I start; a review that starts by itself always reads only.
   tools: {
     does: "what the reviewer may use: read keeps it to reading the diff and the code; all gives the reviews I start from a card every tool of my session, so they can run tests and commands, and a pull request's text can then try to steer them. A review that starts by itself always reads only",
@@ -47,7 +51,7 @@ const FIELDS = {
 export type SetupField = keyof typeof FIELDS
 export const SETUP_FIELDS = Object.keys(FIELDS) as SetupField[]
 const THINKING: Partial<Record<SetupField, 'reviewer' | 'manualReviewer'>> = { reviewerThinking: 'reviewer', manualReviewerThinking: 'manualReviewer' }
-const NUMBERS: SetupField[] = ['daily', 'settleMinutes', 'maxTurns']
+const NUMBERS: SetupField[] = ['daily', 'settleMinutes', 'maxTurns', 'maxMinutes']
 const said = (takes: string[] | string) => (typeof takes === 'string' ? takes : takes.join(' | '))
 
 // A setting's value as the tools say it and take it back.

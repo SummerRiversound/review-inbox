@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native'
 import { builtInButtons, crowdedScopes, errorText, mergeById, VARIABLES } from '../shared/actions'
 import type { Language } from '../shared/i18n'
 import { isAuto, type ModelChoice, pickAuto } from '../shared/models'
-import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TURN_CHOICES } from '../shared/settings'
+import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TIME_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
 import { SEVERITIES } from '../shared/autoreview'
 import { linesAsRules, rulesAsLines } from '../shared/pickers'
@@ -25,7 +25,7 @@ const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ko: '한국어
 type TextKey = 'defaultSearch' | 'githubUser' | 'instructions' | 'severityNames' | 'repoPaths' | 'ruleFiles'
 
 // What Advanced holds, folded until opened: its header counts the ones moved off their default, so a change there is never out of sight.
-const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'repoPaths', 'settleMinutes', 'severityNames', 'ruleFiles', 'large', 'backlog', 'maxTurns'] as const
+const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'repoPaths', 'settleMinutes', 'severityNames', 'ruleFiles', 'large', 'backlog', 'maxTurns', 'maxMinutes'] as const
 
 // In the order the inbox is set up and used: what the list reads, auto review (its options only while it is on), what cards and
 // new agents do, then Advanced folded. A choice or a switch applies at once; text fields wait for their section's Save, which shows
@@ -64,7 +64,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
   // A choice as the drawer's select shows it: the default marked so.
   const options = <T,>(choices: readonly T[], fallback: T, label: (value: T) => string = String) =>
     choices.map(value => ({ value: String(value), label: value === fallback ? m.auto.byDefault(label(value)) : label(value) }))
-  const number = (key: 'refreshMinutes' | 'settleMinutes' | 'maxTurns') => (value: string) => apply(key)(Number(value))
+  const number = (key: 'refreshMinutes' | 'settleMinutes' | 'maxTurns' | 'maxMinutes') => (value: string) => apply(key)(Number(value))
   const input = (key: TextKey, label: string, hint: string, placeholder?: string) => (
     // From the draft when there is one, so a field Advanced folded away comes back as I left it.
     <SettingsInput label={label} hint={hint} initialValue={draft[key] ?? v[key]} placeholder={placeholder} onChangeText={set(key)} />
@@ -215,6 +215,8 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
               <SettingsSwitch label={m.auto.settingNames.autoReviewBacklog} hint={m.auto.settingHelp.autoReviewBacklog} value={v.backlog} onValueChange={apply('backlog')} />
               <SettingsSelect label={m.auto.settingNames.autoReviewMaxTurns} hint={m.auto.settingHelp.autoReviewMaxTurns} value={String(v.maxTurns)}
                 options={options(TURN_CHOICES, DEFAULT_CONFIG.maxTurns)} onValueChange={number('maxTurns')} />
+              <SettingsSelect label={t('settings.maxMinutes')} hint={t('settings.maxMinutesHint')} value={String(v.maxMinutes)}
+                options={options(TIME_CHOICES, DEFAULT_CONFIG.maxMinutes)} onValueChange={number('maxMinutes')} />
               <SeverityRow key={v.severityNames} c={c} label={t('settings.severityNames')} hint={t('settings.severityNamesHint')} initialValue={draft.severityNames ?? v.severityNames}
                 fallback={SEVERITIES.map(s => m.auto.severities[s])} onChangeText={set('severityNames')} />
               {/* One file a line, saved as the setting's comma-separated list. */}

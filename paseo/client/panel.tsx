@@ -521,6 +521,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
     [m.auto.settingNames.autoReviewLarge, v.large ? t('status.yes') : t('status.no')],
     [m.auto.settingNames.autoReviewBacklog, v.backlog ? t('status.yes') : t('status.no')],
     [m.auto.settingNames.autoReviewMaxTurns, String(v.maxTurns)],
+    [t('settings.maxMinutes'), String(v.maxMinutes)],
     [m.auto.settingNames.autoReviewTools, v.tools === 'all' ? t('settings.toolsAll') : t('settings.toolsRead')],
   ]
   if (asking !== undefined)

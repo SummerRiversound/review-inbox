@@ -346,6 +346,7 @@ export const zhTW: Messages = {
     unreadable: '無法讀取審查者的回答',
     turnLimit: (turns: number) => `審查者在回答前用完了 ${turns} 輪；可在 /config 中調高 autoReviewMaxTurns`,
     turnLimitSettings: (turns: number) => `審查者在回答前用完了 ${turns} 輪；可在自動審查設定的輪數中調高`,
+    timeLimitSettings: (minutes: number) => `審查者未在 ${minutes} 分鐘內回答；可在自動審查設定的時間限制中調高`,
     carried: (sha: string) => `從 ${sha} 移來，內容相同`,
     stale: (sha: string) => `${sha} 上的待送出審查之後有新提交：現在發布會審查已不存在的程式碼`,
     refine: "在工作階段中完善",

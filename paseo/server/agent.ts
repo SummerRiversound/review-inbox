@@ -13,8 +13,6 @@ type PaseoApi = PluginHandlerContext['paseo']
 import type { Reviewer } from './review'
 import { READ_ITEM, RUN_ASK } from './requests'
 
-// A review given up on after this long; its workspace is archived, which stops its agent.
-const RUN_MS = 30 * 60_000
 // Said by a run stopped because its PR got new commits, closed or stopped asking for me; it is never stored.
 const STOPPED = 'the review was stopped'
 const DENIED = 'Nobody can answer a permission request during an auto review. Do without it and finish the review.'
@@ -197,12 +195,13 @@ export const paseoReviewer =
           prompt: run.prompt,
           background: true,
         })
-        const deadline = Date.now() + RUN_MS
+        // A review still going then is given up on; its workspace is archived, which stops its agent.
+        const deadline = Date.now() + run.maxMinutes * 60_000
         // The next turn: the first, or a follow-up the plugin sends after a turn that asked for more.
         let next: string | undefined
         for (;;) {
           const left = deadline - Date.now()
-          if (left <= 0) return { error: 'the review took longer than 30 minutes' }
+          if (left <= 0) return { error: 'the reviewer ran out of time', outOfTime: true }
           // A stop does not wait for the turn: the workspace is archived below, which ends it.
           const finish = next === undefined ? agent.waitForFinish(left) : agent.run(next, { timeoutMs: left })
           next = undefined
@@ -218,6 +217,7 @@ export const paseoReviewer =
             if (next === undefined) return { answer: said }
             continue
           }
+          if (done.status === 'timeout') continue
           if (done.status !== 'permission') {
             const error = done.error ?? `the reviewer stopped (${done.status})`
             return OUT_OF_TURNS.test(error) ? { error, outOfTurns: true } : { error }

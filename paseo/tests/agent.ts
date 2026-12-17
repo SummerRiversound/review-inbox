@@ -69,7 +69,7 @@ function fakePaseo(turn: (cwd: string, n: number) => Promise<void> | void, permi
   return { paseo: () => api as never, created, answered, archived, sent, projects, open }
 }
 
-const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, skipApprovals: false, maxTurns: 40, followUp: async () => undefined, signal: new AbortController().signal }
+const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, skipApprovals: false, maxTurns: 40, maxMinutes: 60, followUp: async () => undefined, signal: new AbortController().signal }
 const call = (input: unknown, cwd: string) => submitTool.execute(input as never, { agent: { cwd } as never, paseo: undefined as never, signal: new AbortController().signal })
 
 test('the answer is what the reviewer submits through the tool, after the run check refuses a verdict its findings do not bear out', async () => {
@@ -149,6 +149,29 @@ test('a reviewer stopped by its turn limit says so, apart from other failures', 
   }
   assert.deepEqual(await failing('Reached maximum number of turns (40)'), { error: 'Reached maximum number of turns (40)', outOfTurns: true })
   assert.deepEqual(await failing('Claude run failed'), { error: 'Claude run failed' })
+})
+
+test('a reviewer is given the minutes the run allows and no more, also when Paseo stops waiting early; its workspace goes with it', async () => {
+  const { paseo, created, archived } = fakePaseo(() => undefined)
+  const api = paseo() as unknown as { workspaces: { create: (o: never) => Promise<{ agents: { create: (o: never) => Promise<object> } }> } }
+  const open = api.workspaces.create
+  const waits: number[] = []
+  api.workspaces.create = async o => {
+    const workspace = await open(o)
+    const create = workspace.agents.create
+    const waitForFinish = async (ms: number) => {
+      waits.push(ms)
+      await new Promise(done => setTimeout(done, waits.length === 1 ? ms / 2 : ms))
+      return { status: 'timeout', error: null, lastMessage: null, final: null }
+    }
+    workspace.agents.create = async a => ({ ...(await create(a)), waitForFinish })
+    return workspace
+  }
+  const out = await paseoReviewer(paseo)({ ...RUN, maxMinutes: 0.005, check: () => undefined })
+  assert.deepEqual(out, { error: 'the reviewer ran out of time', outOfTime: true })
+  assert.ok(waits[0]! > 100 && waits[0]! <= 300, String(waits[0]))
+  assert.ok(waits[1]! < waits[0]!)
+  assert.deepEqual([created.length, archived.filter(path => path === RUN.folder).length], [1, 1])
 })
 
 test('a reviewer that never submits falls back to its last message', async () => {
