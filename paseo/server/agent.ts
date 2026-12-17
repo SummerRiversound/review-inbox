@@ -86,7 +86,7 @@ export function allows(request: { name: string; input?: Record<string, unknown> 
 const OWN_TOOLS = `mcp__paseo__${SUBMIT_TOOL},mcp__paseo__${REQUEST_TOOL}`
 // How a Claude reviewer is started, so its limits hold before any tool runs: no setting source drops the person's
 // settings files (their allow rules, hooks and plugins), file tools refuse reads outside the working folder, only
-// Read, Grep and Glob exist, no MCP server but Paseo's own carries the submit tool, and the mode is Always Ask
+// Read, Grep, Glob and ToolSearch (which only loads a tool's definition) exist, no MCP server but Paseo's own carries the submit tool, and the mode is Always Ask
 // whatever the person's default is. Not Claude Code's --restricted: Paseo always launches Claude with bypass allowed,
 // and restricted mode exits at once on that. All of it goes as flags, since Paseo's provider options take neither
 // settingSources nor this permission setting; the later --setting-sources wins over the one Paseo passes.
@@ -98,7 +98,8 @@ export const LOCKED = {
       'setting-sources': '',
       settings: JSON.stringify({ permissions: { blockFileToolReadsOutsideWorkingDirectories: true } }),
       'strict-mcp-config': null,
-      tools: 'Read,Grep,Glob',
+      // Without ToolSearch Claude Code loads the definition of every Paseo tool, over 100 of them, into each review.
+      tools: 'Read,Grep,Glob,ToolSearch',
       'allowed-tools': OWN_TOOLS,
     },
   },

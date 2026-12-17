@@ -90,7 +90,7 @@ test('the answer is what the reviewer submits through the tool, after the run ch
   assert.deepEqual(reviewTools(RUN.folder), [])
 })
 
-test('a Claude reviewer starts locked whatever the person set up: none of their settings files, no reads outside the run folder, Always Ask, read tools only, no MCP server of theirs', async () => {
+test('a Claude reviewer starts locked whatever the person set up: none of their settings files, no reads outside the run folder, Always Ask, read tools only plus the search that loads the answering tools, no MCP server of theirs', async () => {
   const { paseo, created } = fakePaseo(() => undefined)
   await paseoReviewer(paseo)({ ...RUN, check: () => undefined })
   assert.equal(created[0]!.config.modeId, 'default')
@@ -101,7 +101,7 @@ test('a Claude reviewer starts locked whatever the person set up: none of their 
     'setting-sources': '',
     settings: '{"permissions":{"blockFileToolReadsOutsideWorkingDirectories":true}}',
     'strict-mcp-config': null,
-    tools: 'Read,Grep,Glob',
+    tools: 'Read,Grep,Glob,ToolSearch',
     'allowed-tools': 'mcp__paseo__review_inbox_submit_review,mcp__paseo__review_inbox_request_data',
     'max-turns': '40',
   })
