@@ -26,35 +26,47 @@ function fakePaseo(turn: (cwd: string, n: number) => Promise<void> | void, permi
   const archived: string[] = []
   const sent: string[] = []
   let pending = permissions
-  const api = {
-    providers: { listModes: async () => ({ modes }) },
-    agents: {
-      create: async (options: (typeof created)[number]) => {
-        created.push(options)
-        return {
-          get pendingPermissions() {
-            return pending
-          },
-          waitForFinish: async () => {
-            if (pending.length > 0) return { status: 'permission', error: null, lastMessage: null, final: null }
-            await turn(options.cwd, 0)
-            return { status: 'idle', error: null, lastMessage: messages[0] ?? 'Done.', final: null }
-          },
-          run: async (text: string) => {
-            sent.push(text)
-            await turn(options.cwd, sent.length)
-            return { status: 'idle', error: null, lastMessage: messages[sent.length] ?? 'Done.', final: null }
-          },
-          respondToPermission: async ({ requestId, response }: { requestId: string; response: { behavior: string } }) => {
-            answered.push([requestId, response.behavior])
-            pending = pending.filter(p => p.id !== requestId)
-          },
-          archive: async () => (archived.push(options.cwd), { archivedAt: '' }),
-        }
-      },
-    },
+  let workspaces = 0
+  const projects: { projectId: string; projectRootPath: string }[] = []
+  const open = new Map<string, string>()
+  // As Paseo does: a folder given no project gets its own, found again by its root, and archiving a workspace leaves its project.
+  const openWorkspace = async ({ source }: { source: { path: string; projectId?: string } }) => {
+    if (source.projectId !== undefined && !projects.some(p => p.projectId === source.projectId)) throw new Error('unknown_project')
+    let project = projects.find(p => (source.projectId === undefined ? p.projectRootPath === source.path : p.projectId === source.projectId))
+    if (!project) projects.push((project = { projectId: `prj_${projects.length}`, projectRootPath: source.path }))
+    const id = `wks_${workspaces++}`
+    open.set(id, source.path)
+    return {
+      id,
+      projectId: project.projectId,
+      agents: { create: (options: Omit<(typeof created)[number], 'cwd'>) => createAgent({ ...options, cwd: source.path }) },
+      archive: async () => (open.delete(id), archived.push(source.path), { error: null }),
+    }
   }
-  return { paseo: () => api as never, created, answered, archived, sent }
+  const createAgent = async (options: (typeof created)[number]) => {
+    created.push(options)
+    return {
+      get pendingPermissions() {
+        return pending
+      },
+      waitForFinish: async () => {
+        if (pending.length > 0) return { status: 'permission', error: null, lastMessage: null, final: null }
+        await turn(options.cwd, 0)
+        return { status: 'idle', error: null, lastMessage: messages[0] ?? 'Done.', final: null }
+      },
+      run: async (text: string) => {
+        sent.push(text)
+        await turn(options.cwd, sent.length)
+        return { status: 'idle', error: null, lastMessage: messages[sent.length] ?? 'Done.', final: null }
+      },
+      respondToPermission: async ({ requestId, response }: { requestId: string; response: { behavior: string } }) => {
+        answered.push([requestId, response.behavior])
+        pending = pending.filter(p => p.id !== requestId)
+      },
+    }
+  }
+  const api = { providers: { listModes: async () => ({ modes }) }, projects: { list: async () => ({ projects }) }, workspaces: { create: openWorkspace } }
+  return { paseo: () => api as never, created, answered, archived, sent, projects, open }
 }
 
 const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, skipApprovals: false, maxTurns: 40, followUp: async () => undefined, signal: new AbortController().signal }
@@ -124,9 +136,15 @@ test('with approvals skipped, a reviewer with every tool starts in the mode that
 test('a reviewer stopped by its turn limit says so, apart from other failures', async () => {
   const failing = (error: string) => {
     const { paseo } = fakePaseo(() => undefined)
-    const api = paseo() as unknown as { agents: { create: (o: unknown) => Promise<{ waitForFinish: () => Promise<unknown> }> } }
-    const create = api.agents.create
-    api.agents.create = async o => ({ ...(await create(o)), waitForFinish: async () => ({ status: 'error', error, lastMessage: null, final: null }) })
+    type Create = (o: unknown) => Promise<object>
+    const api = paseo() as unknown as { workspaces: { create: (o: unknown) => Promise<{ agents: { create: Create } }> } }
+    const open = api.workspaces.create
+    api.workspaces.create = async o => {
+      const workspace = await open(o)
+      const create = workspace.agents.create
+      workspace.agents.create = async a => ({ ...(await create(a)), waitForFinish: async () => ({ status: 'error', error, lastMessage: null, final: null }) })
+      return workspace
+    }
     return paseoReviewer(() => api as never)({ ...RUN, check: () => undefined })
   }
   assert.deepEqual(await failing('Reached maximum number of turns (40)'), { error: 'Reached maximum number of turns (40)', outOfTurns: true })
@@ -148,11 +166,25 @@ test('permission requests on the allow list are approved and the rest refused, a
   assert.deepEqual(answered, [['a', 'allow'], ['b', 'deny']])
 })
 
-test('a review stopped while its agent reads archives the agent at once and gives no answer; one stopped before it starts opens no agent', async () => {
+test('every review runs in one project, rooted at the folder that holds the run folders, and leaves no workspace open, also when its agent cannot start', async () => {
+  const { paseo, created, projects, open } = fakePaseo(() => undefined)
+  const folders = ['/runs/o-r-1-abc1234', '/runs/o-r-2-def5678']
+  for (const folder of folders) await paseoReviewer(paseo)({ ...RUN, folder, check: () => undefined })
+  assert.deepEqual(created.map(c => c.cwd), folders)
+  assert.deepEqual(projects.map(p => p.projectRootPath), ['/runs'])
+  assert.equal(open.size, 0)
+
+  const refused = fakePaseo(() => undefined)
+  Object.defineProperty(refused.created, 'push', { value: () => { throw new Error('no such model') } })
+  await assert.rejects(paseoReviewer(refused.paseo)({ ...RUN, check: () => undefined }), /no such model/)
+  assert.equal(refused.open.size, 0)
+})
+
+test('a review stopped while its agent reads archives its workspace at once and gives no answer; one stopped before it starts opens no agent', async () => {
   const stop = new AbortController()
   const { paseo, archived } = fakePaseo(() => (stop.abort(), new Promise<void>(() => undefined)))
   assert.deepEqual(await paseoReviewer(paseo)({ ...RUN, signal: stop.signal, check: () => undefined }), { error: 'the review was stopped' })
-  assert.deepEqual(archived, [RUN.folder])
+  assert.equal(archived.at(-1), RUN.folder)
   assert.deepEqual(reviewTools(RUN.folder), [])
 
   const later = fakePaseo(() => undefined)

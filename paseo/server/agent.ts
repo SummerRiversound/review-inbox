@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { type AgentToolDefinition, defineAgentTool, type PluginHandlerContext } from '@getpaseo/plugin/server'
 import { z } from 'zod'
 import { MAX_READ_ITEMS, REQUEST_TOOL, SUBMIT_TOOL } from '../shared/autoreview'
@@ -13,7 +13,7 @@ type PaseoApi = PluginHandlerContext['paseo']
 import type { Reviewer } from './review'
 import { READ_ITEM, RUN_ASK } from './requests'
 
-// A review given up on after this long; its agent is archived, which stops it.
+// A review given up on after this long; its workspace is archived, which stops its agent.
 const RUN_MS = 30 * 60_000
 // Said by a run stopped because its PR got new commits, closed or stopped asking for me; it is never stored.
 const STOPPED = 'the review was stopped'
@@ -150,6 +150,17 @@ const OUT_OF_TURNS = /Reached maximum number of turns \(\d+\)/
 // Another provider cannot be held to reading before its tools run, so auto review refuses it.
 export const UNSUPPORTED = 'auto review runs only on Claude or Codex, whose reviewer can be held to reading; pick one in the auto review settings'
 
+// The one project every run's workspace goes in, rooted at the folder that holds the run folders. Left to itself Paseo registers
+// a project for each run folder, and it stays after the folder is gone: a plugin has no call to remove one.
+async function runsProject(api: PaseoApi, root: string): Promise<string | undefined> {
+  const known = (await api.projects.list()).projects.find(p => p.projectRootPath === root)
+  if (known) return known.projectId
+  // Opening a workspace there registers the project, which outlives it.
+  const opened = await api.workspaces.create({ source: { kind: 'directory', path: root }, background: true })
+  await opened.archive().catch(() => undefined)
+  return opened.projectId ?? undefined
+}
+
 // The reviewer as a Paseo background agent in the run folder: no tab, no notification. A permission request has
 // nobody to answer it, so only the allow list above passes and the review goes on, with either tools setting.
 export const paseoReviewer =
@@ -168,26 +179,30 @@ export const paseoReviewer =
     const slot: Waiting = { check: run.check }
     waiting.set(name, slot)
     try {
-      const agent = await api.agents.create({
-        config: {
-          provider: run.provider,
-          ...(run.thinking ? { thinkingOptionId: run.thinking } : {}),
-          systemPrompt: run.system,
-          ...(codex ? codexLaunch(run.tools, await codexConfig(), run.skipApprovals) : launchConfig(run.tools, run.maxTurns, run.skipApprovals)),
-        },
-        cwd: run.folder,
+      const workspace = await api.workspaces.create({
+        source: { kind: 'directory', path: run.folder, projectId: await runsProject(api, dirname(run.folder)) },
         title: run.title,
-        prompt: run.prompt,
         background: true,
       })
       try {
+        const agent = await workspace.agents.create({
+          config: {
+            provider: run.provider,
+            ...(run.thinking ? { thinkingOptionId: run.thinking } : {}),
+            systemPrompt: run.system,
+            ...(codex ? codexLaunch(run.tools, await codexConfig(), run.skipApprovals) : launchConfig(run.tools, run.maxTurns, run.skipApprovals)),
+          },
+          title: run.title,
+          prompt: run.prompt,
+          background: true,
+        })
         const deadline = Date.now() + RUN_MS
         // The next turn: the first, or a follow-up the plugin sends after a turn that asked for more.
         let next: string | undefined
         for (;;) {
           const left = deadline - Date.now()
           if (left <= 0) return { error: 'the review took longer than 30 minutes' }
-          // A stop does not wait for the turn: the agent is archived below, which ends it.
+          // A stop does not wait for the turn: the workspace is archived below, which ends it.
           const finish = next === undefined ? agent.waitForFinish(left) : agent.run(next, { timeoutMs: left })
           next = undefined
           finish.catch(() => undefined)
@@ -212,7 +227,8 @@ export const paseoReviewer =
           }
         }
       } finally {
-        await agent.archive().catch(() => undefined)
+        // Its agent goes with it, which stops one still working.
+        await workspace.archive().catch(() => undefined)
       }
     } finally {
       waiting.delete(name)
