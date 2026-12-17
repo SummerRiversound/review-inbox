@@ -62,6 +62,7 @@ import { itemKey } from '../shared/inbox'
 import { mappedPath, parseRepoPaths } from '../shared/sessions'
 import { type InboxConfig, skillNames } from '../shared/settings'
 import type { AutoJob, AutoResult, AutoReviewFile, InboxFile, InboxItem, PostedReview, RunRequest } from '../shared/types'
+import { type Exec, prepareEnv, withFindings } from './env'
 import { answerReads, parseReadRequest, parseRunRequest } from './requests'
 
 // One review run handed to an agent: its answer, the last message of its turn, or why there is none.
@@ -105,6 +106,8 @@ export type ReviewDeps = {
   now: () => number
   // The language setting as read on this machine: what the reviewer writes in and its messages.
   language: (config: InboxConfig) => Language
+  // Runs the package managers that prepare a review's test environment, under a time limit.
+  exec: Exec
   // Says a run finished, as the drawer's toast does; left out where the host cannot notify.
   announce?: (item: InboxItem, text: string) => Promise<unknown>
   // How I usually sound, as learned from my own review comments; undefined while none is learned.
@@ -135,9 +138,25 @@ export const toolsFor = (config: InboxConfig, job: AutoJob, head: string): RunTo
 // What a run holds outside its folder while it runs: my 👀 on the PR and the worktree in my checkout.
 type Held = Pick<AutoJob, 'lock' | 'checkout'>
 
-// Run requests whose job a new head, a closed PR or a withdrawn request took away: their folder and worktree are no longer waited for.
-const droppedRequests = (before: AutoReviewFile, after: AutoReviewFile): [string, AutoJob][] =>
-  Object.entries(before.jobs).filter(([key, job]) => job.permission !== undefined && after.jobs[key]?.headSha !== job.headSha)
+// Run requests, and runs a daemon left when it stopped, whose job a new head, a closed PR or a withdrawn request took away: what they
+// hold (folder, worktree, 👀) is no longer waited for.
+const droppedRuns = (before: AutoReviewFile, after: AutoReviewFile): [string, AutoJob][] =>
+  Object.entries(before.jobs).filter(([key, job]) => (job.permission !== undefined || job.status === 'running') && after.jobs[key]?.headSha !== job.headSha)
+
+// The checkout a run folder's worktree belongs to, from the gitdir line git writes in it; undefined when the folder holds no worktree.
+const worktreeOwner = async (folder: string) => {
+  const gitdir = /^gitdir: (.+)$/m.exec(await readFile(join(folder, 'repo', '.git'), 'utf8').catch(() => ''))?.[1]
+  return gitdir === undefined ? undefined : dirname(dirname(gitdir.trim()))
+}
+// The base branch pr.json names, or undefined when it is not there.
+const baseOf = async (folder: string) => {
+  try {
+    const base: unknown = JSON.parse(await readFile(join(folder, 'pr.json'), 'utf8')).baseRefName
+    return typeof base === 'string' && base ? base : undefined
+  } catch {
+    return undefined
+  }
+}
 
 // A reviewer stopped by its turn limit: the same limit would stop it again, so it is not tried once more.
 class OutOfTurns extends Error {}
@@ -192,6 +211,8 @@ const RULE_FILE_BYTES = 64_000
 // that has every tool of the person's setup. The plugin, not the agent, makes the pending review.
 export function createAutoReview(deps: ReviewDeps) {
   let isRunning = false
+  // Run folders no job names are removed once, at the first step that reads the lists whole.
+  let swept = false
   // The run going now, stopped when its PR gets new commits, closes or stops asking for me.
   let current: { key: string; head: string; stop: AbortController } | undefined
 
@@ -386,9 +407,18 @@ export function createAutoReview(deps: ReviewDeps) {
             }),
       )
     }
+    // With every tool and a checkout, the test environment is made before the reviewer starts; a failure leaves it to the reviewer.
+    const prepare = async () => {
+      const base = await baseOf(folder)
+      const mine = mappedPath(item.repo, parseRepoPaths(config.repoPaths), homedir())
+      const baseFile = async (path: string) => (base ? deps.gh(contentArgs(item.repo, path, base), env).catch(() => undefined) : undefined)
+      const found = await prepareEnv({ exec: deps.exec, platform: process.platform, baseFile }, folder, mine)
+      if (Object.keys(found).length > 0) await edit(config, file => ({ ...file, staleFolders: withFindings(file.staleFolders, item.repo, found, deps.now()) }))
+    }
     try {
       await setJob(config, key, head, { ...held, contentKey: contentKey(files) })
       if (!kept) await fill()
+      if (config.tools === 'all' && held.checkout) await prepare().catch((error: unknown) => console.error(`[review-inbox] test environment for ${key} failed:`, error))
       // What the reviewer is told is read from the folder, so a review that follows a run request is told the same.
       const listed = async (dir: string) => (await readdir(join(folder, dir)).catch(() => [] as string[])).sort().map(name => `${dir}/${name}`)
       const names = parseSeverityNames(config.severityNames, m.auto.severities)
@@ -522,10 +552,12 @@ export function createAutoReview(deps: ReviewDeps) {
     if (inbox?.fetchedAt === undefined || inbox.error !== undefined) return
     const now = deps.now()
     const left: [string, AutoJob][] = []
+    const named = new Set<string>()
     const picked = await serial(async () => {
       const read = (await deps.loadAuto(config)) ?? { jobs: {} }
       const file = trackHeads(read, inbox.items, now)
-      left.push(...droppedRequests(read, file))
+      for (const [key, job] of Object.entries(file.jobs)) named.add(runName(key, job.headSha))
+      left.push(...droppedRuns(read, file))
       file.enabledAt ??= now
       // A run the daemon left when it stopped goes back to the front of the queue, not counted as an attempt; what it held is taken off below.
       for (const [key, job] of Object.entries(file.jobs))
@@ -543,6 +575,12 @@ export function createAutoReview(deps: ReviewDeps) {
     if (left.length > 0) {
       const env = await deps.env(config.githubUser)
       for (const [key, job] of left) await removeRun(join(deps.runsDir, runName(key, job.headSha)), job, env)
+    }
+    // A folder no job names was left by a run however it ended, so it goes, worktree first; a waiting run request's job names its folder.
+    if (!swept) {
+      swept = true
+      for (const name of await readdir(deps.runsDir).catch(() => [] as string[]))
+        if (!named.has(name)) await removeRun(join(deps.runsDir, name), { checkout: await worktreeOwner(join(deps.runsDir, name)) }, {})
     }
     if (picked === undefined) return
     const { key, item, job } = picked
@@ -651,7 +689,7 @@ export function createAutoReview(deps: ReviewDeps) {
       const read = (await deps.loadAuto(config)) ?? { jobs: {} }
       const next = trackHeads(read, inbox.items, deps.now())
       if (next.jobs[running.key]?.headSha === running.head) return false
-      dropped.push(...droppedRequests(read, next))
+      dropped.push(...droppedRuns(read, next))
       await deps.saveAuto(config, next)
       return true
     })

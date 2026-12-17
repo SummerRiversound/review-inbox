@@ -115,8 +115,10 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
     )
   }
   // A suggestion applied sets its setting to the next choice, or opens Repository folders on Not found; dismissed, its key is kept.
+  // A stale folder has nothing to apply here: the command is mine to run in my folder.
   const applyCheck = (check: SetupCheck) => {
     if (check.kind === 'folders') return setFoldersOpen(true)
+    if (check.kind === 'env') return
     const dismissedChecks = v.dismissedChecks.filter(id => id !== check.id)
     void state.save(check.kind === 'turns' ? { ...v, maxTurns: check.next, dismissedChecks } : { ...v, daily: check.next, dismissedChecks }, state.revision)
   }
@@ -227,6 +229,8 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
   )
 }
 
+const ENV_WHY = { behind: 'check.envBehind', unsynced: 'check.envUnsynced', cache: 'check.envCache' } as const
+
 // The Check section: each suggestion as a question, one muted line of evidence, a warning when it raises cost, then apply and Dismiss.
 function Checks({ c, compact, checks, maxTurns, onApply, onDismiss }: {
   c: PluginSurfaceProps['theme']['colors']
@@ -246,6 +250,7 @@ function Checks({ c, compact, checks, maxTurns, onApply, onDismiss }: {
   const text = (check: SetupCheck): { name: string; why: string; warn?: string } => {
     if (check.kind === 'turns') return { name: t('check.turns', { to: check.next }), why: t('check.turnsWhy', { count: check.failed, from: maxTurns }) }
     if (check.kind === 'daily') return { name: t('check.daily', { to: check.next === null ? t('status.noLimit') : check.next }), why: t('check.dailyWhy', { count: check.waiting }), warn: t('check.dailyCost') }
+    if (check.kind === 'env') return { name: t('check.env', { repo: check.repo }), why: t(ENV_WHY[check.reason], { command: check.command }) }
     const more = check.repos.length > 3 ? ` ${t('check.more', { count: check.repos.length - 3 })}` : ''
     return { name: t('check.folders'), why: t('check.foldersWhy', { names: check.repos.slice(0, 3).join(', ') + more }) }
   }
@@ -259,7 +264,7 @@ function Checks({ c, compact, checks, maxTurns, onApply, onDismiss }: {
             <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 17 }}>{why}</Text>
             {warn ? <Text style={{ color: c.statusWarning, fontSize: 12, lineHeight: 17 }}>{warn}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-              {button(check.kind === 'folders' ? t('check.connect') : t('check.apply'), true, () => onApply(check))}
+              {check.kind === 'env' ? null : button(check.kind === 'folders' ? t('check.connect') : t('check.apply'), true, () => onApply(check))}
               {button(t('check.dismiss'), false, () => onDismiss(check))}
             </View>
           </View>

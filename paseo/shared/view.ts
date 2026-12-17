@@ -8,7 +8,7 @@ import { atLeast, awayText, BAND_KEYS, type BandCounts, bandCounts, bandLabels, 
 import type { AutoReviewFile, AutoState, Capped, InboxFile, InboxItem, IssueItem, MyPr, Note, PermissionRequest, PostedReview, SearchGroup } from './types'
 
 // The fetched file as the panel reads it, with what the server alone knows beside it.
-export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors']; seenAt?: number; folders?: InboxView['folders']; home?: string; posted?: PostedReview[]; permissions?: PermissionRequest[] }): InboxView {
+export function toView(file: InboxFile | undefined, fetching: boolean, extra: { auto: Record<string, AutoState>; autoToday?: number; hidden: Record<string, string>; notes: Record<string, Note>; unchanged: InboxView['unchanged']; notifies: boolean; settling?: InboxView['settling']; settleErrors?: InboxView['settleErrors']; seenAt?: number; folders?: InboxView['folders']; home?: string; posted?: PostedReview[]; permissions?: PermissionRequest[]; staleFolders?: InboxView['staleFolders'] }): InboxView {
   const status = fetching ? 'loading' : file?.error !== undefined ? 'error' : file?.fetchedAt === undefined ? 'empty' : 'ready'
   return {
     status,
@@ -27,6 +27,7 @@ export function toView(file: InboxFile | undefined, fetching: boolean, extra: { 
     home: '',
     posted: [],
     permissions: [],
+    staleFolders: {},
     ...extra,
   }
 }

@@ -175,11 +175,11 @@ export function useFolders(hostId: string) {
   return { inbox, view, places, reading, auto, entries, missing: entries.filter(e => isMissing(e.kind)).map(e => e.repo) }
 }
 
-// The Check section's suggestions from the settings, the cards' auto-review lines and the folders not found; none until all are read.
+// The Check section's suggestions from the settings, the cards' auto-review lines, the folders not found and those too stale to borrow from; none until all are read.
 export function useSetupChecks(hostId: string) {
   const settings = useSettings(inboxSettings)
   const { view, missing } = useFolders(hostId)
-  return settings.status === 'ready' && view !== undefined ? setupChecks(settings.values, view.auto, missing) : []
+  return settings.status === 'ready' && view !== undefined ? setupChecks(settings.values, view.auto, missing, view.staleFolders) : []
 }
 
 // The repository folders as one row counting how each repository on the lists is placed: Auto (the main checkout of a Paseo project whose

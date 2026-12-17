@@ -47,7 +47,7 @@ Review Inbox shows the GitHub pull requests waiting for your review, each with a
 | Repository folders | Auto: the Paseo project whose git remote names the repository |
 | Refresh | Every 10 minutes |
 
-The settings screen opens with a Check section when a setting is holding reviews back, such as reviews stopping at the turn limit, with a button to change it.
+The settings screen opens with a Check section when a setting is holding reviews back, such as reviews stopping at the turn limit, with a button to change it. It also suggests updating a repository folder too stale for a review with All tools to borrow its packages from, with the command to run there; the plugin never changes your folder itself.
 
 ![The settings: Check, Review inbox, Auto review, and Cards and agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
 
@@ -65,7 +65,7 @@ The settings screen opens with a Check section when a setting is holding reviews
 
 **Read-only reviews.** A review that starts by itself is always read-only. On Claude, the agent gets only Read, Grep and Glob inside its folder, the plugin's own two tools, none of your settings files, hooks or plugins, and every other permission request is refused. On Codex it runs in a read-only sandbox with no network, no web search and no Paseo tools, though it can read other files and keeps the ChatGPT apps your Codex sign-in is connected to.
 
-**A review you start.** Run auto review, Try again and Review again ask first, naming the pull request and its commit. With All tools chosen, only that review runs as an ordinary agent of yours with your own tools, settings, skills and MCP servers, so it can run tests and commands, and a pull request's text can try to steer them. It answers no permission requests, so it can do only what your settings already allow. Granting a run request gives that one review, for that commit, every tool in the same way.
+**A review you start.** Run auto review, Try again and Review again ask first, naming the pull request and its commit. With All tools chosen, only that review runs as an ordinary agent of yours with your own tools, settings, skills and MCP servers, so it can run tests and commands, and a pull request's text can try to steer them. It answers no permission requests, so it can do only what your settings already allow. Granting a run request gives that one review, for that commit, every tool in the same way. Before it starts, the plugin prepares the pull request's Python (uv) and Node (npm) dependencies inside the review's folder: from uv's cache, or a copy-on-write clone of your repository folder's `node_modules` when its lockfile matches, installing only what those lack.
 
 ## Languages
 

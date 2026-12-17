@@ -47,7 +47,7 @@ La boîte de réception des revues affiche à côté de vos agents dans Paseo le
 | Dossiers des dépôts | Automatique : le projet Paseo dont le remote git nomme le dépôt |
 | Actualisation | Toutes les 10 minutes |
 
-Les réglages s'ouvrent sur une section Vérification quand un réglage retient les revues, par exemple des revues arrêtées à la limite de tours, avec un bouton pour le modifier.
+Les réglages s'ouvrent sur une section Vérification quand un réglage retient les revues, par exemple des revues arrêtées à la limite de tours, avec un bouton pour le modifier. Elle suggère aussi de mettre à jour un dossier de dépôt trop ancien pour qu'une revue avec tous les outils emprunte ses paquets, avec la commande à y lancer ; le plugin ne modifie jamais votre dossier lui-même.
 
 ![Les réglages : Vérification, Boîte de réception des revues, Revue automatique, et Cartes et agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
 
@@ -65,7 +65,7 @@ Les réglages s'ouvrent sur une section Vérification quand un réglage retient 
 
 **Revues en lecture seule.** Une revue qui démarre d'elle-même est toujours en lecture seule. Sur Claude, l'agent reçoit seulement Read, Grep et Glob dans son dossier, les deux outils propres au plugin, aucun de vos fichiers de réglages, hooks ou plugins, et toute autre demande d'autorisation est refusée. Sur Codex, elle s'exécute dans un bac à sable en lecture seule, sans réseau, sans recherche web et sans outils Paseo, mais elle peut lire d'autres fichiers et garde les apps ChatGPT auxquelles votre connexion Codex est liée.
 
-**Une revue que vous lancez.** Lancer la revue automatique, Réessayer et Refaire la revue demandent d'abord confirmation, en nommant la pull request et son commit. Avec Tous les outils choisi, seule cette revue s'exécute comme un agent ordinaire à vous, avec vos propres outils, réglages, skills et serveurs MCP : elle peut donc lancer des tests et des commandes, et le texte d'une pull request peut tenter de les diriger. Elle ne répond à aucune demande d'autorisation, si bien qu'elle ne peut faire que ce que vos réglages autorisent déjà. Autoriser une demande d'exécution donne de la même façon tous les outils à cette seule revue, pour ce commit.
+**Une revue que vous lancez.** Lancer la revue automatique, Réessayer et Refaire la revue demandent d'abord confirmation, en nommant la pull request et son commit. Avec Tous les outils choisi, seule cette revue s'exécute comme un agent ordinaire à vous, avec vos propres outils, réglages, skills et serveurs MCP : elle peut donc lancer des tests et des commandes, et le texte d'une pull request peut tenter de les diriger. Elle ne répond à aucune demande d'autorisation, si bien qu'elle ne peut faire que ce que vos réglages autorisent déjà. Autoriser une demande d'exécution donne de la même façon tous les outils à cette seule revue, pour ce commit. Avant son lancement, le plugin prépare les dépendances Python (uv) et Node (npm) de la pull request dans le dossier de la revue : depuis le cache de uv, ou par un clone copy-on-write du `node_modules` de votre dossier du dépôt quand son lockfile est le même, en n'installant que ce qui manque.
 
 ## Langues
 

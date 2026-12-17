@@ -47,7 +47,7 @@ Der Review-Posteingang zeigt die GitHub-Pull-Requests, die auf dein Review warte
 | Repository-Ordner | Automatisch: das Paseo-Projekt, dessen Git-Remote das Repository nennt |
 | Aktualisierung | Alle 10 Minuten |
 
-Die Einstellungen öffnen sich mit einem Abschnitt Prüfung, wenn eine Einstellung Reviews aufhält, etwa Reviews, die am Zuglimit stoppen, mit einer Schaltfläche, sie zu ändern.
+Die Einstellungen öffnen sich mit einem Abschnitt Prüfung, wenn eine Einstellung Reviews aufhält, etwa Reviews, die am Zuglimit stoppen, mit einer Schaltfläche, sie zu ändern. Außerdem schlägt er vor, einen Repository-Ordner zu aktualisieren, der zu alt ist, als dass ein Review mit allen Werkzeugen seine Pakete ausleihen könnte, mit dem Befehl, der dort auszuführen ist; das Plugin ändert deinen Ordner nie selbst.
 
 ![Die Einstellungen: Prüfung, Review-Posteingang, Auto-Review und Karten und Agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
 
@@ -65,7 +65,7 @@ Die Einstellungen öffnen sich mit einem Abschnitt Prüfung, wenn eine Einstellu
 
 **Reviews nur lesend.** Ein Review, das von selbst startet, ist immer nur lesend. Auf Claude bekommt der Agent nur Read, Grep und Glob innerhalb seines Ordners, die zwei eigenen Werkzeuge des Plugins, keine deiner Einstellungsdateien, Hooks oder Plugins, und jede andere Berechtigungsanfrage wird abgelehnt. Auf Codex läuft er in einer schreibgeschützten Sandbox ohne Netzwerk, ohne Websuche und ohne Paseo-Werkzeuge, kann aber andere Dateien lesen und behält die ChatGPT-Apps, mit denen deine Codex-Anmeldung verbunden ist.
 
-**Ein Review, das du startest.** Automatisches Review starten, Erneut versuchen und Erneut reviewen fragen zuerst nach und nennen den Pull Request und seinen Commit. Mit Alle Werkzeuge läuft nur dieses Review als gewöhnlicher Agent von dir, mit deinen eigenen Werkzeugen, Einstellungen, Skills und MCP-Servern, sodass er Tests und Befehle ausführen kann, und der Text eines Pull Requests kann versuchen, sie zu lenken. Er beantwortet keine Berechtigungsanfragen und kann daher nur tun, was deine Einstellungen ohnehin erlauben. Eine Ausführungsanfrage zu erlauben gibt diesem einen Review für diesen Commit auf dieselbe Weise alle Werkzeuge.
+**Ein Review, das du startest.** Automatisches Review starten, Erneut versuchen und Erneut reviewen fragen zuerst nach und nennen den Pull Request und seinen Commit. Mit Alle Werkzeuge läuft nur dieses Review als gewöhnlicher Agent von dir, mit deinen eigenen Werkzeugen, Einstellungen, Skills und MCP-Servern, sodass er Tests und Befehle ausführen kann, und der Text eines Pull Requests kann versuchen, sie zu lenken. Er beantwortet keine Berechtigungsanfragen und kann daher nur tun, was deine Einstellungen ohnehin erlauben. Eine Ausführungsanfrage zu erlauben gibt diesem einen Review für diesen Commit auf dieselbe Weise alle Werkzeuge. Bevor es startet, bereitet das Plugin die Python- (uv) und Node-Abhängigkeiten (npm) des Pull Requests im Ordner des Reviews vor: aus dem Cache von uv oder als Copy-on-Write-Klon des `node_modules` deines Repository-Ordners, wenn seine Lockfile übereinstimmt, und installiert nur, was dann noch fehlt.
 
 ## Sprachen
 

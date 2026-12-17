@@ -128,6 +128,8 @@ export type AutoReviewFile = {
   posted?: PostedReview[]
   // Paseo plugin only: when it first started with Auto review done; reviews posted before were never in a group to check.
   postedFrom?: number
+  // Paseo plugin only: my folder of each repository too stale to lend a review with every tool its test environment, and why.
+  staleFolders?: Record<string, { reason: 'behind' | 'unsynced' | 'cache'; ecosystem: 'uv' | 'npm'; at: number }>
 }
 
 // What a reviewer held to reading asks to run, in its own words: what to run, which finding it settles, and its findings so far.
