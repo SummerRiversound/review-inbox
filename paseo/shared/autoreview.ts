@@ -174,7 +174,7 @@ const DAEMON_ALL_ACCESS =
 const ACCESS: Record<ReviewerTools, string> = {
   read: 'You can read files only.',
   all: "You have every tool the person's own session has, under its permissions. Check for yourself before you ask the author: run the tests or the app when a finding turns on how the code runs, read more of the pull request on GitHub with gh, and read the other repositories it works with. Never post, comment, approve, push or change anything other people see, and change no file outside the run folder; the mod posts the review.",
-  daemon: "Nobody can answer a permission request in this run, and you have Read, Grep and Glob in the run folder only: no commands, no web, nothing outside it. What the review needs from GitHub is already there. Never post, comment, approve, push or change anything other people see; the plugin posts the review.",
+  daemon: "Nobody can answer a permission request in this run, and you have Read, Grep and Glob in the run folder only, plus ToolSearch to load the tools you answer and ask with: no commands, no web, nothing outside it. What the review needs from GitHub is already there. Never post, comment, approve, push or change anything other people see; the plugin posts the review.",
   'daemon-all': DAEMON_ALL_ACCESS,
   'daemon-all-text': DAEMON_ALL_ACCESS,
   'daemon-sandbox': "Nobody can answer a permission request in this run. Your commands run in a read-only sandbox: none can write a file or reach the network, and you have no web search and no MCP tools. Read only the run folder: what the review needs from GitHub is already there. Never post, comment, approve, push or change anything other people see; the plugin posts the review.",
