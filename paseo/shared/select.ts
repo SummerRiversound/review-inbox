@@ -26,3 +26,19 @@ export const groupState = (picked: readonly string[], keys: readonly string[]): 
 // A press on a group's tick: lets go of all its rows when all are picked, else picks the rest of them.
 export const pickGroup = (picked: readonly string[], keys: readonly string[]): string[] =>
   groupState(picked, keys) === 'all' ? picked.filter(k => !keys.includes(k)) : [...new Set([...picked, ...keys])]
+
+// What a row stands for on GitHub. A notification has no number, and only a review request has a summary.
+export type Ref = { repo: string; number?: number; title: string; url: string; author?: string; summary?: string }
+
+// The picked rows as text to paste into a session or a message, a pull request picked in two groups once with what either row knows.
+export const pickedText = (refs: readonly Ref[]): string => {
+  const byUrl = new Map<string, Ref>()
+  for (const r of refs) byUrl.set(r.url, { ...byUrl.get(r.url), ...r })
+  return [...byUrl.values()].map(r => [
+    // No @ before the author, so pasting this on GitHub notifies nobody.
+    `- ${r.repo}${r.number === undefined ? '' : `#${r.number}`} ${r.title}${r.author ? ` (by ${r.author})` : ''}`,
+    r.url,
+    // The title stands in for a summary that could not be written.
+    ...(r.summary && r.summary !== r.title ? [r.summary] : []),
+  ].join('\n  ')).join('\n')
+}
