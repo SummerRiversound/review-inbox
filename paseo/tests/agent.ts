@@ -72,6 +72,12 @@ function fakePaseo(turn: (cwd: string, n: number) => Promise<void> | void, permi
 const RUN = { folder: '/runs/o-r-1-abc1234', system: 'rules', prompt: 'task', title: 'Auto review o/r #1', provider: 'claude/claude-sonnet-5-5', thinking: '', tools: 'read' as const, skipApprovals: false, maxTurns: 40, maxMinutes: 60, followUp: async () => undefined, signal: new AbortController().signal }
 const call = (input: unknown, cwd: string) => submitTool.execute(input as never, { agent: { cwd } as never, paseo: undefined as never, signal: new AbortController().signal })
 
+test('the reviewer may submit a comment verdict, which holds the approval without asking for changes', () => {
+  const answer = { verdict: 'comment', summary: '**Holding approval.**', findings: [] }
+  assert.equal(submitTool.input.safeParse(answer).success, true)
+  assert.equal(submitTool.input.safeParse({ ...answer, verdict: 'merge' }).success, false)
+})
+
 test('the answer is what the reviewer submits through the tool, after the run check refuses a verdict its findings do not bear out', async () => {
   const replies: unknown[] = []
   const { paseo, created } = fakePaseo(async cwd => {
