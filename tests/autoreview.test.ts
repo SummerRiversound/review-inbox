@@ -208,7 +208,7 @@ test("the reviewer's answer is read from one JSON object, fenced or not, and fin
 
 const NAMES = { blocker: '블로커', major: '메이저', minor: '마이너', nit: 'nit' }
 
-test('a finding on a changed or context line of a hunk becomes a comment that opens with its severity and conclusion in bold, the reason below; any other goes into the body', () => {
+test("a finding on a changed or context line of a hunk becomes a comment that opens with its severity's colour, then its severity and conclusion in bold, the reason below; any other goes into the body", () => {
   // New-file lines 10 to 13: 10 context, 11 added, removed line skipped, 12 context; 20 is outside every hunk.
   const files = [{ filename: 'a.ts', patch: '@@ -10,3 +10,3 @@ fn\n keep\n+added\n-gone\n keep2' }, { filename: 'bin.png' }]
   const findings = [
@@ -220,22 +220,26 @@ test('a finding on a changed or context line of a hunk becomes a comment that op
   ]
   const { comments, rest } = placeFindings(files, findings, NAMES)
   expect(comments).toEqual([
-    { path: 'a.ts', line: 11, side: 'RIGHT', body: '**메이저 · on the added line**\nbecause it breaks' },
-    { path: 'a.ts', line: 12, side: 'RIGHT', body: '**마이너 · on context**' },
+    { path: 'a.ts', line: 11, side: 'RIGHT', body: '🟠 **메이저 · on the added line**\n\nbecause it breaks' },
+    { path: 'a.ts', line: 12, side: 'RIGHT', body: '🟡 **마이너 · on context**' },
   ])
   expect(rest.map(f => f.body)).toEqual(['outside', 'no patch', 'not in the PR'])
 })
 
-test('the body lists every finding under its severity, most severe first: one on the code by its conclusion, one outside the diff with its place and reason', () => {
+test('the body opens with the verdict as a heading in its colour, then lists every finding under its severity and colour, most severe first: one on the code by its conclusion, one outside the diff with a link to its line and its reason', () => {
   const onCode = { severity: 'minor' as const, path: 'a.ts', line: 11, body: 'stale doc\nthe count is wrong' }
   const rest = [
     { severity: 'nit' as const, path: 'a.ts', line: 20, body: 'outside' },
-    { severity: 'blocker' as const, path: 'b.ts', line: 3, body: 'data loss\nrows are dropped\nwhen the job retries' },
+    { severity: 'blocker' as const, path: 'src/my job.ts', line: 3, body: 'data loss\nrows are dropped\nwhen the job retries' },
   ]
-  expect(reviewBody('**Requesting changes (1 blocker).**', [onCode, ...rest], rest, 'abc', 'k1', NAMES)).toBe(
-    '**Requesting changes (1 blocker).**\n\n### 블로커\n\n- data loss (`b.ts:3`)\n  rows are dropped\n  when the job retries\n\n### 마이너\n\n- stale doc\n\n### nit\n\n- outside (`a.ts:20`)\n\n<!-- review-inbox auto-review sha=abc key=k1 -->',
+  const asked = { verdict: 'request-changes' as const, summary: '**Requesting changes (1 blocker).**\n\nThe e2e check is failing.', findings: [onCode, ...rest] }
+  expect(reviewBody(asked, rest, 'o/r', 'abc', 'k1', NAMES)).toBe(
+    '## 🔴 Requesting changes (1 blocker)\n\nThe e2e check is failing.\n\n#### 🔴 블로커\n\n- data loss · [`my job.ts:3`](https://github.com/o/r/blob/abc/src/my%20job.ts#L3)\n  rows are dropped\n  when the job retries\n\n#### 🟡 마이너\n\n- stale doc\n\n#### ⚪ nit\n\n- outside · [`a.ts:20`](https://github.com/o/r/blob/abc/a.ts#L20)\n\n<!-- review-inbox auto-review sha=abc key=k1 -->',
   )
-  expect(reviewBody('LGTM', [], [], 'abc', 'k1', NAMES)).toBe('LGTM\n\n<!-- review-inbox auto-review sha=abc key=k1 -->')
+  expect(reviewBody({ verdict: 'approve', summary: 'LGTM', findings: [] }, [], 'o/r', 'abc', 'k1', NAMES)).toBe('## 🟢 LGTM\n\n<!-- review-inbox auto-review sha=abc key=k1 -->')
+  expect(reviewBody({ verdict: 'approve', summary: '**승인.**', findings: [onCode] }, [], 'o/r', 'abc', 'k1', NAMES)).toBe(
+    '## 🟢 승인\n\n#### 🟡 마이너\n\n- stale doc\n\n<!-- review-inbox auto-review sha=abc key=k1 -->',
+  )
 })
 
 test('the pending review is created on the head with no event, its comments and body on stdin', () => {

@@ -564,9 +564,12 @@ function split(body: string): [string, string] {
   return [title.trim(), rest.join('\n').trim()]
 }
 
+// GitHub's markdown takes no colour, so each severity carries one in an emoji, the same in every language.
+const SEVERITY_ICONS: Record<Severity, string> = { blocker: '🔴', major: '🟠', minor: '🟡', nit: '⚪' }
+
 function label(f: Finding, names: SeverityNames): string {
   const [title, reason] = split(f.body)
-  return [`**${names[f.severity]} · ${title}**`, reason].filter(Boolean).join('\n')
+  return [`${SEVERITY_ICONS[f.severity]} **${names[f.severity]} · ${title}**`, reason].filter(Boolean).join('\n\n')
 }
 
 // One comment outside the diff makes GitHub refuse the whole review, so those go into the body instead.
@@ -583,18 +586,26 @@ export function placeFindings(files: PrFile[], findings: Finding[], names: Sever
 
 export const marker = (head: string, key: string) => `${AUTO_MARK}sha=${head} key=${key} -->`
 
-// Every finding listed under its severity, most severe first, so the body reads at a glance: one on the code by its conclusion, as its comment holds the rest; one outside the diff also with its place and reason, as it has no comment.
-export function reviewBody(summary: string, findings: Finding[], rest: Finding[], head: string, key: string, names: SeverityNames): string {
+// The reviewer's bold verdict line becomes a heading in the verdict's colour; the rest of the summary stays as written.
+function verdictHeading(summary: string, verdict: Verdict): string {
+  const [first = '', ...rest] = summary.trim().split('\n')
+  const text = first.trim().replace(/^\*\*(.*)\*\*$/, '$1').replace(/[.。]$/, '')
+  return [`## ${verdict === 'request-changes' ? '🔴' : '🟢'} ${text}`, rest.join('\n').trim()].filter(Boolean).join('\n\n')
+}
+
+// Every finding listed under its severity, most severe first, so the body reads at a glance: one on the code by its conclusion, as its comment holds the rest; one outside the diff also with a link to its line and its reason, as it has no comment.
+export function reviewBody(result: AutoResult, rest: Finding[], repo: string, head: string, key: string, names: SeverityNames): string {
   const outside = new Set(rest)
   const item = (f: Finding) => {
     const [title, reason] = split(f.body)
     if (!outside.has(f)) return `- ${title}`
-    return [`- ${title} (\`${f.path}:${f.line}\`)`, ...(reason ? reason.split('\n').map(l => `  ${l}`) : [])].join('\n')
+    const url = `https://github.com/${repo}/blob/${head}/${f.path.split('/').map(encodeURIComponent).join('/')}#L${f.line}`
+    return [`- ${title} · [\`${f.path.split('/').pop()}:${f.line}\`](${url})`, ...(reason ? reason.split('\n').map(l => `  ${l}`) : [])].join('\n')
   }
-  const listed = SEVERITIES.map(severity => findings.filter(f => f.severity === severity))
+  const listed = SEVERITIES.map(severity => result.findings.filter(f => f.severity === severity))
     .filter(g => g.length > 0)
-    .map(g => [`### ${names[g[0]!.severity]}`, g.map(item).join('\n')].join('\n\n'))
-  return [summary, ...listed, marker(head, key)].filter(Boolean).join('\n\n')
+    .map(g => [`#### ${SEVERITY_ICONS[g[0]!.severity]} ${names[g[0]!.severity]}`, g.map(item).join('\n')].join('\n\n'))
+  return [verdictHeading(result.summary, result.verdict), ...listed, marker(head, key)].filter(Boolean).join('\n\n')
 }
 
 // FNV-1a over the files' names and patches, sorted: a rebase or an amend that changes no content keeps its key.
