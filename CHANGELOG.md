@@ -2,6 +2,25 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.45.0 — 2026-12-18
+
+### Added
+
+- Auto reviews show their severity in colour: the verdict is a heading with a red or green circle, each severity group and line comment opens with its own circle (🔴 blocker, 🟠 major, 🟡 minor, ⚪ nit), and a finding outside the diff links to its line at the reviewed commit.
+- Paseo plugin: the time one auto review may take is a setting, Time limit (minutes): 30, 60, 90 or 120, 60 by default. It was fixed at 30 minutes.
+- Paseo plugin: an auto review asks to run every check a change needs, and your own Paseo agents can list and decide those run requests. Reviews that start by themselves stay read-only.
+- Paseo plugin: a review that runs with every tool gets its Python and Node test environment from local caches or your own repository folder instead of installing everything in its run folder. The settings' Check section suggests updating a repository folder too stale to borrow from.
+- Paseo plugin: with several rows picked, Copy in the selection bar puts their titles, authors, links and summaries on the clipboard.
+
+### Changed
+
+- Auto reviews no longer report checks, missing approvals, other reviewers' findings or fixed earlier findings; the pull request page already shows them.
+- The mod takes over a 👀 another machine left after 150 minutes, the Paseo plugin's limit for its default review time, instead of 60.
+- Paseo plugin: every auto review runs in one shared Paseo project, and its workspace is archived when it ends.
+- Paseo plugin: a read-only Claude review starts with about 19,000 tokens instead of 59,000, as it no longer carries the description of every Paseo tool.
+- Paseo plugin: the listing page is a short overview with tables and screenshots, and describes picking several rows and the settings' Check section.
+- My work reads a blocker or major mark after the severity's coloured circle as blocking, so coloured auto reviews from teammates still count.
+
 ## 0.44.0 — 2026-12-16
 
 ### Added
