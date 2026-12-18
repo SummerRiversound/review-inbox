@@ -562,6 +562,8 @@ test('a held approval is refused over a blocker of its own, as an approval is, a
 
 test('the reviewer holds the approval over another reviewer\'s must-fix finding the code still bears out, and a re-request follows what changed to the paths it reaches', () => {
   expect(REVIEWER_RULES.includes('answer comment instead of approve')).toBe(true)
+  expect(REVIEWER_RULES.includes("judge a finding by what its label means on that reviewer's scale")).toBe(true)
+  expect(REVIEWER_RULES.includes('such as P0 to P2')).toBe(false)
   expect(REVIEWER_RULES.includes('"verdict": "comment" | "approve" | "request-changes"')).toBe(true)
   expect(REVIEWER_RULES.includes('follow each changed line to the callers, data and other paths it reaches')).toBe(true)
 })
