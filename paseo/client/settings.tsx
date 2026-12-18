@@ -14,7 +14,7 @@ import { useButtons } from './inbox'
 import { useMessages } from './messages'
 import { ModelPicker } from './model-picker'
 import { ConditionsRow } from './conditions-picker'
-import { AccountRow, FoldersRow, SeverityRow, SkillsRow, TextAreaRow, useSetupChecks } from './setting-pickers'
+import { AccountRow, FoldersRow, selectStyle, SeverityRow, SkillsRow, TextAreaRow, useSetupChecks } from './setting-pickers'
 import type { SetupCheck } from '../shared/checks'
 import { useModelChoices } from './models'
 
@@ -103,10 +103,9 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
     const now = isAuto(value) ? t('picker.autoName', { name: auto.choice?.label ?? '…' }) : choice ? [choice.label, level].filter(Boolean).join(' · ') : t('picker.missing', { name: value })
     return (
       <SettingsRow label={label} hint={hint}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${now}, ${t('picker.change')}`} onPress={() => setPicking(key)}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border }}>
-          <Text style={{ color: !isAuto(value) && !choice && !models.isLoading ? c.statusWarning : c.foreground, fontSize: 13 }} numberOfLines={1}>{now}</Text>
-          <Icon name="ChevronRight" size={14} color={c.foregroundMuted} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${now}, ${t('picker.change')}`} onPress={() => setPicking(key)} style={selectStyle(c)}>
+          <Text style={{ flexShrink: 1, color: !isAuto(value) && !choice && !models.isLoading ? c.statusWarning : c.foreground, fontSize: 13 }} numberOfLines={1}>{now}</Text>
+          <Icon name="ChevronDown" size={14} color={c.foregroundMuted} />
         </Pressable>
         <ModelPicker c={c} compact={false} title={label} open={picking === key} onClose={() => setPicking(undefined)} models={models.data} value={value} thinking={v[kind.thinking]}
           allowed={kind.allowed} blocked={kind.blocked} autoWhy={kind.why} autoPick={auto.choice} skipped={auto.skipped}
@@ -136,7 +135,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
           <AccountRow value={v.githubUser} onSave={apply('githubUser')} fallback={input('githubUser', t('settings.account'), t('settings.accountHint'))} />
           <ConditionsRow c={c} compact={layout.compact} label={t('settings.scope')} hint={t('settings.scopeHint')} value={v.scope} onSave={apply('scope')} />
           <SettingsSelect label={t('settings.language')} hint={t('settings.languageHint')} value={v.language}
-            options={options(LANGUAGE_CHOICES, DEFAULT_CONFIG.language, value => (value === 'auto' ? value : LANGUAGE_NAMES[value]))} onValueChange={apply('language')} />
+            options={options(LANGUAGE_CHOICES, DEFAULT_CONFIG.language, value => (value === 'auto' ? t('settings.languageAuto') : LANGUAGE_NAMES[value]))} onValueChange={apply('language')} />
           {saveRow(['githubUser'])}
         </SettingsCard>
       </SettingsSection>

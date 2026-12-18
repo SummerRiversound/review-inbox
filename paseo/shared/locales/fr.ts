@@ -33,7 +33,7 @@ export const fr: Messages = {
     rerequest: 'revue redemandée',
     rerequestUnchanged: sha => `revue redemandée · aucun nouveau commit depuis ma revue (${sha})`,
     repliesSince: n => (n === 1 ? '1 réponse dans les fils depuis ma revue' : `${n} réponses dans les fils depuis ma revue`),
-    waiting: days => `depuis ${count(days, 'jour')}`,
+    waiting: days => (days === 0 ? "aujourd'hui" : `depuis ${count(days, 'jour')}`),
     ago: days => (days === 0 ? "aujourd'hui" : `il y a ${count(days, 'jour')}`),
     direct: 'demande directe',
     team: team => `demande via l'équipe (${team})`,

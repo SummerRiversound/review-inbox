@@ -2,7 +2,7 @@
   "name": "review-inbox",
   "displayName": "Review Inbox",
   "version": "0.46.0",
-  "description": "Your GitHub work in a drawer: PRs waiting for your review, each summarized in plain language, your open PRs with their reviews, and your issues",
+  "description": "Your GitHub work in a drawer while you code: pull requests waiting for your review, each summarized in plain language and, with auto review on, reviewed for you as your pending review, plus your open PRs and your issues",
   "author": {
     "name": "SummerRiversound",
     "url": "https://github.com/SummerRiversound"

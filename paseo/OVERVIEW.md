@@ -1,6 +1,6 @@
 # Review Inbox
 
-Review Inbox shows the GitHub pull requests waiting for your review, each with a short summary, beside your agents in Paseo. It also lists your own pull requests by what each needs next, and the issues assigned to you or mentioning you.
+Review Inbox lets you review GitHub pull requests beside your agents in Paseo. Claude summarizes each one, and with auto review on it reviews each request for you and keeps the result as your pending review until you post it. Your own pull requests, by what each needs next, and the issues assigned to you or mentioning you sit in the same panel.
 
 ![The inbox panel beside an agent: review requests grouped by who was asked, one opened with its summary, why and impact, and Review with Claude](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
 

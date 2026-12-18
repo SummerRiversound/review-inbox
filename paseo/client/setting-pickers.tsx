@@ -15,14 +15,17 @@ import { Choice, PickerBody, PickerButtons } from './model-picker'
 
 type Colors = PluginTheme['colors']
 
+// The value button of a setting the plugin draws itself, shaped as Paseo's own select beside it in the same card: a filled pill with a
+// chevron, so every row's control on the right reads as one kind.
+export const selectStyle = (c: Colors) => ({ flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, minHeight: 32, maxWidth: 280, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface0 })
+
 // A setting's row naming what it holds now, with a chevron that opens its picker, as a model setting's row does.
 export function OpenRow({ c, label, hint, now, warn = false, onPress }: { c: Colors; label: string; hint?: string; now: string; warn?: boolean; onPress: () => void }) {
   return (
     <SettingsRow label={label} {...(hint ? { hint } : {})}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${now}`} onPress={onPress}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, maxWidth: 280, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${now}`} onPress={onPress} style={selectStyle(c)}>
         <Text style={{ flexShrink: 1, color: warn ? c.statusWarning : c.foreground, fontSize: 13 }} numberOfLines={1}>{now}</Text>
-        <Icon name="ChevronRight" size={14} color={c.foregroundMuted} />
+        <Icon name="ChevronDown" size={14} color={c.foregroundMuted} />
       </Pressable>
     </SettingsRow>
   )

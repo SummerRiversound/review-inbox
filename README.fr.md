@@ -4,7 +4,7 @@
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Español](README.es.md) | [Português](README.pt-BR.md) | [Deutsch](README.de.md) | **Français**
 
-Un mod pour [Claude Code](https://claude.com/claude-code) qui garde votre travail GitHub sous les yeux pendant que vous codez : les pull requests qui attendent votre revue, chacune résumée en langage clair avant même que vous l'ouvriez, vos propres PR ouvertes et les revues qu'elles reçoivent, et les issues qui vous sollicitent.
+Un mod pour [Claude Code](https://claude.com/claude-code) qui garde votre travail GitHub sous les yeux pendant que vous codez : les pull requests qui attendent votre revue, chacune résumée en langage clair avant même que vous l'ouvriez et, avec la revue automatique activée, relue pour vous en revue en attente ; vos propres PR ouvertes et les revues qu'elles reçoivent ; et les issues qui vous sollicitent.
 
 ![Le bandeau au-dessus du prompt, puis les trois onglets de la boîte de réception : Revues à faire, Mes PR et Mes issues](docs/images/en/overview.gif)
 

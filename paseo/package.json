@@ -1,7 +1,7 @@
 {
   "name": "paseo-review-inbox",
   "version": "0.15.1",
-  "description": "GitHub pull requests waiting for your review, summarized, with your own pull requests and issues, in one panel with a sidebar count.",
+  "description": "Review GitHub pull requests beside your agents: Claude summarizes each one and can review it for you as a pending review, with your own pull requests and issues in the same panel.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SummerRiversound/review-inbox.git",

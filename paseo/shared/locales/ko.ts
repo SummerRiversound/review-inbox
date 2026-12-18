@@ -30,7 +30,7 @@ export const ko: Messages = {
     rerequest: '재요청',
     rerequestUnchanged: sha => `재요청 · 내 리뷰(${sha}) 이후 새 커밋 없음`,
     repliesSince: n => `내 리뷰 이후 스레드 답글 ${n}개`,
-    waiting: days => `${days}일째`,
+    waiting: days => (days === 0 ? '오늘' : `${days}일째`),
     ago: days => (days === 0 ? '오늘' : `${days}일 전`),
     direct: '직접 요청',
     team: team => `팀 요청 (${team})`,

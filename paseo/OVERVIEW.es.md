@@ -1,6 +1,6 @@
 # Bandeja de revisiones
 
-Bandeja de revisiones muestra los pull requests de GitHub que esperan tu revisión, cada uno con un resumen breve, junto a tus agentes en Paseo. También lista tus propios pull requests según lo que cada uno necesita a continuación, y las incidencias que tienes asignadas o que te mencionan.
+Bandeja de revisiones te permite revisar los pull requests de GitHub junto a tus agentes en Paseo. Claude resume cada uno y, con la revisión automática activada, revisa cada solicitud por ti y guarda el resultado como tu revisión pendiente hasta que lo publiques. Tus propios pull requests, según lo que cada uno necesita a continuación, y las incidencias que tienes asignadas o que te mencionan están en el mismo panel.
 
 ![El panel de la bandeja junto a un agente: solicitudes de revisión agrupadas por a quién se pidió, una abierta con su resumen, el motivo y el impacto, y Revisar con Claude](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
 

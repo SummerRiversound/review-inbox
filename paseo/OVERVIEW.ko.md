@@ -1,6 +1,6 @@
 # 리뷰 인박스
 
-리뷰 인박스는 내 리뷰를 기다리는 GitHub PR을 짧은 요약과 함께 Paseo의 에이전트 옆에 보여 줍니다. 내 PR은 각각 다음에 할 일 기준으로, 나에게 할당되었거나 나를 언급한 이슈도 함께 모아 보여 줍니다.
+리뷰 인박스는 Paseo의 에이전트 옆에서 GitHub PR을 리뷰하게 해 줍니다. Claude가 PR마다 요약하고, 자동 리뷰를 켜면 요청마다 대신 리뷰해 내가 게시할 때까지 내 임시 리뷰로 남겨 둡니다. 다음에 할 일 기준으로 모은 내 PR과, 나에게 할당되었거나 나를 언급한 이슈도 같은 패널에 있습니다.
 
 ![에이전트 옆의 인박스 패널: 요청받은 대상별로 묶인 리뷰 요청과, 요약·이유·영향이 펼쳐진 요청 하나, Claude에게 리뷰 버튼](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
 

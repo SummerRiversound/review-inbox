@@ -4,7 +4,7 @@
 
 [English](README.md) | [한국어](README.ko.md) | **日本語** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Español](README.es.md) | [Português](README.pt-BR.md) | [Deutsch](README.de.md) | [Français](README.fr.md)
 
-コーディング中も GitHub での自分の作業を見失わないための [Claude Code](https://claude.com/claude-code) の mod です。自分のレビューを待っているプルリクエスト（それぞれ開く前にわかりやすい言葉で要約します）、オープン中の自分の PR とそれに付いたレビュー、そして自分に声がかかった Issue を表示します。
+コーディング中も GitHub での自分の作業を見失わないための [Claude Code](https://claude.com/claude-code) の mod です。自分のレビューを待っているプルリクエスト（それぞれ開く前にわかりやすい言葉で要約し、自動レビューをオンにすると代わりにレビューして保留中のレビューとして残します）、オープン中の自分の PR とそれに付いたレビュー、そして自分に声がかかった Issue を表示します。
 
 ![入力欄の上の帯と、ドロワーの3つのタブ（要レビュー、自分の PR、自分の Issue）](docs/images/en/overview.gif)
 

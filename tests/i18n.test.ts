@@ -100,6 +100,13 @@ test('auto recognizes each supported language by its code, its English name and 
   }
 })
 
+test('a request asked for today waits since today, not for 0 days, in every language', async () => {
+  for (const code of LANGUAGES) {
+    const waited = MESSAGES[code].card.waiting(0)
+    expect(waited).toBe(MESSAGES[code].card.ago(0))
+  }
+})
+
 test('English counts read naturally for one and for many', async () => {
   const { en } = MESSAGES
   expect([en.card.waiting(1), en.card.waiting(3)]).toEqual(['1 day', '3 days'])

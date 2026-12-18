@@ -41,6 +41,19 @@ export function autoOffer(state: AutoState | undefined): AutoOffer {
   return { actions: [], refine: false }
 }
 
+// A card's writes as buttons: a finished review's posts and Discard go under one Post review menu, the post it suggests first and Discard
+// last, so the row keeps one main button; Review again, Try again and the direct writes stay buttons of their own.
+const POSTS: AutoAction[] = ['post-comment', 'post-approve', 'post-changes', 'discard']
+export function writeButtons(actions: DirectAction[], suggested?: DirectAction): { posts: DirectAction[]; buttons: DirectAction[] } {
+  const posts = actions.filter(a => POSTS.includes(a as AutoAction))
+  if (posts.length < 2) return { posts: [], buttons: actions }
+  const first: DirectAction[] = suggested !== undefined && suggested !== 'discard' && posts.includes(suggested) ? [suggested] : []
+  return { posts: [...first, ...posts.filter(a => !first.includes(a))], buttons: actions.filter(a => !POSTS.includes(a as AutoAction)) }
+}
+
+// The one main button on a review card: the post an auto review suggests while it can be posted, else the card's own Review with Claude.
+export const postIsMain = (offer: Pick<AutoOffer, 'actions' | 'suggested'>) => offer.suggested !== undefined && offer.actions.includes(offer.suggested)
+
 // Only what the card's state makes useful: an approve on a draft or a rerun on a green PR would only fail.
 export const reviewActions = (item: InboxItem): DirectAction[] => (item.isDraft ? [] : ['approve'])
 

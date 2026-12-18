@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createDirect } from '../server/direct'
-import { directOffer, mergePrompt } from '../shared/direct'
+import { autoOffer, directOffer, mergePrompt, postIsMain, writeButtons } from '../shared/direct'
 import type { Gh } from '../shared/fetch'
 import { MESSAGES } from '../shared/i18n'
 import { DEFAULT_CONFIG, type InboxConfig } from '../shared/settings'
@@ -155,3 +155,18 @@ test('a second press while the first is on its way sends nothing more', async ()
   assert.deepEqual(sent, ['pr ready 1 --repo o/r'])
 })
 
+
+test('a finished review puts its posts and Discard under one Post review menu, the suggested post first and Discard last', () => {
+  assert.deepEqual(writeButtons(['post-comment', 'post-approve', 'post-changes', 'discard'], 'post-changes'), { posts: ['post-changes', 'post-comment', 'post-approve', 'discard'], buttons: [] })
+  assert.deepEqual(writeButtons(['post-comment', 'post-approve', 'post-changes', 'discard', 'approve']), { posts: ['post-comment', 'post-approve', 'post-changes', 'discard'], buttons: ['approve'] })
+  // A stale review's Review again stays a button; a lone Discard needs no menu.
+  assert.deepEqual(writeButtons(['review-again', 'discard']), { posts: [], buttons: ['review-again', 'discard'] })
+  assert.deepEqual(writeButtons(['approve', 'ready']), { posts: [], buttons: ['approve', 'ready'] })
+})
+
+test('a review card has one main button: the post a finished review suggests, else Review with Claude', () => {
+  const done = autoOffer({ kind: 'done', reviewId: 7, tokens: 1, result: { verdict: 'request-changes', summary: '', findings: [] } } as never)
+  assert.equal(postIsMain(done), true)
+  assert.equal(postIsMain(autoOffer({ kind: 'stale', reviewId: 7 } as never)), false)
+  assert.equal(postIsMain(autoOffer(undefined)), false)
+})

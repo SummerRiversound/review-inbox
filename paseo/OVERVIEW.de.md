@@ -1,6 +1,6 @@
 # Review-Posteingang
 
-Der Review-Posteingang zeigt die GitHub-Pull-Requests, die auf dein Review warten, jeweils mit einer kurzen Zusammenfassung, neben deinen Agenten in Paseo. Er listet außerdem deine eigenen Pull Requests danach, was jeder als Nächstes braucht, und die Issues, die dir zugewiesen sind oder dich erwähnen.
+Mit dem Review-Posteingang reviewst du GitHub-Pull-Requests neben deinen Agenten in Paseo. Claude fasst jeden zusammen, und mit eingeschaltetem Auto-Review prüft es jede Anfrage für dich und behält das Ergebnis als dein ausstehendes Review, bis du es postest. Deine eigenen Pull Requests, danach geordnet, was jeder als Nächstes braucht, und die Issues, die dir zugewiesen sind oder dich erwähnen, stehen im selben Panel.
 
 ![Das Panel des Posteingangs neben einem Agenten: Review-Anfragen nach Angefragtem gruppiert, eine davon geöffnet mit Zusammenfassung, Grund und Auswirkung, und Mit Claude reviewen](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
 

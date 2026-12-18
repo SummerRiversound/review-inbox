@@ -1,6 +1,6 @@
 # Caixa de revisões
 
-A Caixa de revisões mostra os pull requests do GitHub que aguardam a sua revisão, cada um com um resumo curto, ao lado dos seus agentes no Paseo. Ela também lista os seus próprios pull requests pelo que cada um precisa em seguida, e as issues atribuídas a você ou que mencionam você.
+A Caixa de revisões permite revisar pull requests do GitHub ao lado dos seus agentes no Paseo. O Claude resume cada um e, com a revisão automática ligada, revisa cada pedido por você e guarda o resultado como sua revisão pendente até você publicá-lo. Os seus próprios pull requests, pelo que cada um precisa em seguida, e as issues atribuídas a você ou que mencionam você ficam no mesmo painel.
 
 ![O painel da caixa ao lado de um agente: solicitações de revisão agrupadas por quem foi consultado, uma delas aberta com o resumo, o motivo e o impacto, e Revisar com o Claude](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
 

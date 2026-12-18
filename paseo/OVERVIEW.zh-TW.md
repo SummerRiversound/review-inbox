@@ -1,6 +1,6 @@
 # 審查收件匣
 
-審查收件匣會在 Paseo 中，於你的代理旁邊列出等待你審查的 GitHub pull request，每個都附有簡短摘要。它也會依下一步要做的事列出你自己的 pull request，以及指派給你或提及你的議題。
+審查收件匣讓你在 Paseo 中於代理旁審查 GitHub pull request。Claude 為每個 pull request 寫摘要；開啟自動審查後，它會逐一替你審查，並把結果保留為你的待送出審查，直到你發布。依下一步要做的事列出的你自己的 pull request，以及指派給你或提及你的議題，也在同一個面板。
 
 ![代理旁的收件匣面板：依被請求的對象分組的審查請求，其中一個展開顯示摘要、原因、影響範圍，以及「請 Claude 審查」](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
 

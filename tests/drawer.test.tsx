@@ -352,7 +352,8 @@ for (const surface of ['terminal', 'desktop'] as const)
     const tab = async (key: string) => (await ui.find({ key }))?.props
     expect(await tab('tab-review')).toMatchObject({ label: 'To review 0' })
     expect(await tab('tab-work')).toMatchObject({ label: 'My work 1' })
-    expect(await tab('tab-browse')).toMatchObject({ label: 'Browse 0' })
+    // Nothing unread: Browse names no number, as its saved searches may still hold rows.
+    expect(await tab('tab-browse')).toMatchObject({ label: 'Browse' })
     for (const key of ['tab-review', 'tab-work', 'tab-browse']) expect((await tab(key))?.hotkey).toBeUndefined()
     expect(await ui.find({ key: 'tab' })).toBeUndefined()
     await ui.unmount()
@@ -931,7 +932,7 @@ test('the Notifications tab lists the notifications no other tab covers by reaso
   await clock.advance(10_000)
   expect(sent).toEqual(['notifications/threads/1'])
   expect(await ui.find({ key: 'done-1' })).toBeUndefined()
-  expect(await label('tab-browse')).toBe('Browse 0')
+  expect(await label('tab-browse')).toBe('Browse')
 
   await ui.press({ key: 'unsubscribe-2' })
   await clock.advance(10_000)

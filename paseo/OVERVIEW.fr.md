@@ -1,6 +1,6 @@
 # Boîte de réception des revues
 
-La boîte de réception des revues affiche à côté de vos agents dans Paseo les pull requests GitHub qui attendent votre revue, chacune avec un court résumé. Elle liste aussi vos propres pull requests selon ce dont chacune a besoin ensuite, ainsi que les issues qui vous sont assignées ou qui vous mentionnent.
+La boîte de réception des revues vous permet de faire la revue des pull requests GitHub à côté de vos agents dans Paseo. Claude résume chacune et, avec la revue automatique activée, relit chaque demande pour vous et garde le résultat comme votre revue en attente jusqu’à ce que vous la publiiez. Vos propres pull requests, selon ce dont chacune a besoin ensuite, et les issues qui vous sont assignées ou qui vous mentionnent sont dans le même panneau.
 
 ![Le panneau de la boîte de réception à côté d'un agent : les demandes de revue regroupées selon la personne sollicitée, l'une d'elles ouverte avec son résumé, la raison du changement et son impact, et Revue par Claude](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
 
