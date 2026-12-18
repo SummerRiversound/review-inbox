@@ -1,8 +1,8 @@
 # 리뷰 인박스
 
-리뷰 인박스는 내 리뷰를 기다리는 GitHub PR을 짧은 요약과 함께 Paseo의 에이전트 옆에 보여 줍니다. 내 PR은 각각 다음에 할 일 기준으로, 나에게 할당되었거나 나를 언급한 이슈도 함께 모아 보여 줍니다.
+리뷰 인박스는 Paseo의 에이전트 옆에서 GitHub PR을 리뷰하게 해 줍니다. Claude가 PR마다 요약하고, 자동 리뷰를 켜면 요청마다 대신 리뷰해 내가 게시할 때까지 내 임시 리뷰로 남겨 둡니다. 다음에 할 일 기준으로 모은 내 PR과, 나에게 할당되었거나 나를 언급한 이슈도 같은 패널에 있습니다.
 
-![에이전트 옆의 인박스 패널: 요청받은 대상별로 묶인 리뷰 요청과, 요약·이유·영향이 펼쳐진 요청 하나, Claude에게 리뷰 버튼](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![에이전트 옆의 인박스 패널: 요청받은 대상별로 묶인 리뷰 요청과, 요약·이유·영향, 자동 리뷰가 찾은 지적 사항과 리뷰 게시 버튼이 펼쳐진 요청 하나](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## 하는 일
 
@@ -18,11 +18,11 @@
 | **내 워크스페이스** | 내 PR 브랜치의 워크스페이스에 리뷰가 오면 배지가 붙고, 그 에이전트에 '이 리뷰 반영하기' 버튼이 생깁니다. |
 | **둘러보기와 알림** | 저장한 GitHub 검색과 GitHub 알림을 보여 줍니다. 새 요청·리뷰·언급마다 알림을 띄우고, 사이드바에 건수를 표시합니다. |
 
-![리뷰 데스크: 왼쪽에 섹션, 가운데에 리뷰 대기 행, 오른쪽에 펼친 요청](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![리뷰 데스크: 왼쪽에 섹션, 가운데에 리뷰 대기 행, 오른쪽에 펼친 요청](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![데스크의 내 작업: 변경 요청, CI 실패, 승인, 리뷰 대기로 묶인 PR과 할당·언급된 이슈](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![데스크의 내 작업: 다음 할 일과 검사 상태가 붙은 내 PR, 그 아래 나에게 할당되거나 나를 언급한 이슈](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![변경 요청을 받은 PR의 워크스페이스: 입력창 위의 리뷰 목록과 이 리뷰 반영하기 버튼](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![변경 요청을 받은 PR의 워크스페이스: 입력창 위의 리뷰 목록과 이 리뷰 반영하기 버튼](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## 작동 방식
 
@@ -49,7 +49,7 @@
 
 어떤 설정 때문에 리뷰가 막히면(예: 턴 한도에 걸려 멈춘 리뷰) 설정 화면 맨 위에 점검 섹션이 나타나고, 바로 바꿀 수 있는 버튼이 함께 보입니다. 또 모든 도구로 하는 리뷰가 패키지를 빌려 쓰기에 너무 오래된 저장소 폴더가 있으면, 그 폴더에서 실행할 명령과 함께 업데이트를 제안합니다. 플러그인이 내 폴더를 직접 바꾸지는 않습니다.
 
-![설정 화면: 점검, 리뷰 인박스, 자동 리뷰, 카드와 에이전트](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![설정 화면: 점검, 리뷰 인박스, 자동 리뷰, 카드와 에이전트](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## 데이터와 권한
 

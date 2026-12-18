@@ -33,7 +33,7 @@ export const ptBR: Messages = {
     rerequest: 'revisão solicitada novamente',
     rerequestUnchanged: sha => `revisão solicitada novamente · sem commits novos desde a minha revisão (${sha})`,
     repliesSince: n => (n === 1 ? '1 resposta em threads desde a minha revisão' : `${n} respostas em threads desde a minha revisão`),
-    waiting: (days: number) => count(days, 'dia'),
+    waiting: (days: number) => (days === 0 ? 'hoje' : count(days, 'dia')),
     ago: (days: number) => (days === 0 ? 'hoje' : `há ${count(days, 'dia')}`),
     direct: 'solicitação direta',
     team: (team: string) => `solicitação à equipe (${team})`,

@@ -1,8 +1,8 @@
 # Bandeja de revisiones
 
-Bandeja de revisiones muestra los pull requests de GitHub que esperan tu revisión, cada uno con un resumen breve, junto a tus agentes en Paseo. También lista tus propios pull requests según lo que cada uno necesita a continuación, y las incidencias que tienes asignadas o que te mencionan.
+Bandeja de revisiones te permite revisar los pull requests de GitHub junto a tus agentes en Paseo. Claude resume cada uno y, con la revisión automática activada, revisa cada solicitud por ti y guarda el resultado como tu revisión pendiente hasta que lo publiques. Tus propios pull requests, según lo que cada uno necesita a continuación, y las incidencias que tienes asignadas o que te mencionan están en el mismo panel.
 
-![El panel de la bandeja junto a un agente: solicitudes de revisión agrupadas por a quién se pidió, una abierta con su resumen, el motivo y el impacto, y Revisar con Claude](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![El panel de la bandeja junto a un agente: solicitudes de revisión agrupadas por a quién se pidió, una abierta con su resumen, el motivo, el impacto, los hallazgos de la revisión automática y Publicar revisión](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## Qué hace
 
@@ -18,11 +18,11 @@ Bandeja de revisiones muestra los pull requests de GitHub que esperan tu revisi�
 | **Tus espacios de trabajo** | Un espacio de trabajo en uno de tus pull requests muestra una insignia cuando llegan revisiones, y su agente recibe Atender estas revisiones. |
 | **Explorar y avisos** | Búsquedas guardadas de GitHub y tus notificaciones; un aviso por cada solicitud, revisión o mención nueva; un número en la barra lateral. |
 
-![El escritorio de revisión: las secciones a la izquierda, las filas de Por revisar en el centro, la solicitud abierta a la derecha](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![El escritorio de revisión: las secciones a la izquierda, las filas de Por revisar en el centro, la solicitud abierta a la derecha](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![Mi trabajo en el escritorio: pull requests agrupados por cambios pedidos, CI fallando, aprobados y esperando revisión, y después las incidencias asignadas y las que te mencionan](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![Mi trabajo en el escritorio: mis pull requests con su siguiente paso y sus checks, y después las incidencias asignadas o que me mencionan](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![Un espacio de trabajo en un pull request con cambios pedidos: las revisiones sobre el campo de mensaje y Atender estas revisiones](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![Un espacio de trabajo en un pull request con cambios pedidos: las revisiones sobre el campo de mensaje y Atender estas revisiones](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## Cómo funciona
 
@@ -49,7 +49,7 @@ Bandeja de revisiones muestra los pull requests de GitHub que esperan tu revisi�
 
 Los ajustes se abren con una sección Revisión cuando un ajuste está frenando las revisiones, por ejemplo revisiones que se detienen en el límite de turnos, con un botón para cambiarlo. También sugiere actualizar una carpeta de repositorio demasiado antigua para que una revisión con todas las herramientas tome prestados sus paquetes, con el comando que ejecutar allí; el plugin nunca cambia tu carpeta por sí mismo.
 
-![Los ajustes: Revisión, Bandeja de revisiones, Revisión automática y Tarjetas y agentes](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![Los ajustes: Revisión, Bandeja de revisiones, Revisión automática y Tarjetas y agentes](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## Datos y permisos
 

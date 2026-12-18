@@ -1,6 +1,6 @@
 {
   "name": "review-inbox",
-  "description": "Claude Code mod: your GitHub work in a drawer — PRs waiting for your review, your PRs and your issues",
+  "description": "Review GitHub pull requests while you code: Claude can review each one for you as your pending review and summarizes it, with your own PRs and issues in a drawer",
   "owner": {
     "name": "SummerRiversound",
     "url": "https://github.com/SummerRiversound"
@@ -9,7 +9,7 @@
     {
       "name": "review-inbox",
       "source": "./",
-      "description": "Your GitHub work in a drawer: PRs waiting for your review, each summarized in plain language, your open PRs with their reviews, and your issues",
+      "description": "Review GitHub pull requests while you code: Claude can review each one for you as your pending review and summarizes it, with your own PRs and issues in a drawer",
       "category": "productivity",
       "tags": ["github", "code-review", "pull-request", "mod"]
     }

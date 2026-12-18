@@ -2516,12 +2516,14 @@ export const register: Register = (on, options) => {
     const band = bandCounts(shownReviews.filter(i => !i.isDraft && !isMuted(i, config.unchanged)).length, shownPrs, shownIssues, bandSearchCount(groups, results))
     const isZero = state.kind === 'ready' && state.updatedAt !== undefined && Object.values(band).every(n => n === 0)
     const tabCards: { repo: string }[] = active === 'review' ? shownReviews : [...shownPrs, ...shownIssues]
-    const unreadCount = `${openThreads.filter(t => t.unread).length}`
+    // Browse names no number while nothing is unread: its saved searches may still hold rows, so a 0 would read as empty.
+    const unread = openThreads.filter(t => t.unread).length
+    const unreadCount = unread > 0 ? `${unread}` : ''
     const tabs: { id: Tab; label: string }[] = [
       { id: 'review', label: m.tabs.review(atLeast(ready.length, cappedTabs.review)) },
       // Only my PRs count: issues stay open for weeks and would keep the number from meaning "needs me".
       { id: 'work', label: m.tabs.work(atLeast(myPrs.length, cappedTabs.mine)) },
-      { id: 'browse', label: m.tabs.browse(unreadCount) },
+      { id: 'browse', label: m.tabs.browse(unreadCount).trim() },
     ]
     // The name of a list inside My work or Browse.
     const heading = (text: string) => (
@@ -2953,7 +2955,7 @@ export const register: Register = (on, options) => {
                 {groups.length === 0 && empty(m.empty.searches)}
                 {groups.map(groupSection)}
                 {extraGroups > 0 && <Text color="warning">{m.searches.tooMany(extraGroups)}</Text>}
-                {heading(m.tabs.activity(unreadCount))}
+                {heading(m.tabs.activity(`${unread}`))}
                 {notified.noAccess && <Text color="warning">{m.activity.noAccess}</Text>}
                 {notified.error !== undefined && <Text color="warning">{m.status.error(notified.error)}</Text>}
                 {!notified.noAccess && threads.length === 0 && empty(m.empty.activity)}

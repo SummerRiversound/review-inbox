@@ -2,22 +2,22 @@ import type { PluginTheme } from '@getpaseo/plugin'
 import { openExternalUrl, type PluginScreenProps, type PluginWorkspacePanelProps, useAgents, useSettings, useTabState, useWorkspace, useWorkspaces } from '@getpaseo/plugin/client'
 import { copyText, Icon, Loading, Modal, useToast } from '@getpaseo/plugin/client/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { type GestureResponderEvent, Pressable, ScrollView, Text, TextInput, View, type ViewStyle } from 'react-native'
+import { type GestureResponderEvent, Pressable, ScrollView, Switch, Text, TextInput, View, type ViewStyle } from 'react-native'
 import { z } from 'zod'
 import type { Messages } from '../shared/i18n'
 import { buttonPrompts, cardButtons, crowdedScopes, errorText, fillTemplate, issueVars, prVars, reviewVars, type Vars } from '../shared/actions'
 import { parseSeverityNames, type SeverityNames } from '../shared/autoreview'
 import { autoLine, focusLine } from '../shared/autoline'
 import { SETTING_TOOLS } from '../shared/setup'
-import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, directOffer, isAutoAction, mergePrompt, needsConfirm } from '../shared/direct'
+import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, directOffer, isAutoAction, mergePrompt, needsConfirm, postIsMain, writeButtons } from '../shared/direct'
 import { UNDO_MS } from '../shared/activity'
-import { GH_MISSING } from '../shared/fetch'
+import { GH_LOGIN, GH_MISSING, isSignedOut } from '../shared/fetch'
 import { ageColor, detailsText, hasRequest, isUnchangedRerequest, itemKey, mutedLast, parseReviewSkills, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
 import { type AgentAt, agentIn, byFolder, isRepoAt, placeFor, shortPath, type Workspace, workspacesOn } from '../shared/link'
 import type { Place } from '../shared/sessions'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
-import { DISPLAY_PARTS, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
+import { DISPLAY_PARTS, labelled, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
 import { groupState, pickedText, pickGroup, rangeOf, roomBelow, toggleKey, type Ref } from '../shared/select'
@@ -29,7 +29,7 @@ import { useAuto, useAutoCheck, useAutoSetup, useButtons, useDirect, useHide, us
 import { useSetupChecks } from './setting-pickers'
 import { useMessages } from './messages'
 import { Appear, BASE, Chevron, Collapse, Flash, Press, Pulse } from './motion'
-import { Menu } from './menu'
+import { Menu, type MenuItem } from './menu'
 import { type Models, useModelChoices } from './models'
 import { AUTO, isAuto, isClaude, pickAuto } from '../shared/models'
 
@@ -55,7 +55,7 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     status: { flex: 1, color: c.foregroundMuted, fontSize: 12 },
     error: { color: c.statusDanger, fontSize: 12, marginTop: 4 },
     seg: { flexDirection: 'row' as const, gap: 6, paddingHorizontal: pad, paddingBottom: 10 },
-    segItem: (on: boolean, hovered = false) => ({ flex: 1, minHeight: compact ? 44 : 32, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: 8, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.surface2 : hovered ? c.surface1 : 'transparent' }),
+    segItem: (on: boolean, hovered = false) => ({ flex: 1, flexDirection: 'row' as const, gap: 4, minHeight: compact ? 44 : 32, paddingHorizontal: 6, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: 8, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.surface2 : hovered ? c.surface1 : 'transparent' }),
     segText: (on: boolean) => ({ color: on ? c.foreground : c.foregroundMuted, fontSize: 13, fontWeight: on ? ('600' as const) : ('400' as const) }),
     group: { marginHorizontal: pad, marginBottom: 10, borderWidth: 1, borderColor: c.border, borderRadius: 10, backgroundColor: c.surface1, overflow: 'hidden' as const },
     groupHead: { flex: 1, color: c.foreground, fontSize: 13, fontWeight: '600' as const },
@@ -122,17 +122,25 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     heading: { color: c.foreground, fontSize: 13, fontWeight: '600' as const, paddingHorizontal: pad, paddingTop: 6, paddingBottom: 8 },
     // A saved search's loading, failed or empty line, or its link to the rest on GitHub, inside its group.
     groupNote: (color: string) => ({ color, fontSize: 12, paddingHorizontal: 10, paddingVertical: 8, minHeight: compact ? 44 : 0 }),
-    // The folder a next step is worked in, beside its button.
-    place: { alignSelf: 'center' as const, flexShrink: 1, color: c.foregroundMuted, fontSize: 12 },
+    // The folder a next step or a review is worked in, on a line under the card's buttons.
+    placeLine: { color: c.foregroundMuted, fontSize: 12, marginTop: 6 },
+    // The list's place before its first fetch: centred, a title and two lines, as Paseo's own empty states.
+    start: { alignItems: 'center' as const, gap: 6, paddingHorizontal: pad + 8, paddingVertical: 28 },
+    startTitle: { color: c.foreground, fontSize: 14, fontWeight: '600' as const, textAlign: 'center' as const, marginTop: 6 },
+    startLead: { maxWidth: 420, color: c.foregroundMuted, fontSize: 13, lineHeight: 19, textAlign: 'center' as const },
+    command: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, marginTop: 10, paddingLeft: 12, paddingRight: 4, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface1 },
+    commandText: { color: c.foreground, fontSize: 13, fontWeight: '600' as const },
     noteInput: { minHeight: compact ? 44 : 32, marginTop: 10, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface0 },
   }
 }
 type Styles = ReturnType<typeof styles>
 
-function Button({ s, label, main = false, icon, onPress, color, expanded }: { s: Styles; label: string; main?: boolean; icon?: string; onPress: () => void; color?: string; expanded?: boolean }) {
+// `chevron`: the button opens a menu, marked as the toolbar's menus are.
+function Button({ s, label, main = false, icon, onPress, color, expanded, chevron = false }: { s: Styles; label: string; main?: boolean; icon?: string; onPress: () => void; color?: string; expanded?: boolean; chevron?: boolean }) {
   return (
-    <Press accessibilityRole="button" accessibilityLabel={label} aria-expanded={expanded} onPress={onPress} scale={0.95} style={({ hovered }) => [s.button(main), hovered && { opacity: 0.88 }]}>
+    <Press accessibilityRole="button" accessibilityLabel={label} aria-expanded={expanded} onPress={onPress} scale={0.95} style={({ hovered }) => [s.button(main), chevron && { flexDirection: 'row', gap: 4 }, hovered && { opacity: 0.88 }]}>
       {icon ? <Icon name={icon} size={14} color={color} /> : <Text style={s.buttonText(main)}>{label}</Text>}
+      {chevron ? <Icon name="ChevronDown" size={12} color={s.buttonText(main).color} /> : null}
     </Press>
   )
 }
@@ -153,8 +161,9 @@ type Writes = { actions: DirectAction[]; suggested?: DirectAction; run?: 'retry'
 type CardTarget = { key: string; repo: string; number: number; title: string; sha?: string }
 type Out = { ok: boolean; message: string }
 // With All tools set, a run by hand is asked on the card too, naming the commit it lets the reviewer run under my own setup.
-function WriteRow({ s, c, card, offer, login, allTools = false }: { s: Styles; c: PluginTheme['colors']; card: CardTarget; offer: Writes; login?: string; allTools?: boolean }) {
+function WriteRow({ s, c, compact, card, offer, login, allTools = false }: { s: Styles; c: PluginTheme['colors']; compact: boolean; card: CardTarget; offer: Writes; login?: string; allTools?: boolean }) {
   const { m, t } = useMessages()
+  const [posting, setPosting] = useState(false)
   const auto = useAuto()
   const direct = useDirect()
   const toast = useToast()
@@ -210,12 +219,18 @@ function WriteRow({ s, c, card, offer, login, allTools = false }: { s: Styles; c
   if (result === undefined && shown.length === 0 && offer.run === undefined) return null
   const run = offer.run === 'retry' ? m.auto.retry : offer.run === 'start' ? t('autoStart') : undefined
   const press = (a: DirectAction) => (needsConfirm(a) ? (setResult(undefined), setAsking({ action: a, at: Date.now() })) : send(a))
+  const { posts, buttons } = writeButtons(shown, offer.suggested)
   return (
     <>
       {shown.length > 0 || run || result?.undo ? (
         <View style={s.buttons}><View style={s.buttonGroup}>
           {result?.undo ? <Button s={s} label={m.activity.undo} onPress={undo} /> : null}
-          {shown.map(a => <Button key={a} s={s} main={a === offer.suggested} label={m.direct.label[a]} onPress={() => press(a)} />)}
+          {posts.length > 0 ? (
+            <Menu c={c} compact={compact} title={t('postMenu')} open={posting} onClose={() => setPosting(false)}
+              trigger={<Button s={s} main={offer.suggested !== undefined && posts.includes(offer.suggested)} label={t('postMenu')} chevron expanded={posting} onPress={() => setPosting(!posting)} />}
+              items={posts.map((a, n) => ({ key: a, label: m.direct.label[a], separated: a === 'discard' && n > 0, onPress: () => press(a) }))} />
+          ) : null}
+          {buttons.map(a => <Button key={a} s={s} main={a === offer.suggested} label={m.direct.label[a]} onPress={() => press(a)} />)}
           {run && result?.phase !== 'sending' ? <Button s={s} label={run} onPress={() => (allTools ? setAsking({ action: 'run', at: Date.now() }) : send('run'))} /> : null}
         </View></View>
       ) : null}
@@ -469,6 +484,33 @@ function Group({ s, c, title, folded, onFold, pick, children }: { s: Styles; c: 
   )
 }
 
+// What the list shows before its first fetch: what the inbox is for while GitHub is read, or, when that read failed, why and what to do.
+// gh missing or signed out stays so until someone fixes it, so it says how rather than that it will try again; the sign-in command can be
+// copied. A failure the next fetch may clear keeps the drawer's line, which says it retries.
+function Start({ s, c, view, onRefresh }: { s: Styles; c: PluginTheme['colors']; view: InboxView; onRefresh: () => void }) {
+  const { m, t } = useMessages()
+  const toast = useToast()
+  const error = view.status === 'error' ? view.error : null
+  const kind = error === null ? 'first' : error === GH_MISSING ? 'missing' : isSignedOut(error) ? 'signed-out' : 'failed'
+  const title = { first: t('settings.title'), missing: t('start.missingTitle'), 'signed-out': t('start.signedOutTitle'), failed: t('start.failedTitle') }[kind]
+  const lead = { first: t('start.lead'), missing: t('ghMissing'), 'signed-out': t('start.signedOutLead'), failed: m.status.error(error ?? '') }[kind]
+  const copy = () => void copyText(GH_LOGIN).then(() => toast.show(t('start.copied', { command: GH_LOGIN })), () => toast.show(m.toast.retry))
+  return (
+    <View style={s.start} accessibilityLiveRegion="polite">
+      {kind === 'first' ? <Loading /> : <Icon name={kind === 'missing' ? 'Download' : kind === 'signed-out' ? 'LogIn' : 'CloudOff'} size={20} color={c.statusWarning} />}
+      <Text style={s.startTitle} accessibilityRole="header">{title}</Text>
+      <Text style={s.startLead}>{lead}</Text>
+      {kind === 'signed-out' ? (
+        <View style={s.command}>
+          <Text style={s.commandText} selectable>{GH_LOGIN}</Text>
+          <Button s={s} label={t('start.copy')} onPress={copy} />
+        </View>
+      ) : null}
+      {kind === 'first' ? null : <View style={{ marginTop: 12 }}><Button s={s} main label={t('refresh')} onPress={onRefresh} /></View>}
+    </View>
+  )
+}
+
 // Whether auto review is on, with which reviewer and how many it started today, and the drawer's Auto review switch beside it; under them the
 // drawer band's line: the review running, how long it has run and how many more wait, else the next one to start. It folds open to every
 // option it runs with, the settings and Set up with Claude. Turning it on asks first, as it spends tokens and shows on others' pull
@@ -544,10 +586,13 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
       <View style={s.autoHead}>
         <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={t('status.details')} onPress={() => setOpen(!open)} scale={0.99} containerStyle={{ flex: 1 }} style={({ hovered }) => [s.autoHead, { paddingHorizontal: 0 }, hovered && { opacity: 0.88 }]}>
           <Pulse active={focus?.isRunning === true} color={!v.autoReview ? c.foregroundMuted : focus?.isRunning ? c.statusWarning : c.statusSuccess} />
-          <Text style={s.autoHeadText} numberOfLines={1}>{summary.join(' · ')}</Text>
+          <Text style={s.autoHeadText} numberOfLines={2}>{summary.join(' · ')}</Text>
           <Chevron open={open} color={c.foregroundMuted} />
         </Press>
-        <Button s={s} main={v.autoReview} label={v.autoReview ? m.auto.switchOn : m.auto.switchOff} onPress={() => (v.autoReview ? turn(false) : setAsking(Date.now()))} />
+        {/* A switch, as Paseo's settings draw one: its position is the state, so the line beside it keeps the room. Off goes at once; on
+            asks first. */}
+        <Switch accessibilityLabel={t('settings.auto')} value={v.autoReview} onValueChange={on => (on ? setAsking(Date.now()) : turn(false))}
+          trackColor={{ true: c.accent, false: c.border }} thumbColor={c.accentForeground} {...({ activeThumbColor: c.accentForeground } as object)} />
       </View>
       {focus ? <Text style={[s.details, { paddingHorizontal: 10, paddingBottom: 8, marginTop: 0, color: focus.isRunning ? c.statusWarning : c.foregroundMuted }]} numberOfLines={2}>{focus.text}</Text> : null}
       <Collapse open={open}>
@@ -601,6 +646,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const agentGroups = useAgents({ hosts: [hostId], where: a => !a.background && a.status !== 'closed', groupBy: a => JSON.stringify([a.id, a.workspaceId]) })
   // The one toolbar or card menu open: all, sort, display, or a card's Actions as `more:<card key>`.
   const [menu, setMenu] = useState('')
+  // The toolbar's width, which decides whether its buttons keep their words.
+  const [toolbarWidth, setToolbarWidth] = useState(0)
   const closeMenu = () => setMenu('')
   const [ask, setAsk] = useState<BulkAsk>()
   // The folding list's picked rows, apart from its open ones; the desk keeps its own. Another tab lets go of them.
@@ -650,6 +697,8 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
 
   const now = Date.now()
   seenAt.current ??= view.seenAt
+  // Before a first fetch nothing is known: no counts, and the list's place says what the inbox is for or why the read failed.
+  const known = view.fetchedAt !== null
   const spaces = workspaceGroups.map(g => JSON.parse(g.key) as [string, string, string | null, string, string]).map(([id, name, branch, root, directory]) => ({ id, name, branch, root, directory }))
   const workspaces: Workspace[] = spaces.map(({ name, branch, root }) => ({ name, branch, root }))
   const dirs = [...new Set(spaces.map(w => w.directory))]
@@ -711,15 +760,18 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const isAdded = focused.isAdded(has)
     return { key, label: isAdded ? `${label} · ${m.card.added}` : label, onPress: () => (isAdded ? undefined : focused.fill(add)) }
   }
-  // A card's Actions: a menu of the buttons of its kind, each filling its request for this card. None of its kind, no Actions.
-  const actionsButton = (key: string, scope: ButtonScope, vars: Vars) => {
+  // A card's Actions: a menu of the buttons of its kind, each filling its request for this card, then under a line the card's own Note,
+  // Clear once it has a note, and Hide, so the row keeps one main button and a short row of others.
+  const actionsButton = (key: string, scope: ButtonScope, vars: Vars, extra: MenuItem[]) => {
     const buttons = cardButtons(m, own, scope)
-    if (buttons.length === 0) return null
     const id = `more:${key}`
     return (
       <Menu c={c} compact={layout.compact} title={m.buttons.more} open={menu === id} onClose={closeMenu}
-        trigger={<Button s={s} label={m.buttons.more} expanded={menu === id} onPress={() => setMenu(menu === id ? '' : id)} />}
-        items={buttons.map(b => fillItem(b.id, b.name, d => buttonPrompts(d, [{ prompt: b.prompt, vars }]), d => d.includes(fillTemplate(b.prompt, vars))))} />
+        trigger={<Button s={s} label={m.buttons.more} chevron expanded={menu === id} onPress={() => setMenu(menu === id ? '' : id)} />}
+        items={[
+          ...buttons.map(b => fillItem(b.id, b.name, d => buttonPrompts(d, [{ prompt: b.prompt, vars }]), d => d.includes(fillTemplate(b.prompt, vars)))),
+          ...extra.map((item, n) => ({ ...item, separated: n === 0 && buttons.length > 0 })),
+        ]} />
     )
   }
   // All actions: Review with Claude and each review button for every ready request at once, in the order shown; drafts and cards put away are
@@ -770,10 +822,11 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const hereTag = (repo: string) => (scoped.isMixed && isHere(repo) ? ` · ${m.card.thisRepo}` : '')
   // Review with Claude and the review buttons over every ready request, in progress ones first, as the drawer lists them.
   const readyRequests = [review.session.filter(i => !i.isDraft), review.direct, review.team].flatMap(sorted)
-  // Note and, once there is a note, Clear, beside Hide; the editor opens under the card's buttons.
-  const noteButtons = (key: string) => [
-    <Button key="note" s={s} label={m.note.edit} onPress={() => setEditing(editing === key ? '' : key)} />,
-    ...(view.notes[key] ? [<Button key="clear" s={s} label={m.note.clear} onPress={() => note.mutate({ key, clear: true }, { onSuccess: out => out.ok || toast.show(m.toast.retry), onError: () => toast.show(m.toast.retry) })} />] : []),
+  // Note and, once there is a note, Clear, then Hide, in the card's Actions menu; the editor opens under the card's buttons.
+  const cardItems = (key: string, onHide: () => void): MenuItem[] => [
+    { key: 'note', label: m.note.edit, onPress: () => setEditing(editing === key ? '' : key) },
+    ...(view.notes[key] ? [{ key: 'clear', label: m.note.clear, onPress: () => note.mutate({ key, clear: true }, { onSuccess: out => out.ok || toast.show(m.toast.retry), onError: () => toast.show(m.toast.retry) }) }] : []),
+    { key: 'hide', label: m.card.hide, onPress: onHide },
   ]
   const noteEditor = (key: string) => (editing === key ? <NoteEditor s={s} c={c} noteKey={key} text={view.notes[key]?.text ?? ''} onDone={() => setEditing('')} /> : null)
   const reviewCount = readyRequests.length
@@ -795,14 +848,11 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const place = placeOf(card.repo)
     const agent = place.kind === 'folder' ? agentIn(place.path, agents, branch, places) : undefined
     const to: FillTo = place.kind !== 'folder' ? { focused: true } : agent ? { agentId: agent } : { folder: place.path }
-    return (
-      <>
-        <FillButton s={s} main label={m.card.task[task.kind]} to={to} add={d => taskPrompts(d, [{ task, place }], m)} has={d => hasRequest(d, task.url)} />
-        {/* Until the workspaces' remotes are read, no folder is named rather than a no local clone that may be wrong. */}
-        <Text style={s.place} numberOfLines={1}>{placeText(card.repo)}</Text>
-      </>
-    )
+    return <FillButton s={s} main label={m.card.task[task.kind]} to={to} add={d => taskPrompts(d, [{ task, place }], m)} has={d => hasRequest(d, task.url)} />
   }
+  // The folder a next step is worked in, on its own line under the card's buttons. Until the workspaces' remotes are read, no folder is
+  // named rather than a no local clone that may be wrong.
+  const placeLine = (repo: string) => <Text style={s.placeLine} numberOfLines={1}>{placeText(repo)}</Text>
 
   const reviewCard = (item: InboxItem): Card => {
     const key = cardKey(item)
@@ -810,7 +860,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const auto = autoLine(view.auto[key], m, now, names)
     const done = view.auto[key]
     const offer = autoOffer(done)
-    const since = item.sinceLastReview ? `${m.card.sinceMyReview}: ${item.sinceLastReview}` : undefined
+    const since = item.sinceLastReview ? labelled(m.card.sinceMyReview, item.sinceLastReview) : undefined
     const where = [`${item.repo} #${item.number}${hereTag(item.repo)}`, item.team ?? ''].filter(Boolean).join(' · ')
     const flag = isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : item.isRerequest ? m.card.rerequest : undefined
     const replies = item.isRerequest && item.repliesSince ? m.card.repliesSince(item.repliesSince) : undefined
@@ -832,18 +882,19 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
           </View>
           {auto ? <View style={s.auto}><View style={s.dot(toneColor(c, auto.tone))} /><Text style={s.autoText(auto.tone === 'subtle' ? c.foregroundMuted : toneColor(c, auto.tone))}>{auto.text}</Text></View> : null}
           {auto?.note ? <Text style={s.details}>{auto.note}</Text> : null}
-          {auto?.findings?.map((f, n) => <Text key={n} style={s.details} numberOfLines={1}>{f}</Text>)}
+          {/* Each finding whole: it is what the review found, so it wraps rather than being cut. */}
+          {auto?.findings?.map((f, n) => <Text key={n} style={s.details}>{f}</Text>)}
           <View style={s.buttons}><View style={s.buttonGroup}>
-            {/* With my pending review on the PR, the request works on that review rather than starting one. */}
-            <FillButton s={s} main label={offer.refine ? m.auto.refine : m.card.review} to={reviewTo(item.repo)} add={d => reviewPrompt(d, item, m, pendingOf(item), skill)} has={d => hasRequest(d, item.url)} />
-            {byRepo ? <Text style={s.place} numberOfLines={1}>{placeText(item.repo)}</Text> : null}
+            {/* With my pending review on the PR, the request works on that review rather than starting one. The post a finished review
+                suggests is the card's one main button when there is one, so this one steps back. */}
+            <FillButton s={s} main={!postIsMain(offer)} label={offer.refine ? m.auto.refine : m.card.review} to={reviewTo(item.repo)} add={d => reviewPrompt(d, item, m, pendingOf(item), skill)} has={d => hasRequest(d, item.url)} />
             {pendingOf(item) !== undefined ? <Button s={s} label={m.auto.open} onPress={() => void openExternalUrl(`${item.url}/files`)} /> : null}
-            {noteButtons(noteKey)}
-            <Button s={s} label={m.card.hide} onPress={() => hide.mutate({ key: itemKey(item), value: item.headSha })} />
-            {actionsButton(key, 'review', { ...reviewVars(item), RepoPath: pathOf(item.repo) })}
+            {actionsButton(key, 'review', { ...reviewVars(item), RepoPath: pathOf(item.repo) }, cardItems(noteKey, () => hide.mutate({ key: itemKey(item), value: item.headSha })))}
           </View></View>
+          {/* Where Review with Claude goes, on a line of its own under the buttons rather than among them. */}
+          {byRepo ? <Text style={s.placeLine} numberOfLines={1}>{placeText(item.repo)}</Text> : null}
           {noteEditor(noteKey)}
-          <WriteRow s={s} c={c} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} allTools={allTools} />
+          <WriteRow s={s} c={c} compact={layout.compact} card={{ key, repo: item.repo, number: item.number, title: item.title, sha: item.headSha }} offer={{ ...offer, actions: [...offer.actions, ...(directOn ? directOffer(item, done) : [])] }} login={view.login} allTools={allTools} />
         </>
       ),
     }
@@ -885,14 +936,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
             {task ? taskButton(pr, { kind: task, repo: pr.repo, url: pr.url, ...(pr.base ? { base: pr.base } : {}) }, pr.branch) : null}
             {/* Nothing merges directly: Merge asks the agent to check the merge methods and run gh pr merge, which the person sends. */}
             {canMerge(pr) ? <FillButton s={s} main label={m.direct.merge} add={d => mergePrompt(d, pr, m)} has={d => hasRequest(d, pr.url)} /> : null}
-            {noteButtons(prHideKey(pr))}
-            <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = prHide(pr, now); hide.mutate({ key: k, value: v }) }} />
-            {actionsButton(cardKey(pr), 'pr', { ...prVars(pr), RepoPath: pathOf(pr.repo) })}
+            {actionsButton(cardKey(pr), 'pr', { ...prVars(pr), RepoPath: pathOf(pr.repo) }, cardItems(prHideKey(pr), () => { const [k, v] = prHide(pr, now); hide.mutate({ key: k, value: v }) }))}
           </View>
           <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(pr.url)} />
         </View>
+        {task ? placeLine(pr.repo) : null}
         {noteEditor(prHideKey(pr))}
-        <WriteRow s={s} c={c} card={{ key: cardKey(pr), repo: pr.repo, number: pr.number, title: pr.title, ...(pr.headSha ? { sha: pr.headSha } : {}) }} offer={{ actions: directOn ? directOffer(pr) : [] }} login={view.login} />
+        <WriteRow s={s} c={c} compact={layout.compact} card={{ key: cardKey(pr), repo: pr.repo, number: pr.number, title: pr.title, ...(pr.headSha ? { sha: pr.headSha } : {}) }} offer={{ actions: directOn ? directOffer(pr) : [] }} login={view.login} />
         </>
       ),
     }
@@ -910,14 +960,13 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
           <View style={s.buttons}>
             <View style={s.buttonGroup}>
               {task ? taskButton(issue, { kind: task, repo: issue.repo, url: issue.url }) : null}
-              {noteButtons(issueHideKey(issue))}
-              <Button s={s} label={m.card.hide} onPress={() => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }} />
-              {actionsButton(cardKey(issue), 'issue', { ...issueVars(issue), RepoPath: pathOf(issue.repo) })}
+              {actionsButton(cardKey(issue), 'issue', { ...issueVars(issue), RepoPath: pathOf(issue.repo) }, cardItems(issueHideKey(issue), () => { const [k, v] = issueHide(issue); hide.mutate({ key: k, value: v }) }))}
             </View>
             <Button s={s} label={t('github')} icon="ExternalLink" color={c.foreground} onPress={() => void openExternalUrl(issue.url)} />
           </View>
+          {task ? placeLine(issue.repo) : null}
           {noteEditor(issueHideKey(issue))}
-          <WriteRow s={s} c={c} card={{ key: cardKey(issue), repo: issue.repo, number: issue.number, title: issue.title }} offer={{ actions: directOn ? directOffer(issue) : [] }} login={view.login} />
+          <WriteRow s={s} c={c} compact={layout.compact} card={{ key: cardKey(issue), repo: issue.repo, number: issue.number, title: issue.title }} offer={{ actions: directOn ? directOffer(issue) : [] }} login={view.login} />
         </>
       ),
     }
@@ -1075,10 +1124,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         ) : null}
       </View>
       {desk ? null : <View style={[s.headRow, { marginTop: 8 }]}>{searchField}</View>}
-      {view.status === 'error' && view.error !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : m.status.error(view.error)}</Text> : null}
+      {/* Before the first fetch the list's own block says why; after it, the lists stay and this line says why they are not fresh. */}
+      {view.status === 'error' && view.error !== null && view.fetchedAt !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : isSignedOut(view.error) ? labelled(t('start.signedOutTitle'), GH_LOGIN) : m.status.error(view.error)}</Text> : null}
     </View>
   )
   const autoBar = <AutoBar s={s} c={c} view={view} names={names} openSettings={openSettings} />
+  const start = known ? null : <Start s={s} c={c} view={view} onRefresh={() => refresh.mutate()} />
   // The drawer's Auto review done: reviews posted by themselves under my name, with their verdict, kept after their request leaves the
   // list so none is missed, atop To review until Check all; one posted after the press stays.
   const postedCard = (p: PostedReview): Card => ({
@@ -1132,22 +1183,21 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     ) : null
 
   // The panel's two tabs, on the desk as well: each tab's sections are all in its list at once.
-  const known = view.fetchedAt !== null
   const tabBar = (
     <View style={s.seg} accessibilityRole="tablist">
       {TABS.map(tab => {
         const on = state.tab === tab
         // Before a first fetch the counts are unknown, so the tabs show none.
         // My work counts my PRs only: issues stay open for weeks and would keep the number from meaning "needs me".
-        // Browse counts the unread notifications, as the drawer's does.
-        const label = (
-          tab === 'review' ? m.tabs.review(known ? atLeast(reviewCount, view.capped.review === true) : '')
-          : tab === 'work' ? m.tabs.work(known ? atLeast(work.prs.length, view.capped.mine === true) : '')
-          : m.tabs.browse(known ? `${notified.unread}` : '')
-        ).trim()
+        // Browse counts the unread notifications, as the drawer's does, and shows no number while none is unread, since its saved
+        // searches may still hold rows.
+        const count = !known ? '' : tab === 'review' ? atLeast(reviewCount, view.capped.review === true) : tab === 'work' ? atLeast(work.prs.length, view.capped.mine === true) : notified.unread > 0 ? `${notified.unread}` : ''
+        const name = m.tabs[tab]('').trim()
+        // In a narrow pane the name gives way first, so the count always shows.
         return (
-          <Press key={tab} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setState({ ...state, tab })} containerStyle={{ flex: 1 }} style={({ hovered }) => s.segItem(on, hovered)}>
-            <Text style={s.segText(on)}>{label}</Text>
+          <Press key={tab} accessibilityRole="tab" accessibilityLabel={`${name} ${count}`.trim()} accessibilityState={{ selected: on }} onPress={() => setState({ ...state, tab })} containerStyle={{ flex: 1 }} style={({ hovered }) => s.segItem(on, hovered)}>
+            <Text style={[s.segText(on), { flexShrink: 1 }]} numberOfLines={1}>{name}</Text>
+            {count ? <Text style={[s.segText(on), { flexShrink: 0 }]}>{count}</Text> : null}
           </Press>
         )
       })}
@@ -1164,16 +1214,23 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   // on the left, the ⇅ order and the card parts shown on the right, each a small menu over the list rather than a row that pushes it down.
   const allCards = hits ? foundReady : state.tab === 'review' ? readyRequests : []
   const target = layout.compact ? 44 : 32
+  // A toolbar too narrow for its words (a narrow Explorer panel, a phone, a long language) keeps every button and drops words instead:
+  // All actions shows its count, Select its icon, the order only its icon. The words are measured roughly, CJK as wide.
+  const selectLabel = picking ? t('desk.done') : t('desk.select')
+  const sortValue = order === 'default' ? '' : m.sort[order]
+  const wordsWidth = (text: string) => [...text].reduce((w, ch) => w + (ch.charCodeAt(0) >= 0x2e80 ? 12 : 7), 0)
+  const fullToolbar = (allCards.length > 0 ? 58 + wordsWidth(m.buttons.allOf(allCards.length)) : 0) + (desk ? 0 : 40 + wordsWidth(selectLabel)) + (sortValue ? 16 + wordsWidth(sortValue) : 0) + 2 * target + 12 + (desk ? 20 : 2 * (layout.compact ? 12 : 16))
+  const narrow = toolbarWidth > 0 && fullToolbar > toolbarWidth
   // A toolbar button: tinted while hovered, filled while its menu is open. A setting moved off its default shows as a dot on the icon,
   // and the order names itself beside it, so the state reads without colour alone.
   const iconTrigger = (id: string, label: string, icon: string, changed: boolean, value?: string) => (
     <Press accessibilityRole="button" accessibilityLabel={label} aria-expanded={menu === id} onPress={() => setMenu(menu === id ? '' : id)} scale={0.95}
-      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: target, minWidth: target, paddingHorizontal: value ? 8 : 0, borderRadius: 8, backgroundColor: menu === id ? c.surface2 : hovered ? c.surface1 : 'transparent' })}>
+      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, flexShrink: 0, minHeight: target, minWidth: target, paddingHorizontal: value && !narrow ? 8 : 0, borderRadius: 8, backgroundColor: menu === id ? c.surface2 : hovered ? c.surface1 : 'transparent' })}>
       <View>
         <Icon name={icon} size={14} color={c.foreground} />
         {changed ? <View style={{ position: 'absolute', top: -2, right: -3, width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent }} /> : null}
       </View>
-      {value ? <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{value}</Text> : null}
+      {value && !narrow ? <Text style={{ color: c.foregroundMuted, fontSize: 12 }} numberOfLines={1}>{value}</Text> : null}
     </Press>
   )
   // The model a new agent would start on, as the settings name it.
@@ -1186,23 +1243,24 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const bulkConfirm = <BulkConfirm s={s} c={c} compact={layout.compact} ask={ask} goesTo={focused.goesTo} model={agentModelName} {...(byRepo ? { byRepo: { placeOf, projects, home: view.home, reading: placesQ.isLoading } } : {})} onClose={() => setAsk(undefined)}
     onFill={add => (focused.fill(add), setAsk(undefined))} onSend={(sent, ask) => (sendByFolder(sent, ask), setAsk(undefined))} onCopy={(text, count) => (copy(text, t('bulk.copied', { count })), setAsk(undefined))} />
   const toolbar = (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
+    <View onLayout={e => { const width = e.nativeEvent.layout.width; setToolbarWidth(w => (w === width ? w : width)) }}
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 10 }, desk ? { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: c.border } : { paddingHorizontal: layout.compact ? 12 : 16, paddingBottom: 6 }]}>
       {allCards.length > 0 ? (
         <Menu c={c} compact={layout.compact} title={m.buttons.all} open={menu === 'all'} onClose={closeMenu} items={allItems(allCards)}
           trigger={
             <Press accessibilityRole="button" accessibilityLabel={m.buttons.allOf(allCards.length)} aria-expanded={menu === 'all'} onPress={() => setMenu(menu === 'all' ? '' : 'all')} scale={0.97}
               style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: menu === 'all' ? c.surface2 : hovered ? c.surface1 : 'transparent' })}>
               <Icon name="ListChecks" size={14} color={c.foreground} />
-              <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }}>{m.buttons.allOf(allCards.length)}</Text>
+              <Text style={{ color: c.foreground, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{narrow ? `${allCards.length}` : m.buttons.allOf(allCards.length)}</Text>
               <Icon name="ChevronDown" size={12} color={c.foregroundMuted} />
             </Press>
           } />
       ) : null}
       {desk ? null : (
-        <Press accessibilityRole="button" accessibilityLabel={picking ? t('desk.done') : t('desk.select')} onPress={() => (picking ? donePicking() : (startPicking(), setListMode(true)))} scale={0.97}
-          style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: picking ? c.accent : c.border, backgroundColor: picking ? c.accent : hovered ? c.surface1 : 'transparent' })}>
+        <Press accessibilityRole="button" accessibilityLabel={selectLabel} onPress={() => (picking ? donePicking() : (startPicking(), setListMode(true)))} scale={0.97}
+          style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: target, minWidth: target, paddingHorizontal: narrow && !picking ? 0 : 10, borderRadius: 8, borderWidth: 1, borderColor: picking ? c.accent : c.border, backgroundColor: picking ? c.accent : hovered ? c.surface1 : 'transparent' })}>
           {picking ? null : <Icon name="SquareCheck" size={14} color={c.foreground} />}
-          <Text style={{ color: picking ? c.accentForeground : c.foreground, fontSize: 12, fontWeight: '600' }}>{picking ? t('desk.done') : t('desk.select')}</Text>
+          {narrow && !picking ? null : <Text style={{ color: picking ? c.accentForeground : c.foreground, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{selectLabel}</Text>}
         </Press>
       )}
       <View style={{ flex: 1 }} />
@@ -1379,15 +1437,16 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
         {bulkConfirm}
       {grantAll}
         <View style={s.desk} onLayout={e => desk.measure(e.nativeEvent.layout.width)}>
-          {found ? null : <View style={s.sections}><ScrollView>
-            {groups.map((group, n) => (
+          {/* Only the sections with rows, as the list has them; with none, no column, so an empty inbox is not a column of zeros. */}
+          {found || shown.length === 0 ? null : <View style={s.sections}><ScrollView>
+            {groups.map(group => ({ ...group, sections: group.sections.filter(x => !isEmpty(x)) })).filter(group => group.sections.length > 0).map((group, n) => (
               <View key={n}>
                 {n > 0 ? <View style={s.sectionGap} /> : null}
                 {group.heading ? <Text style={s.heading} accessibilityRole="header" numberOfLines={1}>{group.heading}</Text> : null}
                 {group.sections.map(x => {
                   const on = !query && x.id === desk.section
                   return (
-                    <Press key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={isEmpty(x)} onPress={() => jump(x)} scale={0.98} style={({ hovered }) => s.section(on, hovered && !isEmpty(x))}>
+                    <Press key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => jump(x)} scale={0.98} style={({ hovered }) => s.section(on, hovered)}>
                       <Text style={s.sectionText(on)} numberOfLines={2}>{x.title}</Text>
                       {known ? <Text style={s.count(x.tone && x.cards.length > 0 ? x.tone : c.foregroundMuted)}>{x.count ?? x.cards.length}</Text> : null}
                     </Press>
@@ -1399,6 +1458,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
           {/* Each tab's list starts at its top, as the drawer draws a tab from its first card. */}
           {wide || !open ? <View style={wide ? s.list : s.detail}>{toolbar}<ScrollView key={found ? 'search' : state.tab} ref={listRef} onLayout={e => { const view = e.nativeEvent.layout.height; setListBox(b => (b.view === view ? b : { ...b, view })) }}>
             <View onLayout={e => { const body = e.nativeEvent.layout.height; setListBox(b => (b.body === body ? b : { ...b, body })) }}><Appear id={found ? 'search' : state.tab}>
+            {found ? null : start}
             {found
               ? found.map((card, n) => rowOf(card, n === 0))
               : shown.map(x => (
@@ -1436,7 +1496,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
                 <Chips s={s} chips={open.chips} />
                 {open.detail}
               </Appear>
-            ) : known ? <Text style={s.empty}>{t('desk.pick')}</Text> : null}
+            ) : known && cards.length > 0 ? <Text style={s.empty}>{t('desk.pick')}</Text> : null}
           </ScrollView></View> : null}
         </View>
       </View>
@@ -1514,6 +1574,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       {grantAll}
       {toolbar}
       <ScrollView key={found ? 'search' : state.tab}><Appear id={found ? 'search' : state.tab}>
+        {found ? null : start}
         {list}
         {!found && hiddenKeys.length > 0 ? showHidden(hiddenKeys) : null}
         {buttonWarnings}

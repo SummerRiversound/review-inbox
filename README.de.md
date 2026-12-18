@@ -4,9 +4,9 @@
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Español](README.es.md) | [Português](README.pt-BR.md) | **Deutsch** | [Français](README.fr.md)
 
-Eine Mod für [Claude Code](https://claude.com/claude-code), die Ihre GitHub-Arbeit beim Programmieren sichtbar hält: Pull Requests, die auf Ihr Review warten – jeder in verständlicher Sprache zusammengefasst, bevor Sie ihn öffnen –, Ihre eigenen offenen PRs mit den Reviews, die sie erhalten, und die Issues, in die Sie einbezogen werden.
+Eine Mod für [Claude Code](https://claude.com/claude-code), die Ihre GitHub-Arbeit beim Programmieren sichtbar hält: Pull Requests, die auf Ihr Review warten – jeder in verständlicher Sprache zusammengefasst, bevor Sie ihn öffnen, und mit eingeschaltetem automatischem Review für Sie geprüft und als Ihr ausstehendes Review behalten –, Ihre eigenen offenen PRs mit den Reviews, die sie erhalten, und die Issues, in die Sie einbezogen werden.
 
-![Die Leiste über dem Prompt, danach die drei Tabs des Panels: Zu reviewen, Meine PRs und Meine Issues](docs/images/en/overview.gif)
+![Die Leiste über dem Prompt, danach die drei Tabs des Panels: Zu reviewen, Meine Arbeit und Stöbern](docs/images/en/overview.gif)
 
 ## Schnellstart
 
@@ -162,7 +162,7 @@ Ihre offenen PRs, gruppiert danach, wer dran ist: `Ich bin dran`, `Bereit zum Me
 
 `Ausblenden` blendet einen PR aus, bis sich sein nächster Schritt ändert oder jemand ihn reviewt; Ihr eigener Push allein holt ihn nicht zurück.
 
-![Meine PRs: sechs PRs von „Änderungen angefordert“ bis „Entwurf“, zwei davon mit neuem Review](docs/images/en/my-prs.png)
+![Meine Arbeit: meine PRs danach, wer am Zug ist, von „Ich bin dran“ bis „Entwürfe“, dann die mir zugewiesenen oder mich erwähnenden Issues](docs/images/en/my-work.png)
 
 Ein Review, das nach Ihrem letzten Commit eingereicht wurde, erscheint als `Neues Review` mit Angabe, von wem es stammt, bis Sie erneut committen. Das umfasst Genehmigungen, Änderungsanforderungen und reine Kommentar-Reviews einschließlich Antworten in Threads, von Menschen wie von Bots; ein verworfenes (dismissed) Review zählt nicht. Ein solcher PR zählt als zu bearbeiten und steht vor PRs ohne Neuigkeiten im selben Zustand. Es wird kein Modell aufgerufen.
 
@@ -173,8 +173,6 @@ Ein PR, bei dem Sie dran sind, hat eine Schaltfläche für den nächsten Schritt
 Offene Issues, die Ihnen zugewiesen sind, sowie offene Issues und PRs, die Sie erwähnen; ein Eintrag, auf den beides zutrifft, erscheint nur einmal, als „Mir zugewiesen“. Darunter stehen andere Issues und PRs aus den letzten 30 Tagen, die auf eines Ihrer Issues oder einen Ihrer PRs verwiesen haben, jeweils mit Angabe, von wem. Verweise, die Sie selbst gesetzt haben, werden ausgelassen, und nur die neuesten 20 werden angezeigt. Es wird kein Modell aufgerufen.
 
 Die Einträge sind in zugewiesen, Erwähnungen und Verweise gruppiert. `Ausblenden` blendet einen Eintrag aus, bis es neue Aktivität darauf gibt.
-
-![Meine Issues: zugewiesene Issues, Erwähnungen und Verweise von anderswo auf Ihre Arbeit](docs/images/en/my-issues.png)
 
 Ein Ihnen zugewiesenes Issue hat eine Schaltfläche `Daran arbeiten`, die genauso funktioniert: Claude liest das Issue, plant die Änderung und beginnt auf einem neuen Branch in einem neuen Worktree.
 
@@ -209,7 +207,7 @@ Benachrichtigt wird bei einer neuen Review-Anfrage, einem neuen Review zu einem 
 
 Lässt sich Ihr PR jetzt mergen (CI bestanden oder nur bei Prüfungen rot, die auch in einem anderen Ihrer PRs auf dieselbe Basis scheitern), erscheint einmal `Bereit zum Mergen`.
 
-![Drei Benachrichtigungen nacheinander unter dem Prompt: eine neue Review-Anfrage, Änderungen angefordert an Ihrem PR und eine neue Erwähnung](docs/images/en/toasts.gif)
+![Drei Benachrichtigungen nacheinander über der Leiste: eine neue Review-Anfrage, ein neues Review an Ihrem PR und eine neue Erwähnung](docs/images/en/toasts.gif)
 
 ### Schaltflächen auf Karten
 

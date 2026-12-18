@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import * as locales from '../client/locales'
 import { LANGUAGES } from '../shared/i18n'
@@ -24,5 +26,21 @@ test('every language has each English entry, filled, with the same placeholders'
       assert.ok(text.trim() !== '', `${name} ${key} is empty`)
       assert.deepEqual(holes(text), holes(english.get(key)!), `${name} ${key}`)
     }
+  }
+})
+
+test('Simplified Chinese keeps one word for review and for pull request, and full-width punctuation, on screen and on the listing', () => {
+  const root = join(import.meta.dirname, '..')
+  const manifest = JSON.parse(readFileSync(join(root, 'paseo-plugin.json'), 'utf8')) as { translations: Record<string, { description: string }> }
+  const texts: [string, string][] = [
+    ...leaves((locales as unknown as Record<string, Tree>).zhCN!).map(([key, text]) => [`client ${key}`, text] as [string, string]),
+    ['listing description', manifest.translations['zh-CN']!.description],
+    ['OVERVIEW.zh-CN.md', readFileSync(join(root, 'OVERVIEW.zh-CN.md'), 'utf8')],
+    ['shared/locales/zh-CN.ts', readFileSync(join(root, 'shared', 'locales', 'zh-CN.ts'), 'utf8')],
+  ]
+  for (const [where, text] of texts) {
+    assert.doesNotMatch(text, /评审|拉取请求/, where)
+    // Half-width ? : , ; ! right after a Chinese character; the shared table's English instructions to the reviewer are left alone.
+    if (!where.startsWith('shared')) assert.doesNotMatch(text, /[\u4e00-\u9fff][?:,;!]/, where)
   }
 })

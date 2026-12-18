@@ -17,6 +17,10 @@ import type { Activity, Capped, GroupResult, InboxFile, InboxItem, IssueItem, My
 export type Gh = (args: string[], env: Record<string, string>, stdin?: string) => Promise<string>
 // The error a fetch keeps when the daemon machine has no `gh` at all; the panel words it as setup help.
 export const GH_MISSING = 'gh-missing'
+// The command that signs gh in, which the panel offers to copy when gh says it is signed out.
+export const GH_LOGIN = 'gh auth login'
+// gh signed out, or its token refused: a fetch fails the same way until someone signs in, so waiting for the next one does not help.
+export const isSignedOut = (error: string) => /\bgh auth login\b|\bHTTP 401\b|Bad credentials|no oauth token/i.test(error)
 
 // Lists fetched so far, merged into the claimed file as each one arrives.
 export type Save = (lists: Partial<InboxFile>) => Promise<void>

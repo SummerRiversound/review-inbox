@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DISPLAY_PARTS, parseHidden, plainLine, toggled } from '../shared/display'
+import { DISPLAY_PARTS, labelled, parseHidden, plainLine, toggled } from '../shared/display'
 import { MESSAGES } from '../shared/i18n'
 import { prChips } from '../shared/tabs'
 import type { MyPr } from '../shared/types'
@@ -39,4 +39,11 @@ test("a review's first line shows as plain text: a link's words, a short GitHub 
   assert.equal(plainLine('## **Approving.** `main` is fine'), 'Approving. main is fine')
   assert.equal(plainLine('- one item with <https://github.com/acme/web/issues/3>'), 'one item with acme/web#3')
   assert.equal(plainLine('plain words, a | b (https://example.com/x)'), 'plain words, a | b (example.com)')
+})
+
+test('a label and its text are joined by the colon of the label\'s language', () => {
+  assert.equal(labelled('Since my last review', 'two tests changed'), 'Since my last review: two tests changed')
+  assert.equal(labelled('我上次审查后的变更', '两个测试有改动'), '我上次审查后的变更：两个测试有改动')
+  assert.equal(labelled('前回の自分のレビュー以降', 'テスト'), '前回の自分のレビュー以降：テスト')
+  assert.equal(labelled('지난 내 리뷰 이후', '테스트 두 개'), '지난 내 리뷰 이후: 테스트 두 개')
 })
