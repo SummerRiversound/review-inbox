@@ -36,7 +36,7 @@ import {
   DAILY_DEFAULT,
   SETTLE_MS,
   ELSEWHERE_MS,
-  LOCK_MS,
+  lockMs,
   MAX_ATTEMPTS,
   RUN_STALE_MS,
   autoStates,
@@ -861,7 +861,8 @@ async function addCheckout($: EngineInterface, item: InboxItem, folder: string):
 async function takeLock($: EngineInterface, pr: InboxItem, env: Record<string, string>): Promise<{ path?: string } | { elsewhere: number }> {
   const add = async () => readLock(await gh($, lockArgs(pr), env).catch(() => ''))
   let lock = await add()
-  if (lock && !lock.isNew && Date.now() - lock.createdAt > LOCK_MS) {
+  // The mod has no review time setting, so a stale 👀 is taken over after the Paseo plugin's default of 60 minutes allows.
+  if (lock && !lock.isNew && Date.now() - lock.createdAt > lockMs(60)) {
     // shortcut: two machines taking over the same stale 👀 at once both review; it needs a machine to stop mid-review first
     await gh($, ['api', '-X', 'DELETE', lockPath(pr, lock.id)], env).catch(() => undefined)
     lock = await add()

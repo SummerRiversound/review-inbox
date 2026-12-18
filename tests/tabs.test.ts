@@ -81,8 +81,12 @@ test('a review written without P marks asks for changes by its blocker or major 
     gqlPr({ number: 5, reviews: { nodes: [said('bob', '### blocker\n\n- Data loss'), said('bob', 'LGTM', 'APPROVED', '2026-10-07T00:00:00Z'), said('me', '### blocker')] } }),
     gqlPr({ number: 6, reviews: { nodes: [said('bob', '⚠️ **P1** A save is rejected')] } }),
     gqlPr({ number: 7, reviews: { nodes: [said('bob', '**Approving.**\n\n### minor\n\n- Rename it')] } }),
+    // The same marks after the severity's colour, as auto reviews write them now.
+    gqlPr({ number: 8, reviews: { nodes: [approval] }, reviewThreads: { nodes: [thread('🔴 **블로커 · 저장이 409로 거절됩니다**\n\n이유')] } }),
+    gqlPr({ number: 9, reviews: { nodes: [said('bob', '## 🔴 Requesting changes (1 major)\n\n#### 🟠 major\n\n- Decide the retry budget')] } }),
+    gqlPr({ number: 10, reviews: { nodes: [said('bob', '## 🟢 Approving\n\n#### 🟡 minor\n\n- Rename it')] }, reviewThreads: { nodes: [thread('🟡 **minor · Rename it**')] } }),
   ], 'me')
-  expect(Object.fromEntries(prs.map(p => [p.number, p.axes?.next.kind]))).toEqual({ 1: 'answer-blocking', 2: 'answer-blocking', 3: 'answer-minor', 4: 'answer-blocking', 5: 'merge', 6: 'answer-blocking', 7: 'wait' })
+  expect(Object.fromEntries(prs.map(p => [p.number, p.axes?.next.kind]))).toEqual({ 1: 'answer-blocking', 2: 'answer-blocking', 3: 'answer-minor', 4: 'answer-blocking', 5: 'merge', 6: 'answer-blocking', 7: 'wait', 8: 'answer-blocking', 9: 'answer-blocking', 10: 'answer-minor' })
 })
 
 test('a review body asks for changes only by a mark that opens its line, and once a thread it opened is resolved it asks me to request that reviewer again', async () => {
