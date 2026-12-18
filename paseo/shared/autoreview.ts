@@ -187,7 +187,7 @@ export const REQUEST_TOOL = 'review_inbox_request_data'
 export const MAX_READ_ROUNDS = 3
 export const MAX_READ_ITEMS = 10
 
-const REVIEW_SHAPE = '{"verdict": "approve" | "request-changes", "summary": string, "findings": [{"severity": "blocker" | "major" | "minor" | "nit", "path": string, "line": number, "body": string}]'
+const REVIEW_SHAPE = '{"verdict": "comment" | "approve" | "request-changes", "summary": string, "findings": [{"severity": "blocker" | "major" | "minor" | "nit", "path": string, "line": number, "body": string}]'
 const DAEMON_ANSWER = `Answer by calling the ${SUBMIT_TOOL} tool once, with:\n${REVIEW_SHAPE}, "note": string}\nThe tool refuses an answer whose verdict or counts do not match its findings; correct it and call again. Put anything else you want me to know, such as what you could not read, in note, which is never posted; your messages themselves are not read, and helpers you start are not waited for.`
 // A Paseo reviewer held to reading asks for what the run folder lacks, rather than guessing it.
 const READ_ITEMS =
@@ -224,7 +224,7 @@ How to review:
 - Look for what would hurt after merging: wrong results, missing cases and failure paths, data loss, races, security and leaked internals, unbounded work, a deploy or migration order that breaks, callers the change missed, a new check or guard that other paths changing the same state skip, tests that no longer pin the behaviour they claim, and docs or terms left contradicting the code. Skip style a formatter or linter would catch.
 - Hold the change to what the repository says: the rules it writes down for contributors and agents (such as AGENTS.md, CLAUDE.md or CONTRIBUTING), and its docs and decision records. When the answer depends on whether something was intended, look for the intent there first; if you cannot find it, ask the author.
 - A rule or decision you cannot read yourself is not taken from another reviewer's quote of it or from the description's claims: what turns on it is a question to the author, which does not block, and the review approves.
-- On a re-request, first check whether each finding of my last review is closed in the code: raise again only those still open, and new problems as new findings.
+- On a re-request, review what changed since my last review, and follow each changed line to the callers, data and other paths it reaches across the whole change, since a fix most often breaks what lies next to it. Then check whether each finding of my last review is closed in the code: raise again only those still open, and new problems as new findings.
 - Leave out what is not this pull request's to fix: a problem that predates it, unless the change breaks what it promises, and then say it predates it; what the description defers to a later pull request or issue; and what another reviewer or bot already raised on the same line.
 - When the run folder has stack.json, this pull request is one of a stack. A cause shared across the stack is raised once, on the lowest pull request: there its finding says it applies across the stack and names the pull requests above. Higher up, a cause my review of a lower pull request already raised (its comments are in stack.json) is not raised again; one line in the summary links that comment instead.
 - A merge conflict with the base branch is not a finding and does not change the verdict, since GitHub already blocks the merge. Conflict markers left in a commit, another change overwritten while resolving one, and diverged migration heads are defects as usual.
@@ -238,10 +238,10 @@ Severity, by what merging as it is would cost:
 - nit: small and optional.
 Code that departs from a decision the repository's docs or decision records state, while the change updates neither, is major when merging it would be hard to undo and minor otherwise; a doc whose wording alone is stale while the behaviour matches is minor.
 
-Verdict: request-changes when one of your own findings is a blocker or major, otherwise approve, minor, nit and questions included.
+Verdict: request-changes when one of your own findings is a blocker or major, otherwise approve, minor, nit and questions included. When another reviewer or bot left a finding that must be fixed before merging (a blocker or major, or what their own scale marks as must-fix or should-fix before merging, such as P0 to P2), and the code at the head commit still bears it out or you cannot show that it does not, answer comment instead of approve: your review does not approve over it. Its summary's first line says only that you hold the approval, and the finding is not restated. A finding the head no longer bears out does not hold the approval.
 
 Writing rules, for someone reading this code for the first time:
-- The summary's first line is the verdict alone, in bold, as your own decision and with no greeting, such as "**Approving.**" or "**Requesting changes (1 blocker).**", counting only your own findings of the severities that call for the verdict, in the review's language.
+- The summary's first line is the verdict alone, in bold, as your own decision and with no greeting, such as "**Approving.**", "**Holding approval.**" or "**Requesting changes (1 blocker).**", counting only your own findings of the severities that call for the verdict, in the review's language.
 - Never report the state of the pull request, which its own page already shows: checks failing or still running, approvals it still needs, other reviewers' findings, open or closed, and my earlier findings being fixed. A check that fails because of this change is a finding like any other, on the line that breaks it.
 - Never write a conditional verdict, such as what the verdict would become if something turned out to be true: decide on what you could read, and ask about the rest. The mod lists every finding by its conclusion under the summary, grouped by severity, so never restate a finding or explain why something is fine. Add one sentence on what the change does well only when something genuinely stands out; never add one by habit. A simple change with nothing to fix gets a summary of just "LGTM" and no findings.
 - The next line of a finding body gives the reason for it and what must be decided or hold, in one or two short sentences, never more than five lines in all. With four or more minor and nit findings, keep each of them to the conclusion line alone.
@@ -254,7 +254,7 @@ How the review is shown (this holds whatever the guide says):
 - Write a finding body as plain text: the mod shows its severity and its conclusion line in bold and groups the findings, so add no headings, bold, lists, code blocks or severity word yourself. The finding's file and line go in path and line, and the comment is shown on that code, so the body names no file or line; when another place matters, name it by what it does.
 
 ${ANSWER[tools]}
-- verdict: counts only your own findings, never another reviewer's or the checks, and is never approve while one of them is a blocker.
+- verdict: counts only your own findings, never another reviewer's or the checks, and is never approve or comment while one of them is a blocker; comment holds the approval over another reviewer's must-fix finding, as the review guide says.
 - path is the file's path in the pull request; line is the line number in the new version of the file.
 `
 
@@ -480,7 +480,7 @@ export function decisionPrompt(asked: RunRequest, decision: 'grant' | 'deny'): s
 // The task of the second reviewer, which checks a draft that has findings before it is stored.
 export function verifierPrompt(draft: AutoResult, facts: RunFacts): string {
   return [
-    `Check this draft review of the change in ${facts.folder}/pr.diff before it reaches me. For each finding, read the code it points to and decide whether it holds: drop a finding the code does not bear out, lower the severity of one that is real but overstated, and keep the rest. Add no new findings, set the verdict and summary from the findings that remain, and rewrite the summary and any finding that breaks the writing rules.`,
+    `Check this draft review of the change in ${facts.folder}/pr.diff before it reaches me. For each finding, read the code it points to and decide whether it holds: drop a finding the code does not bear out, lower the severity of one that is real but overstated, and keep the rest. Add no new findings, set the verdict and summary from the findings that remain, keep a comment verdict that holds the approval over another reviewer's finding unless the code shows that finding no longer holds, and rewrite the summary and any finding that breaks the writing rules.`,
     repoLine(facts),
     ...aroundLines(facts),
     `Draft: ${JSON.stringify(draft)}`,
@@ -525,7 +525,7 @@ const regexLiteral = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 // verdict line that does not match the findings. When else changes are requested is the review guide's to say, which my skills and
 // instructions can change. A count is read next to a severity's name, before or after it; one either way that matches holds.
 export function reviewProblem(result: AutoResult, names: SeverityNames): string | undefined {
-  if (result.verdict === 'approve' && result.findings.some(f => f.severity === 'blocker')) return 'a blocker finding of your own needs request-changes'
+  if (result.verdict !== 'request-changes' && result.findings.some(f => f.severity === 'blocker')) return 'a blocker finding of your own needs request-changes'
   const line = result.summary.split('\n')[0] ?? ''
   for (const severity of SEVERITIES) {
     const name = regexLiteral(names[severity])
@@ -587,10 +587,11 @@ export function placeFindings(files: PrFile[], findings: Finding[], names: Sever
 export const marker = (head: string, key: string) => `${AUTO_MARK}sha=${head} key=${key} -->`
 
 // The reviewer's bold verdict line becomes a heading in the verdict's colour; the rest of the summary stays as written.
+const HEADING_COLOUR: Record<Verdict, string> = { 'request-changes': '🔴', comment: '🟡', approve: '🟢' }
 function verdictHeading(summary: string, verdict: Verdict): string {
   const [first = '', ...rest] = summary.trim().split('\n')
   const text = first.trim().replace(/^\*\*(.*)\*\*$/, '$1').replace(/[.。]$/, '')
-  return [`## ${verdict === 'request-changes' ? '🔴' : '🟢'} ${text}`, rest.join('\n').trim()].filter(Boolean).join('\n\n')
+  return [`## ${HEADING_COLOUR[verdict]} ${text}`, rest.join('\n').trim()].filter(Boolean).join('\n\n')
 }
 
 // Every finding listed under its severity, most severe first, so the body reads at a glance: one on the code by its conclusion, as its comment holds the rest; one outside the diff also with a link to its line and its reason, as it has no comment.
