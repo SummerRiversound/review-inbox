@@ -1654,8 +1654,8 @@ test('the next queued PR is reviewed by a read-only subagent and stored as my pe
   const sent = JSON.parse(g.created![0]!)
   expect(sent.commit_id).toBe('h5')
   expect(sent.event).toBeUndefined()
-  expect(sent.comments).toEqual([{ path: 'a.ts', line: 2, side: 'RIGHT', body: '**major · two is off by one**\nthe loop stops one short' }])
-  expect(sent.body.includes('### major\n\n- two is off by one\n\n### nit\n\n- outside the diff (`a.ts:40`)')).toBe(true)
+  expect(sent.comments).toEqual([{ path: 'a.ts', line: 2, side: 'RIGHT', body: '🟠 **major · two is off by one**\n\nthe loop stops one short' }])
+  expect(sent.body.includes('#### 🟠 major\n\n- two is off by one\n\n#### ⚪ nit\n\n- outside the diff · [`a.ts:40`](https://github.com/o/r/blob/h5/a.ts#L40)')).toBe(true)
   expect(sent.body.includes('<!-- review-inbox auto-review sha=h5 key=')).toBe(true)
   const done = JSON.parse(files.get(AUTO)!).jobs['o/r#5']
   expect([done.status, done.reviewId, done.tokens, done.lock]).toEqual(['done', 77, 42_000, undefined])
@@ -1774,9 +1774,9 @@ test('on the desktop with motion off the running auto review shows a still mark,
   await band.unmount()
 })
 
-test('a 👀 older than the hour, left by a machine that stopped mid-review, is taken over and the review runs here', AUTO_ON, async ($, on) => {
+test('a 👀 older than the time a review may hold it, left by a machine that stopped mid-review, is taken over and the review runs here', AUTO_ON, async ($, on) => {
   const got = agents(on, () => ['a1'])
-  const g: Github = { locks: [{ status: 200, at: Date.now() - 2 * 60 * 60_000 }, { status: 201, at: Date.now() }], unlocked: [] }
+  const g: Github = { locks: [{ status: 200, at: Date.now() - 3 * 60 * 60_000 }, { status: 201, at: Date.now() }], unlocked: [] }
   const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub(g) })
   await tick()
 

@@ -41,9 +41,14 @@ export const NO_RULE: MergeConfig = { approver: '', doorLabel: '' }
 // so a thread whose first line marks it P0, P1 or P2 asks for changes too; P3 is optional.
 const BLOCKING = /\bP([0-2])\b/
 // A review written without P marks counts too when it carries the auto review's own marks for a blocker or major finding, in any language it
-// posts in: `**<severity> · ` opening a comment, or a `### <severity>` heading in a review body.
+// posts in: `**<severity> · ` opening a comment, or a `### <severity>` heading in a review body, either after the severity's coloured circle.
 const SEVERE = [...new Set(Object.values(MESSAGES).flatMap(m => [m.auto.severities.blocker, m.auto.severities.major]))]
-const isSevereMark = (line: string) => SEVERE.some(name => line.startsWith(`**${name} · `) || (/^#{1,6}\s/.test(line) && line.replace(/^#{1,6}\s+/, '') === name))
+const SEVERITY_CIRCLE = /^[🔴🟠🟡⚪]\uFE0F?\s*/u
+const isSevereMark = (line: string) => {
+  const heading = /^#{1,6}\s/.test(line)
+  const text = line.replace(/^#{1,6}\s+/, '').replace(SEVERITY_CIRCLE, '')
+  return SEVERE.some(name => (heading ? text === name : text.startsWith(`**${name} · `)))
+}
 // Only symbols, emoji or table pipes may come before the mark: \W also matches Hangul, which read "확인된 P1 문제는 없습니다" as a P1.
 const PRIORITY_MARK = /^[\p{P}\p{S}\p{M}\s]*P([0-2])\b/u
 const FAILED = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])
