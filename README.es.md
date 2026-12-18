@@ -6,7 +6,7 @@
 
 Un mod de [Claude Code](https://claude.com/claude-code) que mantiene a la vista tu trabajo en GitHub mientras programas: los pull requests que esperan tu revisión, cada uno resumido en lenguaje sencillo antes de que lo abras y, con la revisión automática activada, revisado por ti como tu revisión pendiente; tus propios PR abiertos y las revisiones que reciben, y las incidencias en las que te involucran.
 
-![La franja sobre el prompt y, después, las tres pestañas de la bandeja: Por revisar, Mis PR y Mis incidencias](docs/images/en/overview.gif)
+![La franja sobre el prompt y, después, las tres pestañas de la bandeja: Por revisar, Mi trabajo y Explorar](docs/images/en/overview.gif)
 
 ## Inicio rápido
 
@@ -162,7 +162,7 @@ Tus PR abiertos agrupados por a quién le toca: `Me toca`, `Listo para fusionar`
 
 `Ocultar` oculta un PR hasta que cambie su siguiente paso o alguien lo revise; tu propio push no lo vuelve a mostrar.
 
-![Mis PR: seis PR, de cambios solicitados a borrador, dos de ellos con una nueva revisión](docs/images/en/my-prs.png)
+![Mi trabajo: mis PR según a quién le toca, de Me toca a Borradores, y después las incidencias asignadas o que me mencionan](docs/images/en/my-work.png)
 
 Una revisión enviada después de tu último commit aparece como `Nueva revisión`, junto con quién la hizo, hasta que vuelvas a hacer commit. Esto incluye aprobaciones, solicitudes de cambios y revisiones solo con comentarios, respuestas en hilos incluidas, tanto de personas como de bots; una revisión descartada no cuenta. Ese PR cuenta como pendiente de atender y pasa por delante de los PR sin novedades que están en el mismo estado. No se llama a ningún modelo.
 
@@ -173,8 +173,6 @@ Un PR en el que te toca a ti tiene un botón para su siguiente paso: `Atender co
 Las incidencias abiertas asignadas a ti, y las incidencias y PR abiertos que te mencionan; si un elemento cumple ambas condiciones, aparece una sola vez, como asignado. Debajo, otras incidencias y PR de los últimos 30 días que hicieron referencia a alguno de los tuyos, junto con quién lo hizo. Se excluyen las referencias que hiciste tú, y solo se muestran las 20 más recientes. No se llama a ningún modelo.
 
 Los elementos se agrupan en asignados, menciones y referencias. `Ocultar` oculta un elemento hasta que tenga actividad nueva.
-
-![Mis incidencias: incidencias asignadas, menciones y referencias a tu trabajo desde otros lugares](docs/images/en/my-issues.png)
 
 Una incidencia asignada a ti tiene un botón `Trabajar en esto` que funciona igual: Claude lee la incidencia, planifica el cambio y empieza en una rama nueva dentro de un worktree nuevo.
 
@@ -209,7 +207,7 @@ Avisan de una nueva solicitud de revisión, una nueva revisión en uno de tus PR
 
 Cuando tu PR se puede fusionar ya (CI correcta, o fallida solo en comprobaciones que también fallan en otro de tus PR hacia la misma base), aparece `Listo para merge` una vez.
 
-![Tres avisos seguidos bajo el prompt: una nueva solicitud de revisión, cambios solicitados en tu PR y una nueva mención](docs/images/en/toasts.gif)
+![Tres avisos seguidos sobre la franja: una nueva solicitud de revisión, una nueva revisión en tu PR y una nueva mención](docs/images/en/toasts.gif)
 
 ### Botones de las tarjetas
 

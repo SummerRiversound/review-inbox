@@ -2,7 +2,7 @@
 
 Review Inbox lets you review GitHub pull requests beside your agents in Paseo. Claude summarizes each one, and with auto review on it reviews each request for you and keeps the result as your pending review until you post it. Your own pull requests, by what each needs next, and the issues assigned to you or mentioning you sit in the same panel.
 
-![The inbox panel beside an agent: review requests grouped by who was asked, one opened with its summary, why and impact, and Review with Claude](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![The inbox panel beside an agent: review requests grouped by who was asked, one opened with its summary, why and impact, the auto review's findings and Post review](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## What it does
 
@@ -18,11 +18,11 @@ Review Inbox lets you review GitHub pull requests beside your agents in Paseo. C
 | **Your workspaces** | A workspace on one of your pull requests shows a badge when reviews come in, and its agent gets Address these reviews. |
 | **Browse and notices** | Saved GitHub searches and your notifications; a notice for each new request, review or mention; a count in the sidebar. |
 
-![The review desk: sections on the left, the rows of To review in the middle, the open request on the right](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![The review desk: sections on the left, the rows of To review in the middle, the open request on the right](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![My work on the desk: pull requests grouped by changes requested, CI failing, approved and waiting for review, then assigned and mentioned issues](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![My work on the desk: my pull requests with their next step and checks, then the issues assigned to me or mentioning me](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![A workspace on a pull request with changes requested: the reviews above the composer and Address these reviews](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![A workspace on a pull request with changes requested: the reviews above the composer and Address these reviews](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## How it works
 
@@ -49,7 +49,7 @@ Review Inbox lets you review GitHub pull requests beside your agents in Paseo. C
 
 The settings screen opens with a Check section when a setting is holding reviews back, such as reviews stopping at the turn limit, with a button to change it. It also suggests updating a repository folder too stale for a review with All tools to borrow its packages from, with the command to run there; the plugin never changes your folder itself.
 
-![The settings: Check, Review inbox, Auto review, and Cards and agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![The settings: Check, Review inbox, Auto review, and Cards and agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## Data and permissions
 

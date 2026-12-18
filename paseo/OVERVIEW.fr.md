@@ -2,7 +2,7 @@
 
 La boîte de réception des revues vous permet de faire la revue des pull requests GitHub à côté de vos agents dans Paseo. Claude résume chacune et, avec la revue automatique activée, relit chaque demande pour vous et garde le résultat comme votre revue en attente jusqu’à ce que vous la publiiez. Vos propres pull requests, selon ce dont chacune a besoin ensuite, et les issues qui vous sont assignées ou qui vous mentionnent sont dans le même panneau.
 
-![Le panneau de la boîte de réception à côté d'un agent : les demandes de revue regroupées selon la personne sollicitée, l'une d'elles ouverte avec son résumé, la raison du changement et son impact, et Revue par Claude](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![Le panneau de la boîte de réception à côté d'un agent : les demandes de revue regroupées selon la personne sollicitée, l'une d'elles ouverte avec son résumé, la raison du changement, son impact, les remarques de la revue automatique et Publier la revue](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## Ce que fait le plugin
 
@@ -18,11 +18,11 @@ La boîte de réception des revues vous permet de faire la revue des pull reques
 | **Vos espaces de travail** | Un espace de travail sur l'une de vos pull requests affiche un badge quand des revues arrivent, et son agent reçoit Traiter ces revues. |
 | **Parcourir et notifications** | Les recherches GitHub enregistrées et vos notifications ; une notification pour chaque nouvelle demande, revue ou mention ; un nombre dans la barre latérale. |
 
-![Le bureau de revue : les sections à gauche, les lignes de Revues à faire au milieu, la demande ouverte à droite](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![Le bureau de revue : les sections à gauche, les lignes de Revues à faire au milieu, la demande ouverte à droite](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![Mon travail sur le bureau : les pull requests regroupées par modifications demandées, CI en échec, approuvées et en attente de revue, puis les issues assignées et mentionnées](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![Mon travail sur le bureau : mes pull requests avec leur prochaine étape et leurs checks, puis les issues qui me sont assignées ou me mentionnent](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![Un espace de travail sur une pull request avec des modifications demandées : les revues au-dessus du champ de saisie et Traiter ces revues](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![Un espace de travail sur une pull request avec des modifications demandées : les revues au-dessus du champ de saisie et Traiter ces revues](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## Fonctionnement
 
@@ -49,7 +49,7 @@ La boîte de réception des revues vous permet de faire la revue des pull reques
 
 Les réglages s'ouvrent sur une section Vérification quand un réglage retient les revues, par exemple des revues arrêtées à la limite de tours, avec un bouton pour le modifier. Elle suggère aussi de mettre à jour un dossier de dépôt trop ancien pour qu'une revue avec tous les outils emprunte ses paquets, avec la commande à y lancer ; le plugin ne modifie jamais votre dossier lui-même.
 
-![Les réglages : Vérification, Boîte de réception des revues, Revue automatique, et Cartes et agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![Les réglages : Vérification, Boîte de réception des revues, Revue automatique, et Cartes et agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## Données et autorisations
 

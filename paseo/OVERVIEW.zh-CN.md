@@ -2,7 +2,7 @@
 
 审查收件箱让你在 Paseo 里的智能体旁审查 GitHub PR。Claude 为每个 PR 写摘要；开启自动审查后，它会逐个替你审查，并把结果保留为你的待提交审查，直到你发布。按下一步要做的事列出的你自己的 PR，以及指派给你或提及你的议题，也在同一面板中。
 
-![智能体旁边的收件箱面板：审查请求按被请求对象分组，其中一条展开显示摘要、原因、影响范围和让 Claude 审查](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![智能体旁边的收件箱面板：审查请求按被请求对象分组，其中一条展开显示摘要、原因、影响范围、自动审查发现的问题和“发布审查”](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## 功能
 
@@ -18,11 +18,11 @@
 | **你的工作区** | 在你的某个 PR 上的工作区，有新审查时会显示徽标，其中的智能体会得到“处理这些审查”。 |
 | **浏览与通知** | 已保存的 GitHub 搜索和你的通知；每个新请求、审查或提及都有一条通知；侧边栏中有一个数字。 |
 
-![工作台：左侧是分组，中间是“待审查”的各行，右侧是打开的请求](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![工作台：左侧是分组，中间是“待审查”的各行，右侧是打开的请求](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![工作台上的“我的工作”：PR 按要求修改、CI 失败、已批准和等待审查分组，之后是分配和提及的议题](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![工作台上的“我的工作”：附带下一步和检查状态的我的 PR，之后是指派给我或提及我的议题](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![一个 PR 被要求修改的工作区：输入框上方是审查列表和“处理这些审查”](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![一个 PR 被要求修改的工作区：输入框上方是审查列表和“处理这些审查”](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## 工作方式
 
@@ -49,7 +49,7 @@
 
 当某项设置在阻碍审查时，例如审查因轮数上限而停止，设置页面顶部会出现“检查”分区，并提供修改该设置的按钮。 当某个仓库文件夹过旧，使用所有工具的审查无法借用它的依赖包时，也会建议更新它，并给出要在那里运行的命令；插件本身从不修改你的文件夹。
 
-![设置：检查、审查收件箱、自动审查，以及卡片与智能体](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![设置：检查、审查收件箱、自动审查，以及卡片与智能体](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## 数据与权限
 

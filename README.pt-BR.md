@@ -6,7 +6,7 @@
 
 Um mod para o [Claude Code](https://claude.com/claude-code) que mantém o seu trabalho no GitHub à vista enquanto você programa: os pull requests aguardando sua revisão, cada um resumido em linguagem simples antes de você abri-lo e, com a revisão automática ligada, revisado por você como sua revisão pendente; os seus próprios PRs abertos e as revisões que eles recebem; e as issues que envolvem você.
 
-![A barra acima do prompt e, em seguida, as três abas da caixa de revisões: Para revisar, Meus PRs e Minhas issues](docs/images/en/overview.gif)
+![A barra acima do prompt e, em seguida, as três abas da caixa de revisões: Para revisar, Meu trabalho e Explorar](docs/images/en/overview.gif)
 
 ## Início rápido
 
@@ -162,7 +162,7 @@ Os seus PRs abertos agrupados por de quem é a vez: `Minha vez`, `Pronto para me
 
 `Ocultar` oculta um PR até o próximo passo dele mudar ou alguém revisá-lo; o seu próprio push não o traz de volta.
 
-![Meus PRs: seis PRs, de alterações solicitadas a rascunho, dois deles com uma nova revisão](docs/images/en/my-prs.png)
+![Meu trabalho: meus PRs pela vez de quem é, de Minha vez a Rascunhos, e depois as issues atribuídas a mim ou que me mencionam](docs/images/en/my-work.png)
 
 Uma revisão enviada depois do seu commit mais recente aparece como `Nova revisão`, com o nome de quem a deixou, até você fazer um novo commit. Isso vale para aprovações, solicitações de alteração e revisões só com comentários, incluindo respostas em threads, de pessoas ou de bots; uma revisão descartada (dismissed) não conta. Um PR nessa situação conta como algo a resolver e passa à frente dos PRs sem novidades no mesmo estado. Não há chamadas ao modelo.
 
@@ -173,8 +173,6 @@ Um PR em que é a sua vez tem um botão para o próximo passo: `Responder coment
 Issues abertas atribuídas a você e issues e PRs abertos que mencionam você; um item que se encaixa nos dois casos aparece uma vez só, como atribuído. Abaixo deles, outras issues e PRs dos últimos 30 dias que referenciaram algum item seu, com quem fez a referência. Referências feitas por você mesmo ficam de fora, e só as 20 mais recentes são mostradas. Não há chamadas ao modelo.
 
 Os itens são agrupados em atribuídos, menções e referências. `Ocultar` oculta um item até ele ter atividade nova.
-
-![Minhas issues: issues atribuídas, menções e referências ao seu trabalho vindas de outros lugares](docs/images/en/my-issues.png)
 
 Uma issue atribuída a você tem um botão `Trabalhar nisto` que funciona do mesmo jeito: o Claude lê a issue, planeja a mudança e começa em um branch novo dentro de um worktree novo.
 
@@ -209,7 +207,7 @@ Uma nova solicitação de revisão, uma nova revisão em um dos seus PRs, um dos
 
 Quando seu PR pode receber merge agora (CI passou, ou falha só em verificações que também falham em outro PR seu para a mesma base), aparece `Pronto para merge` uma vez.
 
-![Três notificações em sequência abaixo do prompt: uma nova solicitação de revisão, alterações solicitadas no seu PR e uma nova menção](docs/images/en/toasts.gif)
+![Três notificações em sequência acima da barra: uma nova solicitação de revisão, uma nova revisão no seu PR e uma nova menção](docs/images/en/toasts.gif)
 
 ### Botões dos cartões
 

@@ -2,7 +2,7 @@
 
 審查收件匣讓你在 Paseo 中於代理旁審查 GitHub pull request。Claude 為每個 pull request 寫摘要；開啟自動審查後，它會逐一替你審查，並把結果保留為你的待送出審查，直到你發布。依下一步要做的事列出的你自己的 pull request，以及指派給你或提及你的議題，也在同一個面板。
 
-![代理旁的收件匣面板：依被請求的對象分組的審查請求，其中一個展開顯示摘要、原因、影響範圍，以及「請 Claude 審查」](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![代理旁的收件匣面板：依被請求的對象分組的審查請求，其中一個展開顯示摘要、原因、影響範圍、自動審查發現的問題，以及「發布審查」](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## 功能
 
@@ -18,11 +18,11 @@
 | **你的工作區** | 位於你某個 pull request 上的工作區，在有審查進來時會顯示徽章，它的代理會得到「處理這些審查」。 |
 | **瀏覽與通知** | 已儲存的 GitHub 搜尋和你的通知；每個新請求、審查或提及都有一則通知；側邊欄中有一個數字。 |
 
-![審查工作台：左側是分組，中間是「待審查」的列，右側是展開的請求](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![審查工作台：左側是分組，中間是「待審查」的列，右側是展開的請求](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![工作台上的「我的工作」：pull request 依要求變更、CI 失敗、已核准和等待審查分組，接著是指派和提及的議題](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![工作台上的「我的工作」：附上下一步和檢查狀態的我的 pull request，接著是指派給我或提及我的議題](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![要求變更的 pull request 上的工作區：輸入框上方是審查，以及「處理這些審查」](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![要求變更的 pull request 上的工作區：輸入框上方是審查，以及「處理這些審查」](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## 運作方式
 
@@ -49,7 +49,7 @@
 
 當有設定阻礙了審查時，例如審查因輪數上限而停止，設定畫面頂端會出現「檢查」區段，並附有變更該設定的按鈕。 當某個儲存庫資料夾過舊，使用所有工具的審查無法借用它的套件時，也會建議更新它，並附上要在那裡執行的命令；外掛本身從不修改你的資料夾。
 
-![設定：檢查、審查收件匣、自動審查，以及卡片與代理](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![設定：檢查、審查收件匣、自動審查，以及卡片與代理](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## 資料與權限
 

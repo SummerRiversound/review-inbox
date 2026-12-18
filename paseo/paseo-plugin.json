@@ -1,15 +1,16 @@
 {
   "id": "review-inbox",
   "name": "Review Inbox",
-  "description": "Review GitHub pull requests beside your agents: Claude summarizes each one and can review it for you as a pending review, with your own pull requests and issues in the same panel.",
+  "description": "Review GitHub pull requests beside your agents: Claude can review each one for you as your pending review and summarizes it, with your own pull requests and issues in the same panel.",
   "icon": "assets/icon.png",
   "media": [
     "assets/card.png",
     "assets/demo.mp4",
     "assets/desk.png",
-    "assets/workspace.png",
     "assets/panel.png",
     "assets/my-work.png",
+    "assets/browse.png",
+    "assets/workspace.png",
     "assets/settings.png",
     "assets/dark.png",
     "assets/phone.png"
@@ -17,35 +18,59 @@
   "translations": {
     "zh-CN": {
       "name": "审查收件箱",
-      "description": "在智能体旁审查 GitHub PR：Claude 为每个 PR 写摘要，还能替你审查并保留为待提交审查；你自己的 PR 和议题也在同一面板中。"
+      "description": "在智能体旁审查 GitHub PR：Claude 可以替你审查每个 PR 并保留为你的待提交审查，还会写摘要；你自己的 PR 和议题也在同一面板中。",
+      "media": [
+        "assets/card.zh-CN.png",
+        "assets/demo.mp4",
+        "assets/desk.zh-CN.png",
+        "assets/panel.png",
+        "assets/my-work.png",
+        "assets/browse.png",
+        "assets/workspace.png",
+        "assets/settings.png",
+        "assets/dark.png",
+        "assets/phone.png"
+      ]
     },
     "zh-TW": {
       "name": "審查收件匣",
-      "description": "在代理旁審查 GitHub pull request：Claude 為每個 pull request 寫摘要，也能替你審查並保留為待送出審查；你自己的 pull request 和議題也在同一個面板。"
+      "description": "在代理旁審查 GitHub pull request：Claude 可以替你審查每個 pull request 並保留為你的待送出審查，也會寫摘要；你自己的 pull request 和議題也在同一個面板。"
     },
     "ja": {
       "name": "レビュー受信トレイ",
-      "description": "エージェントの隣で GitHub のプルリクエストをレビュー：Claude が 1 件ずつ要約し、代わりにレビューして保留中のレビューとして残すこともでき、自分のプルリクエストと issue も同じパネルに並びます。"
+      "description": "エージェントの隣で GitHub のプルリクエストをレビュー：Claude が 1 件ずつ代わりにレビューして保留中のレビューとして残し、要約も付けます。自分のプルリクエストと issue も同じパネルに並びます。"
     },
     "ko": {
       "name": "리뷰 인박스",
-      "description": "에이전트 옆에서 GitHub PR을 리뷰하세요: Claude가 PR마다 요약하고 대신 리뷰해 임시 리뷰로 남겨 둘 수 있으며, 내 PR과 이슈도 같은 패널에 모입니다."
+      "description": "에이전트 옆에서 GitHub PR을 리뷰하세요: Claude가 PR마다 대신 리뷰해 내 임시 리뷰로 남기고 요약도 해 주며, 내 PR과 이슈도 같은 패널에 모입니다.",
+      "media": [
+        "assets/card.ko.png",
+        "assets/demo.mp4",
+        "assets/desk.ko.png",
+        "assets/panel.png",
+        "assets/my-work.png",
+        "assets/browse.png",
+        "assets/workspace.png",
+        "assets/settings.png",
+        "assets/dark.png",
+        "assets/phone.png"
+      ]
     },
     "es": {
       "name": "Bandeja de revisiones",
-      "description": "Revisa los pull requests de GitHub junto a tus agentes: Claude resume cada uno y puede revisarlo por ti como revisión pendiente, con tus propios pull requests e issues en el mismo panel."
+      "description": "Revisa los pull requests de GitHub junto a tus agentes: Claude puede revisar cada uno por ti como tu revisión pendiente y lo resume, con tus propios pull requests e issues en el mismo panel."
     },
     "pt-BR": {
       "name": "Caixa de revisões",
-      "description": "Revise pull requests do GitHub ao lado dos seus agentes: o Claude resume cada um e pode revisá-lo por você como revisão pendente, com seus próprios pull requests e issues no mesmo painel."
+      "description": "Revise pull requests do GitHub ao lado dos seus agentes: o Claude pode revisar cada um por você como sua revisão pendente e o resume, com seus próprios pull requests e issues no mesmo painel."
     },
     "de": {
       "name": "Review-Posteingang",
-      "description": "Reviewe GitHub-Pull-Requests neben deinen Agenten: Claude fasst jeden zusammen und kann ihn für dich als ausstehendes Review prüfen, dazu deine eigenen Pull Requests und Issues im selben Panel."
+      "description": "Reviewe GitHub-Pull-Requests neben deinen Agenten: Claude kann jeden für dich als dein ausstehendes Review prüfen und fasst ihn zusammen, dazu deine eigenen Pull Requests und Issues im selben Panel."
     },
     "fr": {
       "name": "Boîte de réception des revues",
-      "description": "Faites la revue des pull requests GitHub à côté de vos agents : Claude résume chacune et peut la relire pour vous en revue en attente, avec vos propres pull requests et issues dans le même panneau."
+      "description": "Faites la revue des pull requests GitHub à côté de vos agents : Claude peut relire chacune pour vous en revue en attente et la résume, avec vos propres pull requests et issues dans le même panneau."
     }
   },
   "requirements": {

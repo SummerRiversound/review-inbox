@@ -2,7 +2,7 @@
 
 Mit dem Review-Posteingang reviewst du GitHub-Pull-Requests neben deinen Agenten in Paseo. Claude fasst jeden zusammen, und mit eingeschaltetem Auto-Review prüft es jede Anfrage für dich und behält das Ergebnis als dein ausstehendes Review, bis du es postest. Deine eigenen Pull Requests, danach geordnet, was jeder als Nächstes braucht, und die Issues, die dir zugewiesen sind oder dich erwähnen, stehen im selben Panel.
 
-![Das Panel des Posteingangs neben einem Agenten: Review-Anfragen nach Angefragtem gruppiert, eine davon geöffnet mit Zusammenfassung, Grund und Auswirkung, und Mit Claude reviewen](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![Das Panel des Posteingangs neben einem Agenten: Review-Anfragen nach Angefragtem gruppiert, eine davon geöffnet mit Zusammenfassung, Grund, Auswirkung, den Befunden des Auto-Reviews und Review posten](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## Was er kann
 
@@ -18,11 +18,11 @@ Mit dem Review-Posteingang reviewst du GitHub-Pull-Requests neben deinen Agenten
 | **Deine Workspaces** | Ein Workspace an einem deiner Pull Requests zeigt ein Badge, wenn Reviews eingehen, und sein Agent bekommt Diese Reviews umsetzen. |
 | **Stöbern und Hinweise** | Gespeicherte GitHub-Suchen und deine Benachrichtigungen; ein Hinweis für jede neue Anfrage, jedes neue Review und jede Erwähnung; eine Zahl in der Seitenleiste. |
 
-![Der Review-Schreibtisch: links die Abschnitte, in der Mitte die Zeilen von Zu reviewen, rechts die geöffnete Anfrage](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![Der Review-Schreibtisch: links die Abschnitte, in der Mitte die Zeilen von Zu reviewen, rechts die geöffnete Anfrage](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![Meine Arbeit auf dem Schreibtisch: Pull Requests gruppiert nach angeforderten Änderungen, fehlschlagender CI, genehmigt und wartet auf Review, dann zugewiesene und erwähnte Issues](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![Meine Arbeit auf dem Schreibtisch: meine Pull Requests mit ihrem nächsten Schritt und ihren Checks, dann die mir zugewiesenen oder mich erwähnenden Issues](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![Ein Workspace an einem Pull Request mit angeforderten Änderungen: die Reviews über dem Eingabefeld und Diese Reviews umsetzen](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![Ein Workspace an einem Pull Request mit angeforderten Änderungen: die Reviews über dem Eingabefeld und Diese Reviews umsetzen](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## So funktioniert es
 
@@ -49,7 +49,7 @@ Mit dem Review-Posteingang reviewst du GitHub-Pull-Requests neben deinen Agenten
 
 Die Einstellungen öffnen sich mit einem Abschnitt Prüfung, wenn eine Einstellung Reviews aufhält, etwa Reviews, die am Zuglimit stoppen, mit einer Schaltfläche, sie zu ändern. Außerdem schlägt er vor, einen Repository-Ordner zu aktualisieren, der zu alt ist, als dass ein Review mit allen Werkzeugen seine Pakete ausleihen könnte, mit dem Befehl, der dort auszuführen ist; das Plugin ändert deinen Ordner nie selbst.
 
-![Die Einstellungen: Prüfung, Review-Posteingang, Auto-Review und Karten und Agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![Die Einstellungen: Prüfung, Review-Posteingang, Auto-Review und Karten und Agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## Daten und Berechtigungen
 

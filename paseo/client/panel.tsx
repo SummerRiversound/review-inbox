@@ -17,7 +17,7 @@ import { type AgentAt, agentIn, byFolder, isRepoAt, placeFor, shortPath, type Wo
 import type { Place } from '../shared/sessions'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
-import { DISPLAY_PARTS, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
+import { DISPLAY_PARTS, labelled, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
 import { groupState, pickedText, pickGroup, rangeOf, roomBelow, toggleKey, type Ref } from '../shared/select'
@@ -128,7 +128,7 @@ const styles = (c: PluginTheme['colors'], compact: boolean) => {
     start: { alignItems: 'center' as const, gap: 6, paddingHorizontal: pad + 8, paddingVertical: 28 },
     startTitle: { color: c.foreground, fontSize: 14, fontWeight: '600' as const, textAlign: 'center' as const, marginTop: 6 },
     startLead: { maxWidth: 420, color: c.foregroundMuted, fontSize: 13, lineHeight: 19, textAlign: 'center' as const },
-    command: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, marginTop: 10, paddingLeft: 12, padding: 4, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface1 },
+    command: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, marginTop: 10, paddingLeft: 12, paddingRight: 4, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface1 },
     commandText: { color: c.foreground, fontSize: 13, fontWeight: '600' as const },
     noteInput: { minHeight: compact ? 44 : 32, marginTop: 10, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: c.border, color: c.foreground, fontSize: 13, backgroundColor: c.surface0 },
   }
@@ -586,7 +586,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
       <View style={s.autoHead}>
         <Press accessibilityRole="button" aria-expanded={open} accessibilityLabel={t('status.details')} onPress={() => setOpen(!open)} scale={0.99} containerStyle={{ flex: 1 }} style={({ hovered }) => [s.autoHead, { paddingHorizontal: 0 }, hovered && { opacity: 0.88 }]}>
           <Pulse active={focus?.isRunning === true} color={!v.autoReview ? c.foregroundMuted : focus?.isRunning ? c.statusWarning : c.statusSuccess} />
-          <Text style={s.autoHeadText} numberOfLines={1}>{summary.join(' · ')}</Text>
+          <Text style={s.autoHeadText} numberOfLines={2}>{summary.join(' · ')}</Text>
           <Chevron open={open} color={c.foregroundMuted} />
         </Press>
         {/* A switch, as Paseo's settings draw one: its position is the state, so the line beside it keeps the room. Off goes at once; on
@@ -860,7 +860,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     const auto = autoLine(view.auto[key], m, now, names)
     const done = view.auto[key]
     const offer = autoOffer(done)
-    const since = item.sinceLastReview ? `${m.card.sinceMyReview}: ${item.sinceLastReview}` : undefined
+    const since = item.sinceLastReview ? labelled(m.card.sinceMyReview, item.sinceLastReview) : undefined
     const where = [`${item.repo} #${item.number}${hereTag(item.repo)}`, item.team ?? ''].filter(Boolean).join(' · ')
     const flag = isUnchangedRerequest(item) ? m.card.rerequestUnchanged(item.headSha.slice(0, 7)) : item.isRerequest ? m.card.rerequest : undefined
     const replies = item.isRerequest && item.repliesSince ? m.card.repliesSince(item.repliesSince) : undefined
@@ -1125,7 +1125,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
       </View>
       {desk ? null : <View style={[s.headRow, { marginTop: 8 }]}>{searchField}</View>}
       {/* Before the first fetch the list's own block says why; after it, the lists stay and this line says why they are not fresh. */}
-      {view.status === 'error' && view.error !== null && view.fetchedAt !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : isSignedOut(view.error) ? `${t('start.signedOutTitle')}: ${GH_LOGIN}` : m.status.error(view.error)}</Text> : null}
+      {view.status === 'error' && view.error !== null && view.fetchedAt !== null ? <Text style={s.error}>{view.error === GH_MISSING ? t('ghMissing') : isSignedOut(view.error) ? labelled(t('start.signedOutTitle'), GH_LOGIN) : m.status.error(view.error)}</Text> : null}
     </View>
   )
   const autoBar = <AutoBar s={s} c={c} view={view} names={names} openSettings={openSettings} />

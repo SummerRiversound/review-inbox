@@ -6,7 +6,7 @@
 
 A [Claude Code](https://claude.com/claude-code) mod that keeps your GitHub work in view while you code: the pull requests waiting for your review, each summarized in plain language before you open it and, with auto review on, reviewed for you as your pending review; your own open PRs and the reviews they get; and the issues that pull you in.
 
-![The band above the prompt, then the drawer's three tabs: To review, My PRs and My issues](docs/images/en/overview.gif)
+![The band above the prompt, then the drawer's three tabs: To review, My work and Browse](docs/images/en/overview.gif)
 
 ## Quick start
 
@@ -162,7 +162,7 @@ Your open PRs grouped by whose turn it is: `My turn`, `Ready to merge`, `Reviewe
 
 `Hide` hides a PR until its next step changes or someone reviews it; your own push alone does not bring it back.
 
-![My PRs: six PRs from changes requested to draft, two with a new review](docs/images/en/my-prs.png)
+![My work: my PRs by whose turn it is, from My turn to Drafts, then the issues assigned to me or mentioning me](docs/images/en/my-work.png)
 
 A review submitted after your latest commit shows as `New review` with who left it, until you commit again. That covers approvals, change requests and comment-only reviews, thread replies included, from people or bots; a dismissed review does not count. Such a PR counts as something to do and moves ahead of quiet ones in the same state. No model calls.
 
@@ -173,8 +173,6 @@ A PR that is your turn has a button for its next step: `Address comments` (to an
 Open issues assigned to you, and open issues and PRs that mention you; an item that is both shows once, as assigned. Below them, other issues and PRs from the last 30 days that referenced one of yours, with who did it. References you made yourself are left out, and only the newest 20 are shown. No model calls.
 
 Items are grouped into assigned, mentions and references. `Hide` hides an item until it has new activity.
-
-![My issues: assigned issues, mentions, and references to your work from elsewhere](docs/images/en/my-issues.png)
 
 An issue assigned to you has a `Work on this` button that works the same way: Claude reads the issue, plans the change and starts on a new branch in a new worktree.
 
@@ -209,7 +207,7 @@ A new review request, a new review on one of your PRs, one of your PRs becoming 
 
 Your PR becoming ready to merge now (CI passed, or failing only on checks that also fail on another of your PRs into the same base) shows `Ready to merge` once.
 
-![Three toasts in turn below the prompt: a new review request, changes requested on your PR, and a new mention](docs/images/en/toasts.gif)
+![Three toasts in turn above the band: a new review request, a new review on your PR, and a new mention](docs/images/en/toasts.gif)
 
 ### Card buttons
 

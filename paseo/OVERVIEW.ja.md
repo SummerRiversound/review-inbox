@@ -2,7 +2,7 @@
 
 レビュー受信トレイは、Paseo のエージェントの隣で GitHub のプルリクエストをレビューできるようにします。Claude が 1 件ずつ要約し、自動レビューをオンにするとリクエストごとに代わりにレビューして、投稿するまで保留中のレビューとして残します。次に必要なことごとに並べた自分のプルリクエストと、自分に割り当てられた Issue や自分がメンションされた Issue も同じパネルにあります。
 
-![エージェントの隣の受信トレイのパネル: 依頼された相手ごとにグループ分けされたレビュー依頼。1 件を開いて要約、目的、影響範囲、Claude にレビューを依頼を表示](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![エージェントの隣の受信トレイのパネル: 依頼された相手ごとにグループ分けされたレビュー依頼。1 件を開いて要約、目的、影響範囲、自動レビューの指摘、レビューを投稿を表示](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## できること
 
@@ -18,11 +18,11 @@
 | **自分のワークスペース** | 自分のプルリクエストのワークスペースには、レビューが届くとバッジが付き、そのエージェントに「このレビューに対応」が表示されます。 |
 | **閲覧と通知** | 保存した GitHub の検索と自分の通知。新しいリクエスト、レビュー、メンションごとの通知。サイドバーの数。 |
 
-![レビューデスク: 左にセクション、中央に「要レビュー」の行、右に開いたリクエスト](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![レビューデスク: 左にセクション、中央に「要レビュー」の行、右に開いたリクエスト](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![デスクの「自分の作業」: 変更依頼、CI 失敗、承認済み、レビュー待ちでグループ分けされたプルリクエストと、割り当てられた Issue やメンションされた Issue](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![デスクの「自分の作業」: 次にすることとチェックの状態が付いた自分のプルリクエストと、割り当てられた Issue やメンションされた Issue](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![変更が依頼されたプルリクエストのワークスペース: 入力欄の上にレビューが並び、「このレビューに対応」が表示されている](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![変更が依頼されたプルリクエストのワークスペース: 入力欄の上にレビューが並び、「このレビューに対応」が表示されている](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## 仕組み
 
@@ -49,7 +49,7 @@
 
 ある設定のせいでレビューが止まっているとき（たとえばターン上限でレビューが止まるとき）は、設定画面のいちばん上に点検セクションが出て、その設定を変えるボタンが表示されます。 また、すべてのツールを使うレビューがパッケージを借りるには古すぎるリポジトリのフォルダーがあれば、そこで実行するコマンドとともに更新を提案します。プラグインが自分でフォルダーを変えることはありません。
 
-![設定: 点検、レビュー受信トレイ、自動レビュー、カードとエージェント](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![設定: 点検、レビュー受信トレイ、自動レビュー、カードとエージェント](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## データと権限
 

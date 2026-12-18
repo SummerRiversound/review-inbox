@@ -8,6 +8,9 @@ export const parseHidden = (value: unknown): DisplayPart[] => (Array.isArray(val
 export const toggled = (hidden: readonly DisplayPart[], part: DisplayPart): DisplayPart[] =>
   hidden.includes(part) ? hidden.filter(p => p !== part) : DISPLAY_PARTS.filter(p => p === part || hidden.includes(p))
 
+// A label and its text on one line: Chinese and Japanese take the full-width colon after their own words, other languages ': '.
+export const labelled = (label: string, text: string): string => `${label}${/[\u3040-\u30ff\u3400-\u9fff]$/.test(label) ? '：' : ': '}${text}`
+
 // A review's first line as a row shows it: plain text, since rows draw no markdown and carry no full URLs. A link shows its words; a bare
 // GitHub link its owner/repo#n or short commit, any other its host; a table row its cells; heading, list, quote, bold and code marks go.
 export function plainLine(text: string): string {

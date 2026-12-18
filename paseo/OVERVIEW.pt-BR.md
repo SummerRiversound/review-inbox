@@ -2,7 +2,7 @@
 
 A Caixa de revisões permite revisar pull requests do GitHub ao lado dos seus agentes no Paseo. O Claude resume cada um e, com a revisão automática ligada, revisa cada pedido por você e guarda o resultado como sua revisão pendente até você publicá-lo. Os seus próprios pull requests, pelo que cada um precisa em seguida, e as issues atribuídas a você ou que mencionam você ficam no mesmo painel.
 
-![O painel da caixa ao lado de um agente: solicitações de revisão agrupadas por quem foi consultado, uma delas aberta com o resumo, o motivo e o impacto, e Revisar com o Claude](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/panel.png)
+![O painel da caixa ao lado de um agente: solicitações de revisão agrupadas por quem foi consultado, uma delas aberta com o resumo, o motivo, o impacto, os apontamentos da revisão automática e Publicar revisão](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/panel.png)
 
 ## O que ela faz
 
@@ -18,11 +18,11 @@ A Caixa de revisões permite revisar pull requests do GitHub ao lado dos seus ag
 | **Seus workspaces** | Um workspace em um dos seus pull requests mostra um selo quando chegam revisões, e o agente dele ganha Responder a estas revisões. |
 | **Explorar e avisos** | Buscas salvas do GitHub e as suas notificações; um aviso para cada nova solicitação, revisão ou menção; uma contagem na barra lateral. |
 
-![A mesa de revisão: seções à esquerda, as linhas de Para revisar no meio, a solicitação aberta à direita](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/desk.png)
+![A mesa de revisão: seções à esquerda, as linhas de Para revisar no meio, a solicitação aberta à direita](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/desk.png)
 
-![Meu trabalho na mesa: pull requests agrupados por alterações pedidas, CI falhando, aprovados e aguardando revisão, depois as issues atribuídas e as que mencionam você](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/my-work.png)
+![Meu trabalho na mesa: meus pull requests com o próximo passo e os checks, depois as issues atribuídas a mim ou que me mencionam](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/my-work.png)
 
-![Um workspace em um pull request com alterações pedidas: as revisões acima do campo de mensagem e Responder a estas revisões](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/workspace.png)
+![Um workspace em um pull request com alterações pedidas: as revisões acima do campo de mensagem e Responder a estas revisões](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/workspace.png)
 
 ## Como funciona
 
@@ -49,7 +49,7 @@ A Caixa de revisões permite revisar pull requests do GitHub ao lado dos seus ag
 
 As configurações abrem com uma seção Verificação quando alguma configuração está segurando as revisões, como revisões paradas no limite de turnos, com um botão para alterá-la. Também sugere atualizar uma pasta de repositório antiga demais para uma revisão com todas as ferramentas pegar emprestados seus pacotes, com o comando a executar lá; o plugin nunca altera sua pasta por conta própria.
 
-![As configurações: Verificação, Caixa de revisões, Revisão automática e Cartões e agentes](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.9.5/paseo/assets/settings.png)
+![As configurações: Verificação, Caixa de revisões, Revisão automática e Cartões e agentes](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
 ## Dados e permissões
 

@@ -6,7 +6,7 @@
 
 Un mod pour [Claude Code](https://claude.com/claude-code) qui garde votre travail GitHub sous les yeux pendant que vous codez : les pull requests qui attendent votre revue, chacune résumée en langage clair avant même que vous l'ouvriez et, avec la revue automatique activée, relue pour vous en revue en attente ; vos propres PR ouvertes et les revues qu'elles reçoivent ; et les issues qui vous sollicitent.
 
-![Le bandeau au-dessus du prompt, puis les trois onglets de la boîte de réception : Revues à faire, Mes PR et Mes issues](docs/images/en/overview.gif)
+![Le bandeau au-dessus du prompt, puis les trois onglets de la boîte de réception : Revues à faire, Mon travail et Parcourir](docs/images/en/overview.gif)
 
 ## Démarrage rapide
 
@@ -162,7 +162,7 @@ Vos PR ouvertes, groupées selon à qui c'est le tour : `À moi`, `Prête à fus
 
 `Masquer` cache une PR jusqu'à ce que son étape suivante change ou que quelqu'un la relise ; votre propre push ne suffit pas à la faire réapparaître.
 
-![Mes PR : six PR, de Modifications demandées à Brouillon, dont deux avec une nouvelle revue](docs/images/en/my-prs.png)
+![Mon travail : mes PR selon à qui c’est le tour, de « À moi » à « Brouillons », puis les issues qui me sont assignées ou me mentionnent](docs/images/en/my-work.png)
 
 Une revue soumise après votre dernier commit apparaît comme `Nouvelle revue`, avec son auteur, jusqu'à votre prochain commit. Cela couvre les approbations, les demandes de modifications et les revues qui ne contiennent que des commentaires, réponses dans les fils de discussion comprises, qu'elles viennent de personnes ou de bots ; une revue rejetée (dismissed) ne compte pas. Une telle PR compte comme une action à faire et passe devant les PR sans nouveauté qui sont dans le même état. Aucun appel au modèle.
 
@@ -173,8 +173,6 @@ Une PR où c'est votre tour a un bouton pour l'étape suivante : `Traiter les co
 Les issues ouvertes qui vous sont assignées, ainsi que les issues et PR ouvertes qui vous mentionnent ; un élément qui relève des deux cas n'apparaît qu'une fois, sous « Assignée à moi ». En dessous, les autres issues et PR des 30 derniers jours qui ont fait référence à l'une des vôtres, avec l'auteur de la référence. Les références que vous avez faites vous-même sont exclues, et seules les 20 plus récentes sont affichées. Aucun appel au modèle.
 
 Les éléments sont regroupés en assignés, mentions et références. `Masquer` cache un élément jusqu'à ce qu'il ait une nouvelle activité.
-
-![Mes issues : issues assignées, mentions et références à votre travail faites ailleurs](docs/images/en/my-issues.png)
 
 Une issue qui vous est assignée a un bouton `Travailler dessus` qui fonctionne de la même façon : Claude lit l'issue, planifie le changement et commence sur une nouvelle branche dans un nouveau worktree.
 
@@ -209,7 +207,7 @@ Une nouvelle demande de revue, une nouvelle revue sur l'une de vos PR, l'une de 
 
 Quand votre PR peut être fusionnée tout de suite (CI réussie, ou en échec seulement sur des vérifications qui échouent aussi sur une autre de vos PR vers la même base), `Prête à merger` s'affiche une fois.
 
-![Trois notifications successives sous le prompt : une nouvelle demande de revue, des modifications demandées sur votre PR et une nouvelle mention](docs/images/en/toasts.gif)
+![Trois notifications successives au-dessus du bandeau : une nouvelle demande de revue, une nouvelle revue sur votre PR et une nouvelle mention](docs/images/en/toasts.gif)
 
 ### Boutons des cartes
 
