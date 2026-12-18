@@ -2,6 +2,20 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.47.0 — 2026-12-18
+
+### Changed
+
+- The Browse tab shows no number while no notification is unread, since its saved searches may still hold rows.
+- README pictures show the drawer's three tabs; My PRs and My issues are one My work picture.
+- The mod's marketplace description leads with Claude reviewing pull requests for you as your pending review.
+- Paseo plugin: the listing's images and demo video show the current panel, with Chinese and Korean card and desk images, and its description leads with auto review.
+- Paseo plugin: a narrow Explorer panel or phone keeps every toolbar button, dropping words instead; a tab's name shortens before its count.
+- Paseo plugin: before the first fetch the list says what the inbox does; gh not installed or not signed in shows how to fix it, with `gh auth login` to copy, instead of promising a retry.
+- Paseo plugin: an auto review's findings wrap instead of being cut, and auto review turns on and off with a switch.
+- Paseo plugin: a review card has one main button. A finished review's posts and Discard are under Post review, and Note, Clear and Hide are under Actions.
+- Paseo plugin: a request from today reads `today`; the desk hides sections with no rows; the language setting's automatic option is translated; the plugin's own setting buttons match Paseo's select; Chinese text uses one word for review and for pull request, with full-width punctuation.
+
 ## 0.46.0 — 2026-12-18
 
 ### Changed
