@@ -2,6 +2,13 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.46.0 — 2026-12-18
+
+### Changed
+
+- An auto review no longer approves while another reviewer's or bot's must-fix finding still holds in the code: it posts a comment that holds the approval, with a yellow heading (🟡), and does not restate that finding. Whether a finding is must-fix is read from what its label means on that reviewer's own scale, not from its number.
+- On a re-request, an auto review follows each change since your last review to the callers, data and other paths it reaches before checking whether its earlier findings are closed.
+
 ## 0.45.0 — 2026-12-18
 
 ### Added
