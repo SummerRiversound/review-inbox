@@ -440,6 +440,7 @@ export function createAutoReview(deps: ReviewDeps) {
               return path !== undefined && existsSync(path) ? [{ repo, path }] : []
             })
           : []
+      const askable = askableRepos(item.repo, [...(inbox?.items ?? []), ...(inbox?.mine ?? []), ...(inbox?.issues ?? [])], mapped)
       const facts = {
         folder,
         hasCheckout: held.checkout !== undefined,
@@ -449,7 +450,7 @@ export function createAutoReview(deps: ReviewDeps) {
         ownerRules: await listed('rules'),
         repos,
         // A reviewer held to reading gets no folder, only the names of the owner's repositories it may ask for files from.
-        ...(config.tools === 'all' ? {} : { askable: askableRepos(item.repo, [...(inbox?.items ?? []), ...(inbox?.mine ?? []), ...(inbox?.issues ?? [])], mapped) }),
+        ...(config.tools === 'all' ? {} : { askable }),
         language: m.model.language,
         severities: names,
         ...(instructions ? { instructions } : {}),
@@ -526,12 +527,14 @@ export function createAutoReview(deps: ReviewDeps) {
       const task = [reviewerPrompt(item, facts), permission && decided ? decisionPrompt(permission, decided) : ''].filter(Boolean).join('\n')
       // With the lenses setting, a large pull request also gets a reviewer for each lens beside the draft, on the same model; one that
       // fails is left out, and all stop when the draft fails or asks to run.
+      // A lens reads only, so it is told what a reviewer held to reading is told: the repositories it may ask for, not folders it cannot open.
+      const lensFacts = config.tools === 'all' ? { ...facts, repos: [], askable } : facts
       const lensStop = new AbortController()
       const lensSignal = AbortSignal.any([signal, lensStop.signal])
       const lensRuns =
         config.lenses && isTooBig(item)
           ? LENSES.map(lens =>
-              ask(lensPrompt(item, facts, lens), `Auto review lens (${lens.id}) ${item.repo} #${item.number}`, { signal: lensSignal, by: lens.id }).then(
+              ask(lensPrompt(item, lensFacts, lens), `Auto review lens (${lens.id}) ${item.repo} #${item.number}`, { signal: lensSignal, by: lens.id }).then(
                 found => ('run' in found ? undefined : { lens: lens.id, result: found }),
                 (error: unknown) => {
                   if (!lensSignal.aborted) console.error(`[review-inbox] ${lens.id} lens of ${key} failed:`, error instanceof Error ? error.message : String(error))
@@ -556,7 +559,15 @@ export function createAutoReview(deps: ReviewDeps) {
       const withLenses = merged.findings.some(f => f.lenses)
       const joined = { ...merged, findings: merged.findings.map(({ lenses: _, ...f }) => f) }
       // As the mod: a draft with findings goes to a second reviewer first, and its answer is the one stored.
-      const checked = (config.verify || withLenses) && joined.findings.length > 0 ? await ask(verifierPrompt(joined, facts, withLenses), `Check auto review ${item.repo} #${item.number}`) : joined
+      // A check that runs only for the lenses' findings, with the second reviewer off, and fails leaves the draft as it would be without lenses.
+      const checked =
+        (config.verify || withLenses) && joined.findings.length > 0
+          ? await ask(verifierPrompt(joined, facts, withLenses), `Check auto review ${item.repo} #${item.number}`).catch((error: unknown) => {
+              if (config.verify || signal.aborted) throw error
+              console.error(`[review-inbox] check of ${key}'s lens findings failed, keeping the draft:`, error instanceof Error ? error.message : String(error))
+              return draft
+            })
+          : joined
       if ('run' in checked) return await toWait(checked.run)
       const result = withLenses ? { ...checked, findings: markLenses(checked.findings, merged.findings, ids => m.auto.foundBy(ids.map(id => m.auto.lenses[id]).join(m.auto.lensJoin))) } : checked
 

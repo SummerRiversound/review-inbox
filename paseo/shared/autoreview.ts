@@ -519,7 +519,7 @@ export function lensPrompt(item: InboxItem, facts: RunFacts, lens: Lens): string
 }
 
 // A finding's conclusion, its first line, as compared across reviewers: case, punctuation and spacing aside.
-const claimOf = (f: Finding) => (f.body.trim().split('\n')[0] ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const claimOf = (f: Pick<Finding, 'body'>) => (f.body.trim().split('\n')[0] ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const rank = (f: Finding) => SEVERITIES.indexOf(f.severity)
 
 // The draft with each lens's findings added: one on the same file and line with the same conclusion is one finding, kept at the highest
@@ -538,11 +538,13 @@ export function mergeLenses(draft: AutoResult, found: { lens: LensId; result: Au
   return { ...draft, findings }
 }
 
-// The checked findings, each ending with which lenses found it: those of the merged findings on its file and line, as the check may
-// reword a finding but not move it. A finding no lens found is left as it is.
+// The checked findings, each ending with which lenses found it: those of the merged finding it came from, the one on its file and line
+// with its conclusion, else the only one there, as the check may reword a finding but not move it. A finding no lens found is left as it is.
 export function markLenses(findings: Finding[], merged: LensFinding[], foundBy: (lenses: LensId[]) => string): Finding[] {
   return findings.map(({ severity, path, line, body }) => {
-    const lenses = LENSES.map(l => l.id).filter(id => merged.some(g => g.path === path && g.line === line && g.lenses?.includes(id)))
+    const there = merged.filter(g => g.path === path && g.line === line)
+    const from = there.find(g => claimOf(g) === claimOf({ body })) ?? (there.length === 1 ? there[0] : undefined)
+    const lenses = LENSES.map(l => l.id).filter(id => from?.lenses?.includes(id))
     return { severity, path, line, body: lenses.length > 0 ? `${body.trimEnd()}\n\n${foundBy(lenses)}` : body }
   })
 }

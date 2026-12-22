@@ -253,14 +253,15 @@ type LensId = keyof typeof LENS_FOCUS
 const lensOf = (prompt: string) => (Object.keys(LENS_FOCUS) as LensId[]).find(id => LENS_FOCUS[id].test(prompt))
 const said = (findings: { severity: string; path: string; line: number; body: string }[], verdict = findings.length > 0 ? 'comment' : 'approve') => ({ answer: JSON.stringify({ verdict, summary: 'Read', findings }) })
 
-// A reviewer that answers the draft with `draft`, each lens with its own answer (none: no findings), and the check by echoing the draft it is handed.
-function lensReviewer(draft: { answer: string } | { error: string }, lenses: Partial<Record<LensId, { answer: string } | { error: string }>> = {}) {
+// A reviewer that answers the draft with `draft`, each lens with its own answer (none: no findings), and the check with `check` or, without one, by
+// echoing the draft it is handed.
+function lensReviewer(draft: { answer: string } | { error: string }, lenses: Partial<Record<LensId, { answer: string } | { error: string }>> = {}, check?: { answer: string } | { error: string; outOfTurns?: boolean }) {
   const runs: { kind: 'draft' | 'check' | LensId; prompt: string; provider: string; thinking: string; tools: string; title: string }[] = []
   const reviewer: Reviewer = async run => {
     const lens = lensOf(run.prompt)
     const kind = lens ?? (/Check this draft review/.test(run.prompt) ? 'check' : 'draft')
     runs.push({ kind, prompt: run.prompt, provider: run.provider, thinking: run.thinking, tools: run.tools, title: run.title })
-    if (kind === 'check') return { answer: /Draft: (.*)$/m.exec(run.prompt)![1]! }
+    if (kind === 'check') return check ?? { answer: /Draft: (.*)$/m.exec(run.prompt)![1]! }
     if (lens) return lenses[lens] ?? said([])
     return draft
   }
@@ -335,6 +336,61 @@ test('a lens that fails or stops leaves the draft and the other lenses standing'
   assert.equal(job.status, 'done')
   assert.deepEqual(job.result!.findings.map(f => [f.path, f.line]), [['a.ts', 1], ['b.ts', 9]])
   assert.equal(created.length, 1)
+})
+
+test('with the second reviewer off, a check run only for the lenses that fails keeps the draft; with it on, the run fails as before', async () => {
+  for (const check of [{ error: 'the reviewer ran out of turns', outOfTurns: true }, { error: 'boom' }, { answer: 'not a review' }]) {
+    const { gh, created } = github()
+    const { reviewer, runs } = lensReviewer(said([{ severity: 'minor', path: 'a.ts', line: 1, body: 'Name it after what it holds' }]), { security: said([{ severity: 'major', path: 'a.ts', line: 2, body: 'Leaks the token' }]) }, check)
+    const s = setup([large(1)], { lenses: true }, gh, reviewer)
+    await s.tick()
+    const job = s.auto().jobs['o/r#1']!
+    assert.equal(job.status, 'done')
+    assert.deepEqual(job.result!.findings.map(f => [f.path, f.line, f.body]), [['a.ts', 1, 'Name it after what it holds']])
+    assert.equal(runs.filter(r => r.kind === 'check').length, 1)
+    assert.equal(created.length, 1)
+  }
+  const { gh, created } = github()
+  const { reviewer } = lensReviewer(said([{ severity: 'minor', path: 'a.ts', line: 1, body: 'Name it after what it holds' }]), { security: said([{ severity: 'major', path: 'a.ts', line: 2, body: 'Leaks the token' }]) }, { error: 'boom' })
+  const s = setup([large(1)], { lenses: true, verify: true }, gh, reviewer)
+  await s.tick()
+  assert.equal(created.length, 0)
+  assert.equal(s.auto().jobs['o/r#1']!.error, 'boom')
+})
+
+test("a lens is credited only on the finding it found, not on the draft's own finding on the same line", async () => {
+  const mine = { severity: 'minor', path: 'a.ts', line: 10, body: 'Name it after what it holds' }
+  const theirs = { severity: 'major', path: 'a.ts', line: 10, body: 'The row filter is skipped for admins' }
+  // The check drops the lens's finding, then keeps both.
+  for (const kept of [[mine], [mine, theirs]]) {
+    const { reviewer } = lensReviewer(said([mine]), { security: said([theirs]) }, said(kept))
+    const s = setup([large(1)], { lenses: true }, github().gh, reviewer)
+    await s.tick()
+    const findings = s.auto().jobs['o/r#1']!.result!.findings
+    assert.equal(findings[0]!.body, mine.body)
+    if (kept.length > 1) assert.match(findings[1]!.body, /^The row filter is skipped for admins\n\n_Found by lens: security and permissions_$/)
+  }
+  // A finding the check rewords is still credited when it is the only one on its line.
+  const { reviewer } = lensReviewer(said([]), { security: said([theirs]) }, said([{ ...theirs, body: 'Admins skip the row filter' }]))
+  const s = setup([large(1)], { lenses: true }, github().gh, reviewer)
+  await s.tick()
+  assert.match(s.auto().jobs['o/r#1']!.result!.findings[0]!.body, /^Admins skip the row filter\n\n_Found by lens: security and permissions_$/)
+})
+
+test('with every tool on, a lens reviewer, held to reading, is told the repositories it may ask for, not folders it cannot open', async () => {
+  const sibling = mkdtempSync(join(tmpdir(), 'review-inbox-lens-sibling-'))
+  const { reviewer, runs } = lensReviewer(said([]))
+  // The card's approval of every tool for this head.
+  const approved: AutoReviewFile = { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, manual: true, approvedHead: 'head1' } } }
+  await setup([large(1)], { lenses: true, tools: 'all', repoPaths: `o/api=${sibling}` }, github().gh, reviewer, approved).tick()
+  const draft = runs.find(r => r.kind === 'draft')!
+  assert.ok(draft.prompt.includes(`o/api at ${sibling}`))
+  const lenses = runs.filter(r => r.kind in LENS_FOCUS)
+  assert.equal(lenses.length, 3)
+  for (const lens of lenses) {
+    assert.doesNotMatch(lens.prompt, /sibling repositories/)
+    assert.ok(lens.prompt.includes('Other repositories of mine you can ask for: o/api.'))
+  }
 })
 
 test('a draft that fails fails the run as before, whatever the lenses found', async () => {
