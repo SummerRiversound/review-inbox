@@ -2,6 +2,12 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.47.2 — 2026-12-22
+
+### Changed
+
+- Paseo plugin 0.16.2: summaries run on the newest Sonnet your Claude Code knows, where they stayed on Sonnet 5.5. A new agent opened before the model list has loaded starts on it too.
+
 ## 0.47.1 — 2026-12-22
 
 ### Fixed
