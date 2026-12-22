@@ -39,6 +39,14 @@ export function workspacesOn(cards: readonly { key: string; repo: string; branch
   return names
 }
 
+// A Paseo workspace as the panel keys it: id, name, branch, project root and own folder. A workspace made outside any project comes with
+// a null project root although the SDK types it as a string, so its own folder stands in; one with no folder at all is left out.
+export type Space = { id: string; name: string; branch: string | null; root: string; directory: string }
+export function spaceOf([id, name, branch, root, directory]: [string, string, string | null, string | null, string | null]): Space | undefined {
+  const dir = directory ?? root
+  return dir === null ? undefined : { id, name, branch, root: root ?? dir, directory: dir }
+}
+
 const trimmed = (path: string) => path.replace(/[\\/]+$/, '')
 
 // The GitHub repositories each Paseo workspace folder holds by its git remotes, and the main checkout it is a worktree of (or itself), by
