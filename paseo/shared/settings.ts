@@ -11,7 +11,7 @@ export const TIME_CHOICES = [30, 60, 90, 120] as const
 export const DAILY_CHOICES = [3, 5, 10, 20, null] as const
 export const SETTLE_CHOICES = [0, 10, 30, 60, 120] as const
 // The drawer's autoReviewModel choices, as the Paseo provider/model each runs on.
-export const REVIEWERS = { sonnet: 'claude/claude-sonnet-5-5', opus: 'claude/claude-opus-5-5' } as const
+export const REVIEWERS = { sonnet: 'claude/sonnet', opus: 'claude/opus' } as const
 export const LANGUAGE_CHOICES = ['auto', ...LANGUAGES] as const
 const oneOf = <T extends string | number | null>(choices: readonly T[], fallback: T) =>
   z.custom<T>(value => (choices as readonly unknown[]).includes(value)).catch(fallback)

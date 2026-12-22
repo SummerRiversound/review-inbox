@@ -2,7 +2,7 @@
 import { spawnProcess, terminateProcess } from '@getpaseo/plugin/server'
 
 // The mod summarizes on sonnet; low effort is enough for a few sentences from a title, files and description.
-const SUMMARY_MODEL = 'claude-sonnet-5-5'
+const SUMMARY_MODEL = 'sonnet'
 // A call given up on after this long is killed, so it never answers late.
 const TIMEOUT_MS = 90_000
 // The printed JSON is the answer and a few counters; more than this is not a summary.
