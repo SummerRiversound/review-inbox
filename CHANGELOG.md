@@ -2,6 +2,12 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.47.1 — 2026-12-22
+
+### Fixed
+
+- Paseo plugin: the panel no longer fails with "Cannot read properties of null (reading 'replace')" while a workspace made outside any project has an open agent; such a workspace is worked on in its own folder.
+
 ## 0.47.0 — 2026-12-18
 
 ### Changed
