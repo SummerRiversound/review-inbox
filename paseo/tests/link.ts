@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { byFolder, openFolder, prOfWorkspace, reviewSignal } from '../shared/link'
+import { agentIn, byFolder, openFolder, placeFor, prOfWorkspace, reviewSignal, spaceOf } from '../shared/link'
 import type { Place } from '../shared/sessions'
 import { type GqlMyPr, toMyPrs } from '../shared/tabs'
 import type { MyPr } from '../shared/types'
@@ -59,4 +59,14 @@ test('review requests sent from the screen are grouped by the folder each reposi
   ])
   assert.deepEqual(byFolder([api], () => ({ kind: 'folder', path: '/x/api/' })), [{ path: '/x/api/', cards: [api] }])
   assert.deepEqual(byFolder([], () => ({ kind: 'unknown' })), [])
+})
+
+test('a workspace made outside any project, which Paseo sends with a null project root, is worked on in its own folder', () => {
+  const memo = spaceOf(['w1', 'Notes', null, null, '/Users/me/.paseo/workspaces/w1'])
+  assert.deepEqual(memo, { id: 'w1', name: 'Notes', branch: null, root: '/Users/me/.paseo/workspaces/w1', directory: '/Users/me/.paseo/workspaces/w1' })
+  assert.equal(spaceOf(['w2', 'Lost', null, null, null]), undefined)
+  // The panel looks up an agent and a folder for each card with every open workspace, this one included.
+  const agents = [{ id: 'a1', root: memo!.root, directory: memo!.directory, branch: null }]
+  assert.equal(agentIn('/Users/me/Develop/web', agents, 'fix/cart', {}), undefined)
+  assert.deepEqual(placeFor('acme/web', {}, undefined, [memo!.directory], {}), { kind: 'unknown' })
 })

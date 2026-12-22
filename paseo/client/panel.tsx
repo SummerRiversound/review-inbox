@@ -13,7 +13,7 @@ import { type AskedAction, autoOffer, canMerge, CONFIRM_GUARD_MS, CONFIRM_MS, di
 import { UNDO_MS } from '../shared/activity'
 import { GH_LOGIN, GH_MISSING, isSignedOut } from '../shared/fetch'
 import { ageColor, detailsText, hasRequest, isUnchangedRerequest, itemKey, mutedLast, parseReviewSkills, type PendingReview, reviewPrompt, reviewPrompts, waitingDays } from '../shared/inbox'
-import { type AgentAt, agentIn, byFolder, isRepoAt, placeFor, shortPath, type Workspace, workspacesOn } from '../shared/link'
+import { type AgentAt, agentIn, byFolder, isRepoAt, placeFor, shortPath, spaceOf, type Workspace, workspacesOn } from '../shared/link'
 import type { Place } from '../shared/sessions'
 import type { InboxView } from '../shared/rpc'
 import { inboxSettings } from '../shared/settings'
@@ -641,7 +641,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
     groupBy: w => JSON.stringify([w.id, w.title ?? w.name, w.branch, w.projectRootPath, w.directory]),
   })
   // Each workspace folder's repositories by its git remotes, read on the daemon, as the drawer reads a session's.
-  const placesQ = usePlaces([...workspaceGroups.map(g => (JSON.parse(g.key) as string[])[4]!), ...(workspace ? [workspace.directory] : [])])
+  const placesQ = usePlaces([...workspaceGroups.flatMap(g => spaceOf(JSON.parse(g.key))?.directory ?? []), ...(workspace ? [workspace.directory] : [])])
   // The agents open on the daemon, by their workspace, which a next step's request goes to.
   const agentGroups = useAgents({ hosts: [hostId], where: a => !a.background && a.status !== 'closed', groupBy: a => JSON.stringify([a.id, a.workspaceId]) })
   // The one toolbar or card menu open: all, sort, display, or a card's Actions as `more:<card key>`.
@@ -699,7 +699,7 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   seenAt.current ??= view.seenAt
   // Before a first fetch nothing is known: no counts, and the list's place says what the inbox is for or why the read failed.
   const known = view.fetchedAt !== null
-  const spaces = workspaceGroups.map(g => JSON.parse(g.key) as [string, string, string | null, string, string]).map(([id, name, branch, root, directory]) => ({ id, name, branch, root, directory }))
+  const spaces = workspaceGroups.flatMap(g => spaceOf(JSON.parse(g.key)) ?? [])
   const workspaces: Workspace[] = spaces.map(({ name, branch, root }) => ({ name, branch, root }))
   const dirs = [...new Set(spaces.map(w => w.directory))]
   const places = placesQ.data ?? {}
