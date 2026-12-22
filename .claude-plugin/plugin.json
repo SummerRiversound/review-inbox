@@ -1,7 +1,7 @@
 {
   "name": "review-inbox",
   "displayName": "Review Inbox",
-  "version": "0.47.1",
+  "version": "0.47.2",
   "description": "Review GitHub pull requests while you code: Claude can review each one for you as your pending review and summarizes it, with your own PRs and issues in a drawer",
   "author": {
     "name": "SummerRiversound",
