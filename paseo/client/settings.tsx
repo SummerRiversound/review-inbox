@@ -164,6 +164,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
                   onValueChange={on => (on ? setAskingSkip(true) : apply('skipApprovals')(false))} />
               ) : null}
               <SettingsSwitch label={t('settings.verify')} hint={t('settings.verifyHint')} value={v.verify} onValueChange={apply('verify')} />
+              <SettingsSwitch label={t('settings.lenses')} hint={t('settings.lensesHint')} value={v.lenses} onValueChange={apply('lenses')} />
               <SkillsRow c={c} compact={layout.compact} label={t('settings.skills')} hint={t('settings.skillsHint')} value={v.skills} onSave={apply('skills')} />
               {/* Keyed by the saved text, so a change an agent saves shows here; typing changes only the draft. */}
               <TextAreaRow key={v.instructions} c={c} label={t('settings.instructions')} hint={t('settings.instructionsHint')} initialValue={draft.instructions ?? v.instructions} onChangeText={set('instructions')} />

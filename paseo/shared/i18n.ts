@@ -372,6 +372,11 @@ const en = {
     postFailed: (error: string) => `Auto review kept as your pending review; posting it failed: ${error}`,
     permission: 'Waiting for your permission to run code',
     permissionAsked: 'Auto review asks to run code',
+    // The reviewers that each look for one kind of mistake on a large pull request, what goes between their names, and the line a finding
+    // they found ends with.
+    lenses: { 'user-facing': 'user-facing', security: 'security and permissions', 'edge-cases': 'edge cases and failure modes' },
+    lensJoin: '; ',
+    foundBy: (lenses: string) => `_Found by lens: ${lenses}_`,
   },
   prompt: {
     addButton: (path: string, names: string) => `Add a button to my review inbox by editing ${path}; create it as {"buttons": []} if it is missing. Each entry is {"id", "name", "scope": "review" | "pr" | "issue", "prompt"}, and the prompt may use {{.Name}} with ${names}. Ask me what the button should do first.`,

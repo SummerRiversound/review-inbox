@@ -360,6 +360,9 @@ export const ko: Messages = {
     postFailed: error => `자동 리뷰를 임시 리뷰로 남겼습니다. 게시에 실패했습니다: ${error}`,
     permission: '코드를 실행해도 되는지 내 허락을 기다리는 중',
     permissionAsked: '자동 리뷰가 코드 실행을 요청했습니다',
+    lenses: { 'user-facing': '사용자 화면', security: '보안과 권한', 'edge-cases': '경계값과 실패 상황' },
+    lensJoin: ' · ',
+    foundBy: lenses => `_찾은 관점: ${lenses}_`,
   },
   prompt: {
     addButton: (path, names) => `리뷰 인박스에 버튼을 하나 추가해 줘. ${path}를 고치고, 없으면 {"buttons": []}로 만들어. 항목은 {"id", "name", "scope": "review" | "pr" | "issue", "prompt"} 모양이고, prompt에는 {{.이름}} 형태로 ${names}를 쓸 수 있어. 먼저 버튼이 무엇을 할지 나에게 물어봐.`,

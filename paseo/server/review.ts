@@ -20,12 +20,17 @@ import {
   type GhComment,
   type GhReview,
   isLockPath,
+  isTooBig,
   jsonLines,
+  LENSES,
+  lensPrompt,
   lockMs,
   lockArgs,
   lockPath,
+  markLenses,
   MAX_ATTEMPTS,
   MAX_FILES,
+  mergeLenses,
   type OpenPr,
   myReview,
   nextJob,
@@ -466,36 +471,43 @@ export function createAutoReview(deps: ReviewDeps) {
       const asked = approved ? config.manualReviewer : config.reviewer
       const provider = await deps.pickModel(asked)
       const thinking = isAuto(asked) ? '' : approved ? config.manualReviewerThinking : config.reviewerThinking
-      // A read request instead of an answer is fetched into the run folder and the same reviewer goes on; counted across the whole review.
-      let rounds = 0
+      // A read request instead of an answer is fetched into the run folder and the same reviewer goes on; counted across the whole review,
+      // apart for each lens reviewer, whose files land under its own name.
       const folderOf = (repo: string) => {
         const path = mappedPath(repo, parseRepoPaths(config.repoPaths), homedir())
         return path !== undefined && existsSync(path) ? path : undefined
       }
-      const followUp = async (text: string) => {
-        const items = signal.aborted ? undefined : parseReadRequest(text)
-        return items && answerReads({ gh: deps.gh, git: deps.git, env, folder, folderOf }, items, ++rounds)
+      const reads = (stop: AbortSignal, by = '') => {
+        let rounds = 0
+        return async (text: string) => {
+          const items = stop.aborted ? undefined : parseReadRequest(text)
+          return items && answerReads({ gh: deps.gh, git: deps.git, env, folder, folderOf }, items, ++rounds, by)
+        }
       }
+      const followUp = reads(signal)
       // Only a reviewer held to reading asks to run, and only before I decided on a request.
       const mayAskRun = config.tools === 'read' && decided === undefined
-      const ask = async (prompt: string, title: string): Promise<AutoResult | { run: RunRequest }> => {
+      // A lens reviewer reads only, as a review that starts by itself does, whatever this run's tools, and never asks to run.
+      type LensRun = { signal: AbortSignal; by: string }
+      const ask = async (prompt: string, title: string, lens?: LensRun): Promise<AutoResult | { run: RunRequest }> => {
+        const tools = lens ? 'read' : config.tools
         const out = await deps.reviewer({
           folder,
-          system: reviewerRules(rulesFor(provider, config.tools)),
-          prompt: [runFolderFirst(folder, config.tools), prompt, skills].filter(Boolean).join('\n'),
+          system: reviewerRules(rulesFor(provider, tools)),
+          prompt: [runFolderFirst(folder, tools), prompt, skills].filter(Boolean).join('\n'),
           title,
           provider,
           thinking,
-          tools: config.tools,
-          skipApprovals: config.skipApprovals,
+          tools,
+          skipApprovals: lens ? false : config.skipApprovals,
           maxTurns: config.maxTurns,
           maxMinutes: config.maxMinutes,
           check,
-          followUp,
-          signal,
+          followUp: lens ? reads(lens.signal, lens.by) : followUp,
+          signal: lens?.signal ?? signal,
         })
         if ('error' in out) throw out.outOfTurns ? new OutOfTurns(out.error) : new Error(out.outOfTime ? m.auto.timeLimitSettings(config.maxMinutes) : out.error)
-        const runAsk = mayAskRun ? parseRunRequest(out.answer) : undefined
+        const runAsk = mayAskRun && !lens ? parseRunRequest(out.answer) : undefined
         if (runAsk) return { run: runAsk }
         const answer = parseReview(out.answer)
         const problem = answer && check(answer)
@@ -512,12 +524,41 @@ export function createAutoReview(deps: ReviewDeps) {
         return { status: 'permission', permission: { ...asked, ...authorStanding(standing), askedAt: deps.now() }, ...(held.checkout ? { checkout: held.checkout } : {}) }
       }
       const task = [reviewerPrompt(item, facts), permission && decided ? decisionPrompt(permission, decided) : ''].filter(Boolean).join('\n')
-      const draft = await ask(task, `Auto review ${item.repo} #${item.number}`)
-      if ('run' in draft) return await toWait(draft.run)
+      // With the lenses setting, a large pull request also gets a reviewer for each lens beside the draft, on the same model; one that
+      // fails is left out, and all stop when the draft fails or asks to run.
+      const lensStop = new AbortController()
+      const lensSignal = AbortSignal.any([signal, lensStop.signal])
+      const lensRuns =
+        config.lenses && isTooBig(item)
+          ? LENSES.map(lens =>
+              ask(lensPrompt(item, facts, lens), `Auto review lens (${lens.id}) ${item.repo} #${item.number}`, { signal: lensSignal, by: lens.id }).then(
+                found => ('run' in found ? undefined : { lens: lens.id, result: found }),
+                (error: unknown) => {
+                  if (!lensSignal.aborted) console.error(`[review-inbox] ${lens.id} lens of ${key} failed:`, error instanceof Error ? error.message : String(error))
+                  return undefined
+                },
+              ),
+            )
+          : []
+      const lensesDone = () => Promise.all(lensRuns)
+      const draft = await ask(task, `Auto review ${item.repo} #${item.number}`).catch(async (error: unknown) => {
+        lensStop.abort()
+        await lensesDone()
+        throw error
+      })
+      if ('run' in draft) {
+        lensStop.abort()
+        await lensesDone()
+        return await toWait(draft.run)
+      }
+      const merged = mergeLenses(draft, (await lensesDone()).filter(found => found !== undefined))
+      // A lens's finding changes the findings the draft's verdict and summary were written for, so the check runs over them all.
+      const withLenses = merged.findings.some(f => f.lenses)
+      const joined = { ...merged, findings: merged.findings.map(({ lenses: _, ...f }) => f) }
       // As the mod: a draft with findings goes to a second reviewer first, and its answer is the one stored.
-      const checked = config.verify && draft.findings.length > 0 ? await ask(verifierPrompt(draft, facts), `Check auto review ${item.repo} #${item.number}`) : draft
+      const checked = (config.verify || withLenses) && joined.findings.length > 0 ? await ask(verifierPrompt(joined, facts, withLenses), `Check auto review ${item.repo} #${item.number}`) : joined
       if ('run' in checked) return await toWait(checked.run)
-      const result = checked
+      const result = withLenses ? { ...checked, findings: markLenses(checked.findings, merged.findings, ids => m.auto.foundBy(ids.map(id => m.auto.lenses[id]).join(m.auto.lensJoin))) } : checked
 
       // A pending review of mine that appeared while the reviewer read is adopted: GitHub allows one a PR.
       const now = await mine()

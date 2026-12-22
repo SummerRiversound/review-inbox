@@ -360,6 +360,9 @@ export const zhCN: Messages = {
     postFailed: error => `自动审查已保留为待提交审查；提交失败：${error}`,
     permission: '等待你允许运行代码',
     permissionAsked: '自动审查请求运行代码',
+    lenses: { 'user-facing': '用户可见部分', security: '安全与权限', 'edge-cases': '边界与失败情形' },
+    lensJoin: '、',
+    foundBy: lenses => `_发现视角：${lenses}_`,
   },
   prompt: {
     addButton: (path, names) => `给我的审查收件箱添加一个按钮：编辑 ${path}，如果不存在就创建为 {"buttons": []}。每一项是 {"id", "name", "scope": "review" | "pr" | "issue", "prompt"}，prompt 里可以用 {{.Name}} 的形式使用 ${names}。先问我这个按钮要做什么。`,

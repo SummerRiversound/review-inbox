@@ -95,15 +95,16 @@ async function fetchItem(io: Io, item: ReadItem, at: string): Promise<string> {
 }
 
 // The reply to one read request: each item's file in the run folder, or why it is not there. Past the rounds a review allows, the reviewer is
-// told once to answer; asked again, there is no reply and its request stands as an answer the plugin cannot read.
-export async function answerReads(io: Io, items: unknown[], round: number): Promise<string | undefined> {
+// told once to answer; asked again, there is no reply and its request stands as an answer the plugin cannot read. `by` names a reviewer that
+// reads the run folder beside others, so what it asked for lands apart from theirs.
+export async function answerReads(io: Io, items: unknown[], round: number, by = ''): Promise<string | undefined> {
   if (round > MAX_READ_ROUNDS + 1) return undefined
   if (round === MAX_READ_ROUNDS + 1) return `You have had the ${MAX_READ_ROUNDS} requests a review allows. Answer now with what you have.`
   const lines = await Promise.all(
     items.slice(0, MAX_READ_ITEMS).map(async raw => {
       const item = READ_ITEM.safeParse(raw)
       if (!item.success) return `- ${said(raw)}: not fetched: not an item the plugin fetches`
-      return fetchItem(io, item.data, `${round}`)
+      return fetchItem(io, item.data, by ? `${by}-${round}` : `${round}`)
         .then(path => `- ${said(raw)}: ${join(io.folder, path)}`)
         .catch((error: unknown) => `- ${said(raw)}: not fetched: ${reason(error)}`)
     }),

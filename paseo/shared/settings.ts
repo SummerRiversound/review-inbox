@@ -60,6 +60,9 @@ export const inboxSettings = defineSettings({
     post: z.enum(['pending', 'comment', 'verdict']).default('pending'),
     // The mod's autoReviewVerify: a second reviewer checks a draft's findings against the code before it is stored.
     verify: z.boolean().default(false),
+    // The plugin's own: a pull request over the large threshold also gets three lens reviewers beside the draft, each looking for one kind
+    // of mistake, whose findings join the draft's before the second check.
+    lenses: z.boolean().default(false),
     instructions: z.string().default(''),
     // The mod's autoReviewLarge and autoReviewBacklog: PRs past the size limits, and requests from before auto review was on, start by themselves.
     large: z.boolean().default(true),

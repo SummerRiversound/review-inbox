@@ -26,6 +26,7 @@ test("the settings tool lists each auto review setting with its choices, its def
   assert.match(list, /- daily: .*Takes 3 \| 5 \| 10 \| 20 \| unlimited; default 5; now unlimited$/m)
   assert.match(list, /- post: .*Takes pending \| comment \| verdict; default pending; now pending \(default\)$/m)
   assert.match(list, /- verify: .*default off; now off \(default\)$/m)
+  assert.match(list, /- lenses: .*over 50 files or 2,000 changed lines.*Takes on \| off; default off; now off \(default\)$/m)
   assert.match(list, /- skills: .*default empty; now empty \(default\)$/m)
   assert.match(list, /now Check the SQL first\.$/m)
 })
@@ -37,6 +38,7 @@ test("the set tool changes one setting to one of its choices, as the settings sc
     return out.values
   }
   assert.equal(set('verify', 'on').verify, true)
+  assert.equal(set('lenses', 'on').lenses, true)
   assert.equal(set('large', 'off').large, false)
   assert.equal(set('post', 'verdict').post, 'verdict')
   assert.equal(set('maxTurns', '80').maxTurns, 80)

@@ -29,6 +29,11 @@ const FIELDS = {
   manualReviewer: { does: 'the model for reviews I start from a card myself, such as Review again; auto as for reviewer', takes: (_, ctx) => reviewers(ctx) },
   manualReviewerThinking: { does: "that model's thinking level; default is the model's own", takes: (v, ctx) => (v.manualReviewer === AUTO ? 'nothing while manualReviewer is auto' : ['default', ...thinkingOf(v.manualReviewer, ctx)]) },
   verify: drawer('autoReviewVerify'),
+  // The plugin's own: the drawer has no lens reviewers.
+  lenses: {
+    does: 'whether a PR over 50 files or 2,000 changed lines also gets three reviewers beside the draft, each looking for one kind of mistake (user-facing; security and permissions; edge cases and failure modes); their findings join the draft and the second check runs over them all. Such a review costs about four to five times the tokens',
+    takes: () => ['on', 'off'],
+  },
   daily: drawer('autoReviewDaily'),
   settleMinutes: drawer('autoReviewSettleMinutes'),
   skills: { does: 'skills loaded into the reviewer, such as a review playbook', takes: (_, ctx) => `installed skill names, comma-separated${ctx.skills === undefined ? '' : `; installed: ${ctx.skills.join(', ') || 'none'}`}` },

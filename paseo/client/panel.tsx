@@ -559,6 +559,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
     [t('settings.settle'), String(v.settleMinutes)],
     [t('settings.post'), post],
     [t('settings.verify'), v.verify ? t('status.yes') : t('status.no')],
+    [t('settings.lenses'), v.lenses ? t('status.yes') : t('status.no')],
     [t('settings.skills'), v.skills || t('status.none')],
     [m.auto.settingNames.autoReviewLarge, v.large ? t('status.yes') : t('status.no')],
     [m.auto.settingNames.autoReviewBacklog, v.backlog ? t('status.yes') : t('status.no')],

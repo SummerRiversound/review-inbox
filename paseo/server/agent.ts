@@ -19,10 +19,19 @@ const DENIED = 'Nobody can answer a permission request during an auto review. Do
 // A helper the reviewer starts is not waited for, and the harness's own findings tool is not this review's answer.
 const HIDDEN = ['Agent', 'Task', 'ReportFindings']
 
-// Runs waiting for their answer, by run folder name: the submit tool is attached only to an agent opened in one.
-// `request` is what the reviewer asked for instead of answering, until the plugin sends it what it fetched.
-type Waiting = { check: (answer: AutoResult) => string | undefined; answer?: AutoResult; request?: string }
+// Runs waiting for their answer, by the workspace each reviewer has to itself: several reviewers of one pull request can read its run
+// folder at once. `request` is what the reviewer asked for instead of answering, until the plugin sends it what it fetched.
+type Waiting = { folder: string; check: (answer: AutoResult) => string | undefined; answer?: AutoResult; request?: string }
 const waiting = new Map<string, Waiting>()
+// How many reviewers each run folder has opening or running, by folder name: the answering tools are attached only to an agent opened in one.
+const folders = new Map<string, number>()
+// The run an agent answers for: its workspace's, or, where the host names no workspace, the one run in its folder.
+const runOf = (agent: { cwd: string; workspaceId?: string | null }) => {
+  const own = agent.workspaceId ? waiting.get(agent.workspaceId) : undefined
+  if (own) return own
+  const inFolder = [...waiting.values()].filter(w => w.folder === basename(agent.cwd))
+  return inFolder.length === 1 ? inFolder[0] : undefined
+}
 
 const ANSWER = z.object({
   verdict: z.enum(['comment', 'approve', 'request-changes']),
@@ -37,7 +46,7 @@ export const submitTool = defineAgentTool({
   description: 'Submit your review of the pull request: the verdict, the summary and the findings. Call it once, when the review is done.',
   input: ANSWER,
   execute: ({ note: _note, ...answer }, { agent }) => {
-    const run = waiting.get(basename(agent.cwd))
+    const run = runOf(agent)
     if (!run) return { isError: true, text: 'No review is waiting for an answer in this folder.' }
     const problem = run.check(answer)
     if (problem) return { isError: true, text: `Not taken: ${problem}. Correct the answer and call again.` }
@@ -52,7 +61,7 @@ export const requestTool = defineAgentTool({
   description: `Instead of answering, ask the plugin for data the run folder lacks (items, up to ${MAX_READ_ITEMS}), or to run code a finding cannot be settled without (run); one of the two. End your turn after calling it.`,
   input: z.object({ items: z.array(READ_ITEM).min(1).max(MAX_READ_ITEMS).optional(), run: RUN_ASK.optional() }),
   execute: ({ items, run: asked }, { agent }) => {
-    const run = waiting.get(basename(agent.cwd))
+    const run = runOf(agent)
     if (!run) return { isError: true, text: 'No review is waiting in this folder.' }
     if ((items === undefined) === (asked === undefined)) return { isError: true, text: 'Ask for items or for a run, one of the two.' }
     run.request = JSON.stringify(asked ? { request: 'run', ...asked } : { request: 'read', items })
@@ -60,7 +69,7 @@ export const requestTool = defineAgentTool({
   },
 })
 
-export const reviewTools = (cwd: string): AgentToolDefinition[] => (waiting.has(basename(cwd)) ? [submitTool, requestTool] : [])
+export const reviewTools = (cwd: string): AgentToolDefinition[] => (folders.has(basename(cwd)) ? [submitTool, requestTool] : [])
 
 const outsidePrivate = (path: string) => resolve(path).replace(/^\/private(?=\/)/, '')
 const inside = (folder: string, path: string) => {
@@ -175,14 +184,16 @@ export const paseoReviewer =
     if (run.signal.aborted) return { error: STOPPED }
     const stopped = new Promise<'stopped'>(resolve => run.signal.addEventListener('abort', () => resolve('stopped'), { once: true }))
     const name = basename(run.folder)
-    const slot: Waiting = { check: run.check }
-    waiting.set(name, slot)
+    const slot: Waiting = { folder: name, check: run.check }
+    folders.set(name, (folders.get(name) ?? 0) + 1)
+    let workspaceId: string | undefined
     try {
       const workspace = await api.workspaces.create({
         source: { kind: 'directory', path: run.folder, projectId: await runsProject(api, dirname(run.folder)) },
         title: run.title,
         background: true,
       })
+      waiting.set((workspaceId = workspace.id), slot)
       try {
         const agent = await workspace.agents.create({
           config: {
@@ -232,6 +243,9 @@ export const paseoReviewer =
         await workspace.archive().catch(() => undefined)
       }
     } finally {
-      waiting.delete(name)
+      if (workspaceId !== undefined) waiting.delete(workspaceId)
+      const left = (folders.get(name) ?? 1) - 1
+      if (left > 0) folders.set(name, left)
+      else folders.delete(name)
     }
   }
