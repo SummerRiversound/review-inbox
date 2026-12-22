@@ -69,7 +69,8 @@ export function trackHeads(file: AutoReviewFile, items: InboxItem[], now: number
 // Asked of me directly, ready, by a person, and not reviewed by me at this head.
 const isCandidate = (item: InboxItem) => !item.isDraft && item.team === undefined && !item.isBot && item.reviewedSha !== item.headSha
 
-const isTooBig = (item: InboxItem) => item.files > MAX_FILES || item.additions + item.deletions > MAX_LINES
+// Over the large threshold: auto review waits for a press unless the large setting is on, and the lenses setting gives it more reviewers.
+export const isTooBig = (item: InboxItem) => item.files > MAX_FILES || item.additions + item.deletions > MAX_LINES
 
 export const startedToday = (file: AutoReviewFile, now: number) => (file.day === new Date(now).toDateString() ? (file.started ?? 0) : 0)
 
@@ -478,9 +479,13 @@ export function decisionPrompt(asked: RunRequest, decision: 'grant' | 'deny'): s
 }
 
 // The task of the second reviewer, which checks a draft that has findings before it is stored.
-export function verifierPrompt(draft: AutoResult, facts: RunFacts): string {
+// `merged`: the draft holds the lens reviewers' findings too, so two of them may describe one problem.
+export function verifierPrompt(draft: AutoResult, facts: RunFacts, merged = false): string {
   return [
     `Check this draft review of the change in ${facts.folder}/pr.diff before it reaches me. For each finding, read the code it points to and decide whether it holds: drop a finding the code does not bear out, lower the severity of one that is real but overstated, and keep the rest. Add no new findings, set the verdict and summary from the findings that remain, keep a comment verdict that holds the approval over another reviewer's finding unless the code shows that finding no longer holds, and rewrite the summary and any finding that breaks the writing rules.`,
+    merged
+      ? 'Its findings come from one reviewer of the whole change and from reviewers who each looked for one kind of mistake, so its verdict and summary were written before some of them: set both from the findings anew. Where two findings describe the same problem on the same line, keep one, at the severity the code bears out.'
+      : '',
     repoLine(facts),
     ...aroundLines(facts),
     `Draft: ${JSON.stringify(draft)}`,
@@ -491,6 +496,57 @@ export function verifierPrompt(draft: AutoResult, facts: RunFacts): string {
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+// The reviewers a large pull request also gets with the lenses setting, each looking for one kind of mistake only: reviewers so split
+// find more than one reviewer with the whole list.
+export const LENSES = [
+  { id: 'user-facing', focus: 'user-facing: messages and wording, empty/loading/error states, layout and overflow' },
+  { id: 'security', focus: 'security and permissions: auth checks, row filters, secrets, injection, trust boundaries' },
+  { id: 'edge-cases', focus: 'edge cases and failure modes: boundaries, nulls, partial failure, retries, races, stored values' },
+] as const
+export type Lens = (typeof LENSES)[number]
+export type LensId = Lens['id']
+// A finding with the lenses that found it; the draft's own has none unless a lens found it too.
+export type LensFinding = Finding & { lenses?: LensId[] }
+
+// A lens reviewer's task: the draft's, with its one focus.
+export function lensPrompt(item: InboxItem, facts: RunFacts, lens: Lens): string {
+  return [
+    reviewerPrompt(item, facts),
+    `You are one of three reviewers who each look for one kind of mistake in this change; another reviewer covers the rest. Look only for ${lens.focus}. Report no other kind of finding, and set the verdict and summary from your own findings alone.`,
+  ].join('\n')
+}
+
+// A finding's conclusion, its first line, as compared across reviewers: case, punctuation and spacing aside.
+const claimOf = (f: Pick<Finding, 'body'>) => (f.body.trim().split('\n')[0] ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const rank = (f: Finding) => SEVERITIES.indexOf(f.severity)
+
+// The draft with each lens's findings added: one on the same file and line with the same conclusion is one finding, kept at the highest
+// severity given and marked with every lens that found it.
+export function mergeLenses(draft: AutoResult, found: { lens: LensId; result: AutoResult }[]): Omit<AutoResult, 'findings'> & { findings: LensFinding[] } {
+  const findings: LensFinding[] = draft.findings.map(f => ({ ...f }))
+  for (const { lens, result } of found)
+    for (const f of result.findings) {
+      const same = findings.find(g => g.path === f.path && g.line === f.line && claimOf(g) === claimOf(f))
+      if (!same) findings.push({ ...f, lenses: [lens] })
+      else {
+        same.lenses = [...new Set([...(same.lenses ?? []), lens])]
+        if (rank(f) < rank(same)) same.severity = f.severity
+      }
+    }
+  return { ...draft, findings }
+}
+
+// The checked findings, each ending with which lenses found it: those of the merged finding it came from, the one on its file and line
+// with its conclusion, else the only one there, as the check may reword a finding but not move it. A finding no lens found is left as it is.
+export function markLenses(findings: Finding[], merged: LensFinding[], foundBy: (lenses: LensId[]) => string): Finding[] {
+  return findings.map(({ severity, path, line, body }) => {
+    const there = merged.filter(g => g.path === path && g.line === line)
+    const from = there.find(g => claimOf(g) === claimOf({ body })) ?? (there.length === 1 ? there[0] : undefined)
+    const lenses = LENSES.map(l => l.id).filter(id => from?.lenses?.includes(id))
+    return { severity, path, line, body: lenses.length > 0 ? `${body.trimEnd()}\n\n${foundBy(lenses)}` : body }
+  })
 }
 
 // One JSON object, perhaps inside a code fence; findings it cannot place on a file and line are dropped.

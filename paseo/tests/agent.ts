@@ -20,7 +20,7 @@ test('the reviewer may answer, load a skill and read its run folder, and nothing
 
 // A Paseo API whose one agent runs `turn` when waited on, and again on each follow-up it is sent, ending turn n on `messages[n]`;
 // it keeps what it was created with, sent and answered.
-function fakePaseo(turn: (cwd: string, n: number) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = [], modes: { id: string }[] = [], messages: string[] = []) {
+function fakePaseo(turn: (cwd: string, n: number, workspaceId: string) => Promise<void> | void, permissions: { id: string; name: string; input?: Record<string, unknown> }[] = [], modes: { id: string }[] = [], messages: string[] = []) {
   const created: { config: { provider: string; thinkingOptionId?: string; modeId?: string; mcpServers?: Record<string, unknown>; options?: { disallowedTools?: string[]; extraArgs?: Record<string, string | null> } }; cwd: string }[] = []
   const answered: [string, string][] = []
   const archived: string[] = []
@@ -39,11 +39,11 @@ function fakePaseo(turn: (cwd: string, n: number) => Promise<void> | void, permi
     return {
       id,
       projectId: project.projectId,
-      agents: { create: (options: Omit<(typeof created)[number], 'cwd'>) => createAgent({ ...options, cwd: source.path }) },
+      agents: { create: (options: Omit<(typeof created)[number], 'cwd'>) => createAgent({ ...options, cwd: source.path }, id) },
       archive: async () => (open.delete(id), archived.push(source.path), { error: null }),
     }
   }
-  const createAgent = async (options: (typeof created)[number]) => {
+  const createAgent = async (options: (typeof created)[number], workspaceId: string) => {
     created.push(options)
     return {
       get pendingPermissions() {
@@ -51,12 +51,12 @@ function fakePaseo(turn: (cwd: string, n: number) => Promise<void> | void, permi
       },
       waitForFinish: async () => {
         if (pending.length > 0) return { status: 'permission', error: null, lastMessage: null, final: null }
-        await turn(options.cwd, 0)
+        await turn(options.cwd, 0, workspaceId)
         return { status: 'idle', error: null, lastMessage: messages[0] ?? 'Done.', final: null }
       },
       run: async (text: string) => {
         sent.push(text)
-        await turn(options.cwd, sent.length)
+        await turn(options.cwd, sent.length, workspaceId)
         return { status: 'idle', error: null, lastMessage: messages[sent.length] ?? 'Done.', final: null }
       },
       respondToPermission: async ({ requestId, response }: { requestId: string; response: { behavior: string } }) => {
@@ -93,6 +93,24 @@ test('the answer is what the reviewer submits through the tool, after the run ch
   assert.equal((replies[1] as { isError?: boolean }).isError, undefined)
   // Helpers and the harness's findings tool are hidden from a Claude reviewer, and the tool leaves with the run.
   assert.deepEqual(created[0]!.config.options?.disallowedTools, ['Agent', 'Task', 'ReportFindings'])
+  assert.deepEqual(reviewTools(RUN.folder), [])
+})
+
+test('reviewers running in one run folder at once each get the answer their own agent submits', async () => {
+  let bothStarted = () => {}
+  const both = new Promise<void>(resolve => (bothStarted = resolve))
+  let started = 0
+  const { paseo } = fakePaseo(async (cwd, _n, workspaceId) => {
+    if (++started === 2) bothStarted()
+    await both
+    assert.deepEqual(reviewTools(cwd), [submitTool, requestTool])
+    const summary = `**From ${workspaceId}.**`
+    await submitTool.execute({ verdict: 'approve', summary, findings: [] } as never, { agent: { cwd, workspaceId } as never, paseo: undefined as never, signal: new AbortController().signal })
+  })
+  const outs = await Promise.all([paseoReviewer(paseo)({ ...RUN, check: () => undefined }), paseoReviewer(paseo)({ ...RUN, title: 'Lens', check: () => undefined })])
+  const summaries = outs.map(o => ('answer' in o ? String(JSON.parse(o.answer).summary) : o.error))
+  for (const summary of summaries) assert.match(summary, /^\*\*From wks_\d+\.\*\*$/)
+  assert.equal(new Set(summaries).size, 2)
   assert.deepEqual(reviewTools(RUN.folder), [])
 })
 

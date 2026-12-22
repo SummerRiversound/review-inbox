@@ -22,7 +22,7 @@ const ANSWER = JSON.stringify({ verdict: 'comment', summary: 'Reads fine', findi
 // GitHub for one account `me`: the reviews already on each PR, and each pending review the plugin makes.
 // `heads` is what GitHub says each PR's head is now, its job's head unless set.
 function github(reviews: Record<number, object[]> = {}, heads: Record<number, string> = {}) {
-  const created: { pr: string; input: { commit_id: string; body: string; comments: { path: string; line: number }[] } }[] = []
+  const created: { pr: string; input: { commit_id: string; body: string; comments: { path: string; line: number; body: string }[] } }[] = []
   const posted: string[] = []
   const deleted: string[] = []
   const gh: Gh = async (args, _env, stdin) => {
@@ -244,6 +244,162 @@ test('with the second reviewer on, a draft without findings is stored as it is',
   const s = setup([item(1)], { verify: true }, gh, reviewer)
   await s.tick()
   assert.equal(runs.length, 1)
+})
+
+// Over the large threshold: more than 50 files.
+const large = (n: number) => item(n, { files: 60, additions: 3_000 })
+const LENS_FOCUS = { 'user-facing': /Look only for user-facing: messages and wording, empty\/loading\/error states, layout and overflow\./, security: /Look only for security and permissions: auth checks, row filters, secrets, injection, trust boundaries\./, 'edge-cases': /Look only for edge cases and failure modes: boundaries, nulls, partial failure, retries, races, stored values\./ }
+type LensId = keyof typeof LENS_FOCUS
+const lensOf = (prompt: string) => (Object.keys(LENS_FOCUS) as LensId[]).find(id => LENS_FOCUS[id].test(prompt))
+const said = (findings: { severity: string; path: string; line: number; body: string }[], verdict = findings.length > 0 ? 'comment' : 'approve') => ({ answer: JSON.stringify({ verdict, summary: 'Read', findings }) })
+
+// A reviewer that answers the draft with `draft`, each lens with its own answer (none: no findings), and the check with `check` or, without one, by
+// echoing the draft it is handed.
+function lensReviewer(draft: { answer: string } | { error: string }, lenses: Partial<Record<LensId, { answer: string } | { error: string }>> = {}, check?: { answer: string } | { error: string; outOfTurns?: boolean }) {
+  const runs: { kind: 'draft' | 'check' | LensId; prompt: string; provider: string; thinking: string; tools: string; title: string }[] = []
+  const reviewer: Reviewer = async run => {
+    const lens = lensOf(run.prompt)
+    const kind = lens ?? (/Check this draft review/.test(run.prompt) ? 'check' : 'draft')
+    runs.push({ kind, prompt: run.prompt, provider: run.provider, thinking: run.thinking, tools: run.tools, title: run.title })
+    if (kind === 'check') return check ?? { answer: /Draft: (.*)$/m.exec(run.prompt)![1]! }
+    if (lens) return lenses[lens] ?? said([])
+    return draft
+  }
+  return { reviewer, runs }
+}
+
+test('a large pull request with lenses on gets three lens reviewers beside the draft, and their findings join it before the check', async () => {
+  const { gh, created } = github()
+  const { reviewer, runs } = lensReviewer(said([{ severity: 'minor', path: 'a.ts', line: 1, body: 'Name it after what it holds' }]), {
+    security: said([{ severity: 'major', path: 'a.ts', line: 2, body: 'The row filter is skipped for admins\nEvery admin sees every tenant.' }]),
+    'edge-cases': said([{ severity: 'minor', path: 'b.ts', line: 9, body: 'An empty list throws' }]),
+  })
+  const s = setup([large(1)], { lenses: true, reviewer: 'claude/claude-opus-5-5', reviewerThinking: 'high' }, gh, reviewer)
+  await s.tick()
+
+  assert.deepEqual(runs.map(r => r.kind).sort(), ['check', 'draft', 'edge-cases', 'security', 'user-facing'])
+  // Each lens is told the same review as the draft, its one focus, on the drafter's model and thinking, held to reading.
+  const draft = runs.find(r => r.kind === 'draft')!
+  for (const lens of runs.filter(r => r.kind in LENS_FOCUS)) {
+    assert.ok(lens.prompt.includes(draft.prompt.split('\n').slice(0, 3).join('\n')))
+    assert.deepEqual([lens.provider, lens.thinking, lens.tools], ['claude/claude-opus-5-5', 'high', 'read'])
+    assert.notEqual(lens.title, draft.title)
+  }
+  // The check runs last, over the merged findings.
+  assert.equal(runs.at(-1)!.kind, 'check')
+  assert.match(runs.at(-1)!.prompt, /The row filter is skipped for admins/)
+  assert.match(runs.at(-1)!.prompt, /An empty list throws/)
+  const result = s.auto().jobs['o/r#1']!.result!
+  assert.deepEqual(result.findings.map(f => [f.path, f.line]), [['a.ts', 1], ['a.ts', 2], ['b.ts', 9]])
+  // Each finding a lens found says which; the draft's own says nothing.
+  assert.doesNotMatch(result.findings[0]!.body, /Found by lens/)
+  assert.match(result.findings[1]!.body, /Found by lens: security and permissions_$/)
+  assert.match(result.findings[2]!.body, /Found by lens: edge cases and failure modes_$/)
+  assert.equal(created.length, 1)
+  assert.match(created[0]!.input.comments.find(c => c.line === 2)!.body, /Found by lens: security and permissions_$/)
+})
+
+test('lenses off, or a pull request under the large threshold, starts no lens reviewer', async () => {
+  const off = lensReviewer(said([]))
+  await setup([large(1)], { lenses: false }, github().gh, off.reviewer).tick()
+  assert.deepEqual(off.runs.map(r => r.kind), ['draft'])
+
+  const small = lensReviewer(said([]))
+  await setup([item(1)], { lenses: true }, github().gh, small.reviewer).tick()
+  assert.deepEqual(small.runs.map(r => r.kind), ['draft'])
+})
+
+test('the same finding from the draft and from lenses is kept once, at its highest severity, marked with each lens that found it', async () => {
+  const same = { path: 'a.ts', line: 1, body: 'Name it after what it holds' }
+  const { reviewer } = lensReviewer(said([{ severity: 'minor', ...same }]), {
+    'user-facing': said([{ severity: 'major', ...same, body: 'Name it after what it holds.\nThe label reads wrong.' }]),
+    'edge-cases': said([{ severity: 'nit', ...same }]),
+  })
+  const s = setup([large(1)], { lenses: true }, github().gh, reviewer)
+  await s.tick()
+  const findings = s.auto().jobs['o/r#1']!.result!.findings
+  assert.equal(findings.length, 1)
+  assert.equal(findings[0]!.severity, 'major')
+  assert.match(findings[0]!.body, /\n\n_Found by lens: user-facing; edge cases and failure modes_$/)
+})
+
+test('a lens that fails or stops leaves the draft and the other lenses standing', async () => {
+  const { gh, created } = github()
+  const { reviewer } = lensReviewer(said([{ severity: 'minor', path: 'a.ts', line: 1, body: 'Name it after what it holds' }]), {
+    security: { error: 'the reviewer ran out of time' },
+    'user-facing': { answer: 'not a review' },
+    'edge-cases': said([{ severity: 'minor', path: 'b.ts', line: 9, body: 'An empty list throws' }]),
+  })
+  const s = setup([large(1)], { lenses: true }, gh, reviewer)
+  await s.tick()
+  const job = s.auto().jobs['o/r#1']!
+  assert.equal(job.status, 'done')
+  assert.deepEqual(job.result!.findings.map(f => [f.path, f.line]), [['a.ts', 1], ['b.ts', 9]])
+  assert.equal(created.length, 1)
+})
+
+test('with the second reviewer off, a check run only for the lenses that fails keeps the draft; with it on, the run fails as before', async () => {
+  for (const check of [{ error: 'the reviewer ran out of turns', outOfTurns: true }, { error: 'boom' }, { answer: 'not a review' }]) {
+    const { gh, created } = github()
+    const { reviewer, runs } = lensReviewer(said([{ severity: 'minor', path: 'a.ts', line: 1, body: 'Name it after what it holds' }]), { security: said([{ severity: 'major', path: 'a.ts', line: 2, body: 'Leaks the token' }]) }, check)
+    const s = setup([large(1)], { lenses: true }, gh, reviewer)
+    await s.tick()
+    const job = s.auto().jobs['o/r#1']!
+    assert.equal(job.status, 'done')
+    assert.deepEqual(job.result!.findings.map(f => [f.path, f.line, f.body]), [['a.ts', 1, 'Name it after what it holds']])
+    assert.equal(runs.filter(r => r.kind === 'check').length, 1)
+    assert.equal(created.length, 1)
+  }
+  const { gh, created } = github()
+  const { reviewer } = lensReviewer(said([{ severity: 'minor', path: 'a.ts', line: 1, body: 'Name it after what it holds' }]), { security: said([{ severity: 'major', path: 'a.ts', line: 2, body: 'Leaks the token' }]) }, { error: 'boom' })
+  const s = setup([large(1)], { lenses: true, verify: true }, gh, reviewer)
+  await s.tick()
+  assert.equal(created.length, 0)
+  assert.equal(s.auto().jobs['o/r#1']!.error, 'boom')
+})
+
+test("a lens is credited only on the finding it found, not on the draft's own finding on the same line", async () => {
+  const mine = { severity: 'minor', path: 'a.ts', line: 10, body: 'Name it after what it holds' }
+  const theirs = { severity: 'major', path: 'a.ts', line: 10, body: 'The row filter is skipped for admins' }
+  // The check drops the lens's finding, then keeps both.
+  for (const kept of [[mine], [mine, theirs]]) {
+    const { reviewer } = lensReviewer(said([mine]), { security: said([theirs]) }, said(kept))
+    const s = setup([large(1)], { lenses: true }, github().gh, reviewer)
+    await s.tick()
+    const findings = s.auto().jobs['o/r#1']!.result!.findings
+    assert.equal(findings[0]!.body, mine.body)
+    if (kept.length > 1) assert.match(findings[1]!.body, /^The row filter is skipped for admins\n\n_Found by lens: security and permissions_$/)
+  }
+  // A finding the check rewords is still credited when it is the only one on its line.
+  const { reviewer } = lensReviewer(said([]), { security: said([theirs]) }, said([{ ...theirs, body: 'Admins skip the row filter' }]))
+  const s = setup([large(1)], { lenses: true }, github().gh, reviewer)
+  await s.tick()
+  assert.match(s.auto().jobs['o/r#1']!.result!.findings[0]!.body, /^Admins skip the row filter\n\n_Found by lens: security and permissions_$/)
+})
+
+test('with every tool on, a lens reviewer, held to reading, is told the repositories it may ask for, not folders it cannot open', async () => {
+  const sibling = mkdtempSync(join(tmpdir(), 'review-inbox-lens-sibling-'))
+  const { reviewer, runs } = lensReviewer(said([]))
+  // The card's approval of every tool for this head.
+  const approved: AutoReviewFile = { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, manual: true, approvedHead: 'head1' } } }
+  await setup([large(1)], { lenses: true, tools: 'all', repoPaths: `o/api=${sibling}` }, github().gh, reviewer, approved).tick()
+  const draft = runs.find(r => r.kind === 'draft')!
+  assert.ok(draft.prompt.includes(`o/api at ${sibling}`))
+  const lenses = runs.filter(r => r.kind in LENS_FOCUS)
+  assert.equal(lenses.length, 3)
+  for (const lens of lenses) {
+    assert.doesNotMatch(lens.prompt, /sibling repositories/)
+    assert.ok(lens.prompt.includes('Other repositories of mine you can ask for: o/api.'))
+  }
+})
+
+test('a draft that fails fails the run as before, whatever the lenses found', async () => {
+  const { gh, created } = github()
+  const { reviewer } = lensReviewer({ error: 'boom' }, { security: said([{ severity: 'major', path: 'a.ts', line: 2, body: 'Leaks the token' }]) })
+  const s = setup([large(1)], { lenses: true }, gh, reviewer)
+  await s.tick()
+  assert.equal(created.length, 0)
+  assert.equal(s.auto().jobs['o/r#1']!.error, 'boom')
 })
 
 test('posted with its verdict, the review goes to GitHub as request changes and the job closes', async () => {

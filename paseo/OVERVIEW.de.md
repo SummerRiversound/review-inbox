@@ -41,6 +41,7 @@ Mit dem Review-Posteingang reviewst du GitHub-Pull-Requests neben deinen Agenten
 | --- | --- |
 | Suchbereich und Review-Bereich | Leer: GitHub-Suchfilter wie `org:my-org`, `-label:wip` |
 | Auto-Review | Aus; Reviews pro Tag, Wartezeit nach dem letzten Commit, Zeitlimit für ein Review, Modell des Reviewers, Skills und deine Hinweise stehen darunter |
+| Reviewer je Blickwinkel | Aus; an, bekommt ein PR mit mehr als 50 Dateien oder 2.000 geänderten Zeilen drei weitere Reviewer, die je nur eine Art Fehler suchen (Nutzersicht; Sicherheit und Berechtigungen; Grenzfälle und Fehlerfälle), und eine zweite Prüfung prüft alle ihre Funde |
 | Was aus einem fertigen Review wird | Bleibt ausstehend; oder als Kommentar veröffentlicht, oder mit seinem Urteil |
 | Werkzeuge für ein von dir gestartetes Review | Nur lesen; oder Alle Werkzeuge |
 | Direkte GitHub-Aktionen | Aus |

@@ -41,6 +41,7 @@ A Caixa de revisões permite revisar pull requests do GitHub ao lado dos seus ag
 | --- | --- |
 | Escopo da busca e Escopo de revisão | Vazio: qualificadores de busca do GitHub, como `org:my-org`, `-label:wip` |
 | Revisão automática | Desligada; revisões por dia, espera após o último commit, limite de tempo de uma revisão, modelo do revisor, skills e as suas instruções ficam abaixo dela |
+| Revisores por foco | Desligados; ligados, um PR com mais de 50 arquivos ou 2.000 linhas alteradas recebe mais três revisores que procuram cada um um tipo de erro (o que o usuário vê; segurança e permissões; casos-limite e falhas), e uma segunda checagem confere todos os apontamentos |
 | O que a revisão concluída vira | Minha revisão pendente; ou Publicar como comentário, ou Publicar com o veredito |
 | Ferramentas de uma revisão que você inicia | Somente leitura; ou Todas as ferramentas |
 | Ações diretas no GitHub | Desligado |

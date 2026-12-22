@@ -41,6 +41,7 @@ Review Inbox lets you review GitHub pull requests beside your agents in Paseo. C
 | --- | --- |
 | Search scope and review scope | Empty: GitHub search qualifiers such as `org:my-org`, `-label:wip` |
 | Auto review | Off; reviews a day, wait after the last commit, time limit for a review, reviewer model, skills and your instructions are under it |
+| Lens reviewers | Off; on, a pull request over 50 files or 2,000 changed lines also gets three reviewers beside the first, each looking for one kind of mistake (user-facing; security and permissions; edge cases and failure modes), and a second check runs over all their findings |
 | What a finished review becomes | Left pending; or posted as a comment, or with its verdict |
 | Tools for a review you start | Read only; or All tools |
 | Direct GitHub actions | Off |

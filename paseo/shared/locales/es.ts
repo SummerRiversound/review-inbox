@@ -363,6 +363,9 @@ export const es: Messages = {
     postFailed: error => `La revisión automática queda como tu revisión pendiente; no se pudo publicar: ${error}`,
     permission: 'Esperando tu permiso para ejecutar código',
     permissionAsked: 'La revisión automática pide ejecutar código',
+    lenses: { 'user-facing': 'lo que ve el usuario', security: 'seguridad y permisos', 'edge-cases': 'casos límite y fallos' },
+    lensJoin: '; ',
+    foundBy: lenses => `_Encontrado por el enfoque: ${lenses}_`,
   },
   prompt: {
     addButton: (path: string, names: string) => `Añade un botón a mi bandeja de revisión editando ${path}; créalo como {"buttons": []} si no existe. Cada entrada es {"id", "name", "scope": "review" | "pr" | "issue", "prompt"}, y el prompt puede usar ${names} como {{.Name}}. Primero pregúntame qué debe hacer el botón.`,
