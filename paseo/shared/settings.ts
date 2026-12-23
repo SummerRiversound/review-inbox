@@ -10,6 +10,14 @@ export const TIME_CHOICES = [30, 60, 90, 120] as const
 // null has no limit, the drawer's `unlimited`.
 export const DAILY_CHOICES = [3, 5, 10, 20, null] as const
 export const SETTLE_CHOICES = [0, 10, 30, 60, 120] as const
+export const HOUR_CHOICES = Array.from({ length: 24 }, (_, hour) => hour)
+export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`
+// The hours setting, `9-18` or `22-7` over midnight, as whole hours; undefined for always and for anything that is not two different hours.
+export function parseHours(text: string): { from: number; to: number } | undefined {
+  const [, from, to] = (/^(\d{1,2})-(\d{1,2})$/.exec(text) ?? []).map(Number)
+  return from === undefined || to === undefined || from > 23 || to > 23 || from === to ? undefined : { from, to }
+}
+export const isHours = (text: string) => text === 'always' || parseHours(text) !== undefined
 // The drawer's autoReviewModel choices, as the Paseo provider/model each runs on.
 export const REVIEWERS = { sonnet: 'claude/sonnet', opus: 'claude/opus' } as const
 export const LANGUAGE_CHOICES = ['auto', ...LANGUAGES] as const
@@ -52,6 +60,8 @@ export const inboxSettings = defineSettings({
     // Reviews started a day; null has no limit.
     daily: oneOf<number | null>(DAILY_CHOICES, 5),
     settleMinutes: oneOf<number>(SETTLE_CHOICES, 30),
+    // The plugin's own: the hours, on the daemon machine's clock, in which reviews start by themselves; always has none.
+    hours: z.string().refine(isHours).catch('always'),
     // Auto review skills, comma-separated: auto reviews copy them into the run folder.
     skills: z.string().default(''),
     // The mod's reviewSkill: skills Review with Claude names in its request, comma-separated; empty asks for a plain review.

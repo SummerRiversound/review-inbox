@@ -286,6 +286,7 @@ export const de: Messages = {
     before: 'Angefragt, bevor das automatische Review eingeschaltet wurde',
     tooBig: 'Zu groß für ein automatisches Review',
     settling: minutes => `Automatisches Review startet in etwa ${minutes} Min., sobald die Commits ruhen`,
+    offHours: time => `Automatisches Review: außerhalb der festgelegten Zeiten, startet um ${time}`,
     queued: ahead => (ahead === 0 ? 'Automatisches Review: als Nächstes' : `Automatisches Review: ${ahead} davor`),
     capped: 'Automatisches Review: Tageslimit erreicht, startet morgen',
     waitingSession: 'Automatisches Review: wartet auf seine Sitzung; /review-inbox auto-review-here startet es hier',

@@ -282,6 +282,7 @@ export const ja: Messages = {
     before: '自動レビューをオンにする前の依頼',
     tooBig: '大きすぎるため自動レビューしません',
     settling: minutes => `コミットが落ち着いたら約${minutes}分後に自動レビュー開始`,
+    offHours: time => `自動レビュー: 時間帯の外のため ${time} に開始`,
     queued: ahead => (ahead === 0 ? '自動レビュー: 次の順番' : `自動レビュー: 前に${ahead}件待ち`),
     capped: '自動レビュー: 今日の上限に達したため明日開始',
     waitingSession: '自動レビュー: レビュー用セッションを待っています · ここで実行するには /review-inbox auto-review-here',

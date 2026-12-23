@@ -32,6 +32,7 @@ export function autoLine(state: AutoState | undefined, m: Messages, now: number,
     case 'queued':
       return { text: m.auto.queued(state.ahead), tone: 'subtle' }
     case 'settling':
+      if (state.isOffHours) return { text: m.auto.offHours(new Date(state.startsAt).toTimeString().slice(0, 5)), tone: 'subtle' }
       return { text: m.auto.settling(Math.max(1, Math.ceil((state.startsAt - now) / 60_000))), tone: 'subtle' }
     case 'manual':
       return { text: state.why === 'before' ? m.auto.before : m.auto.tooBig, tone: 'subtle' }

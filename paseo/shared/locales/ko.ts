@@ -282,6 +282,7 @@ export const ko: Messages = {
     before: '자동 리뷰를 켜기 전에 온 요청',
     tooBig: '자동으로 리뷰하기에는 너무 큼',
     settling: minutes => `커밋이 잠잠해지면 약 ${minutes}분 뒤 자동 리뷰 시작`,
+    offHours: time => `자동 리뷰: 정한 시간대가 아니라 ${time}에 시작`,
     queued: ahead => (ahead === 0 ? '자동 리뷰: 다음 차례' : `자동 리뷰: 앞에 ${ahead}건 대기`),
     capped: '자동 리뷰: 오늘 한도에 도달해 내일 시작',
     waitingSession: '자동 리뷰: 리뷰 세션을 기다리는 중 · 여기서 돌리려면 /review-inbox auto-review-here',

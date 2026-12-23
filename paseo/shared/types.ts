@@ -148,7 +148,8 @@ export type PermissionRequest = RunRequest & { key: string; repo: string; number
 // What a card's auto-review line says.
 export type AutoState =
   | { kind: 'manual'; why: 'before' | 'too-big' }
-  | { kind: 'settling'; startsAt: number }
+  // isOffHours: it waits for the auto review hours to open, not for its commits.
+  | { kind: 'settling'; startsAt: number; isOffHours?: true }
   | { kind: 'capped' }
   | { kind: 'queued'; ahead: number }
   | { kind: 'running'; since: number; session?: string }

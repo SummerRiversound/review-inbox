@@ -48,6 +48,8 @@ test("the set tool changes one setting to one of its choices, as the settings sc
   assert.equal(set('daily', 'unlimited').daily, null)
   assert.equal(set('settleMinutes', '0').settleMinutes, 0)
   assert.equal(set('settleMinutes', '120').settleMinutes, 120)
+  assert.equal(set('hours', '22-7').hours, '22-7')
+  assert.equal(set('hours', 'always').hours, 'always')
   assert.equal(set('reviewer', ' claude/claude-opus-5-5 ').reviewer, 'claude/claude-opus-5-5')
   assert.equal(set('reviewer', 'auto').reviewer, 'auto')
   assert.equal(set('severityNames', 'Blocker, Decision needed, Follow-up, nit').severityNames, 'Blocker, Decision needed, Follow-up, nit')
@@ -72,6 +74,7 @@ test('the set tool refuses a setting or a value the list does not have', () => {
   assert.equal(refused('daily', '7'), 'daily takes 3 | 5 | 10 | 20 | unlimited')
   assert.equal(refused('daily', ''), 'daily takes 3 | 5 | 10 | 20 | unlimited')
   assert.equal(refused('settleMinutes', '15'), 'settleMinutes takes 0 | 10 | 30 | 60 | 120')
+  for (const hours of ['', '9', '9-9', '9-24', '9:30-18', '-1-5']) assert.match(refused('hours', hours), /^hours takes always, or /)
   assert.equal(refused('reviewer', 'opus'), 'reviewer takes auto | claude/claude-sonnet-5-5 | claude/claude-opus-5-5')
 })
 
@@ -80,6 +83,11 @@ test('a stored value the settings do not offer reads as its default, so the sett
   assert.deepEqual([read.refreshMinutes, read.maxTurns, read.maxMinutes, read.daily, read.settleMinutes, read.reviewer, read.language], [10, 40, 60, 5, 30, 'auto', 'auto'])
   const kept = inboxSettings.schema.parse({ refreshMinutes: 60, maxTurns: 120, daily: null, settleMinutes: 0, reviewer: 'codex/gpt-5.5', language: 'ko' })
   assert.deepEqual([kept.refreshMinutes, kept.maxTurns, kept.daily, kept.settleMinutes, kept.reviewer, kept.language], [60, 120, null, 0, 'codex/gpt-5.5', 'ko'])
+})
+
+test('stored auto review hours that cannot be read never hold reviews back', () => {
+  const hours = (value: unknown) => inboxSettings.schema.parse({ hours: value }).hours
+  assert.deepEqual([hours(undefined), hours('9-18'), hours('9-9'), hours('25-3'), hours(9)], ['always', '9-18', 'always', 'always', 'always'])
 })
 
 const line = (list: string, field: string) => list.split('\n').find(l => l.startsWith(`- ${field}:`))!

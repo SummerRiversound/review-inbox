@@ -282,6 +282,7 @@ export const zhCN: Messages = {
     before: '在开启自动审查之前提出的请求',
     tooBig: '改动太大，不自动审查',
     settling: minutes => `提交稳定后约 ${minutes} 分钟开始自动审查`,
+    offHours: time => `自动审查：不在设定时段内，${time} 开始`,
     queued: ahead => (ahead === 0 ? '自动审查：下一个' : `自动审查：前面还有 ${ahead} 个`),
     capped: '自动审查：已达今日上限，明天开始',
     waitingSession: '自动审查：等待其会话 · 在此运行请用 /review-inbox auto-review-here',

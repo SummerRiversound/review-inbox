@@ -294,6 +294,8 @@ const en = {
     before: 'Requested before auto review was turned on',
     tooBig: 'Too big to review automatically',
     settling: (minutes: number) => `Auto review starts in about ${minutes} min, once the commits settle`,
+    // The Paseo plugin's own: the drawer has no hours.
+    offHours: (time: string) => `Auto review: outside its hours, starts at ${time}`,
     queued: (ahead: number) => (ahead === 0 ? 'Auto review: next in line' : `Auto review: ${ahead} ahead in line`),
     capped: "Auto review: today's limit reached, it starts tomorrow",
     waitingSession: 'Auto review: waiting for its session; /review-inbox auto-review-here runs it here',

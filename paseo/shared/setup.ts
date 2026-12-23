@@ -1,6 +1,6 @@
 import { AUTO_SETTINGS, type AutoSettingKey } from './autoreview'
 import { AUTO, type ModelChoice } from './models'
-import { type InboxConfig, inboxSettings, skillNames, TIME_CHOICES } from './settings'
+import { type InboxConfig, inboxSettings, isHours, skillNames, TIME_CHOICES } from './settings'
 
 // The drawer's two settings tools, as the person's agents get them in Paseo, and as the setup request names them.
 export const SETTING_TOOLS = { list: 'auto_review_settings', set: 'set_auto_review_setting' } as const
@@ -36,6 +36,11 @@ const FIELDS = {
   },
   daily: drawer('autoReviewDaily'),
   settleMinutes: drawer('autoReviewSettleMinutes'),
+  // The plugin's own: the drawer has no hours.
+  hours: {
+    does: "the hours of the day in which reviews start by themselves, on the clock of the computer Paseo runs on; outside them requests wait, while one already running goes on and one I ask for from a card starts",
+    takes: () => 'always, or a start and an end hour from 0 to 23, such as 9-18, or 22-7 over midnight',
+  },
   skills: { does: 'skills loaded into the reviewer, such as a review playbook', takes: (_, ctx) => `installed skill names, comma-separated${ctx.skills === undefined ? '' : `; installed: ${ctx.skills.join(', ') || 'none'}`}` },
   instructions: drawer('autoReviewInstructions'),
   severityNames: drawer('autoReviewSeverityNames'),
@@ -89,6 +94,7 @@ export function applySetting(values: InboxConfig, setting: string, raw: string, 
   const model = THINKING[field]
   if (model !== undefined && values[model] === AUTO) return { refused: `${field} applies to a chosen model; set ${model} to one first` }
   if (Array.isArray(takes) && !takes.includes(text)) return { refused: `${field} takes ${said(takes)}` }
+  if (field === 'hours' && !isHours(text)) return { refused: `hours takes ${said(takes)}` }
   if (field === 'skills' && ctx.skills !== undefined) {
     const missing = skillNames(text).filter(name => !ctx.skills!.includes(name))
     if (missing.length > 0) return { refused: `not installed: ${missing.join(', ')}; installed: ${ctx.skills.join(', ') || 'none'}` }

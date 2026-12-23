@@ -10,7 +10,8 @@ export const MAX_LINES = 2_000
 export const DAILY_DEFAULT = 5
 
 // `large` and `backlog` let a PR past the size limits, or a request from before auto review was on, start by itself.
-export type AutoSettings = { isOn: boolean; daily: number | undefined; large: boolean; backlog: boolean; settleMs: number }
+// `hours` are the whole hours reviews start by themselves in, on this machine's clock; the drawer has none.
+export type AutoSettings = { isOn: boolean; daily: number | undefined; large: boolean; backlog: boolean; settleMs: number; hours?: { from: number; to: number } | undefined }
 
 // The setting is only where auto review starts: once the switch atop the Review tab is pressed, it alone turns it on and off.
 export const switchedOn = (file: AutoReviewFile, option: boolean) => file.switch?.isOn ?? option
@@ -80,6 +81,18 @@ const settledFrom = (item: InboxItem, firstSeenAt: number) => {
   return Number.isNaN(committed) ? firstSeenAt : committed
 }
 
+// `at` itself while the hours are open, else when they open next; `from` after `to` runs over midnight.
+export function opensAt(at: number, hours: AutoSettings['hours']): number {
+  if (hours === undefined) return at
+  const { from, to } = hours
+  const hour = new Date(at).getHours()
+  if (from < to ? hour >= from && hour < to : hour >= from || hour < to) return at
+  const next = new Date(at)
+  next.setHours(from, 0, 0, 0)
+  if (next.getTime() <= at) next.setDate(next.getDate() + 1)
+  return next.getTime()
+}
+
 // What each card's auto-review line says; a card left out shows none. Costs nothing: no GitHub call, no model call.
 export function autoStates(file: AutoReviewFile, items: InboxItem[], settings: AutoSettings, now: number): Record<string, AutoState> {
   if (!settings.isOn) return {}
@@ -113,10 +126,11 @@ export function autoStates(file: AutoReviewFile, items: InboxItem[], settings: A
       states[key] = { kind: 'manual', why: 'before' }
     } else if (!settings.large && isTooBig(item)) {
       states[key] = { kind: 'manual', why: 'too-big' }
-    } else if (now < settledFrom(item, job.firstSeenAt) + settings.settleMs) {
-      states[key] = { kind: 'settling', startsAt: settledFrom(item, job.firstSeenAt) + settings.settleMs }
     } else {
-      ready.push({ key, item, isManual: false })
+      const settledAt = Math.max(now, settledFrom(item, job.firstSeenAt) + settings.settleMs)
+      const startsAt = opensAt(settledAt, settings.hours)
+      if (startsAt > now) states[key] = { kind: 'settling', startsAt, ...(startsAt > settledAt ? { isOffHours: true as const } : {}) }
+      else ready.push({ key, item, isManual: false })
     }
   }
   const isCapped = settings.daily !== undefined && startedToday(file, now) >= settings.daily
