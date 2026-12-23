@@ -285,6 +285,7 @@ export const es: Messages = {
     before: 'Pedida antes de activar la revisión automática',
     tooBig: 'Demasiado grande para revisarla automáticamente',
     settling: minutes => `La revisión automática empieza en unos ${minutes} min, cuando los commits se calmen`,
+    offHours: time => `Revisión automática: fuera de su horario, empieza a las ${time}`,
     queued: ahead => (ahead === 0 ? 'Revisión automática: la siguiente' : `Revisión automática: ${ahead} por delante`),
     capped: 'Revisión automática: límite de hoy alcanzado, empieza mañana',
     waitingSession: 'Revisión automática: esperando su sesión; /review-inbox auto-review-here la ejecuta aquí',

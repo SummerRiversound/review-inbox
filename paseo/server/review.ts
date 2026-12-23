@@ -65,7 +65,7 @@ import type { Gh } from '../shared/fetch'
 import { type Language, MESSAGES } from '../shared/i18n'
 import { itemKey } from '../shared/inbox'
 import { mappedPath, parseRepoPaths } from '../shared/sessions'
-import { type InboxConfig, skillNames } from '../shared/settings'
+import { type InboxConfig, parseHours, skillNames } from '../shared/settings'
 import type { AutoJob, AutoResult, AutoReviewFile, InboxFile, InboxItem, PostedReview, RunRequest } from '../shared/types'
 import { type Exec, prepareEnv, withFindings } from './env'
 import { answerReads, parseReadRequest, parseRunRequest } from './requests'
@@ -121,7 +121,7 @@ export type ReviewDeps = {
 }
 
 // The mod's auto-review settings from this plugin's.
-export const autoSettings = (config: InboxConfig): AutoSettings => ({ isOn: config.autoReview, daily: config.daily ?? undefined, large: config.large, backlog: config.backlog, settleMs: config.settleMinutes * 60_000 })
+export const autoSettings = (config: InboxConfig): AutoSettings => ({ isOn: config.autoReview, daily: config.daily ?? undefined, large: config.large, backlog: config.backlog, settleMs: config.settleMinutes * 60_000, hours: parseHours(config.hours) })
 
 // A press on a review card: one of the pending review's writes, or `run`, Try again and the start of a card auto review left alone.
 export type CardAction = { key: string; action: AutoAction | 'run'; sha: string }

@@ -16,7 +16,7 @@ import { ageColor, detailsText, hasRequest, isUnchangedRerequest, itemKey, muted
 import { type AgentAt, agentIn, byFolder, isRepoAt, placeFor, shortPath, spaceOf, type Workspace, workspacesOn } from '../shared/link'
 import type { Place } from '../shared/sessions'
 import type { InboxView } from '../shared/rpc'
-import { inboxSettings } from '../shared/settings'
+import { hourLabel, inboxSettings, parseHours } from '../shared/settings'
 import { DISPLAY_PARTS, labelled, parseHidden, plainLine, toggled, type DisplayPart } from '../shared/display'
 import { atLeast, byTurn, checkLine, issueHide, issueHideKey, nextTask, nextText, nextTone, prChips, prHide, prHideKey, REFERENCE_DAYS, reviewerLines, ruleLines, SORTS, sortCards, sortOf, type Task, taskOf, taskPrompts, type Tone as FactTone, type Turn, workWhere } from '../shared/tabs'
 import { snoozeUntil } from '../shared/notes'
@@ -541,6 +541,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
   if (settings.status !== 'ready') return null
   const v = settings.values
   const today = view.autoToday ?? 0
+  const hours = parseHours(v.hours)
   const focus = v.autoReview ? focusLine(view.auto, view.items, m, Date.now(), names) : undefined
   const summary = v.autoReview
     ? [t('status.on'), modelName(v.reviewer), v.daily === null ? t('status.todayAll', { count: today }) : t('status.today', { count: today, limit: v.daily })]
@@ -556,6 +557,7 @@ function AutoBar({ s, c, view, names, openSettings }: { s: Styles; c: PluginThem
   const rows: [string, string][] = [
     [t('settings.reviewer'), modelName(v.reviewer)],
     [t('settings.daily'), v.daily === null ? t('status.noLimit') : String(v.daily)],
+    [t('settings.hours'), hours ? `${hourLabel(hours.from)}–${hourLabel(hours.to)}` : t('settings.hoursAlways')],
     [t('settings.settle'), String(v.settleMinutes)],
     [t('settings.post'), post],
     [t('settings.verify'), v.verify ? t('status.yes') : t('status.no')],

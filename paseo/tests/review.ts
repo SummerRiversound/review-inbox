@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { createAutoReview, type ReviewDeps, type Reviewer } from '../server/review'
-import { autoStates, contentKey, marker, REQUEST_TOOL, reviewerRules, SUBMIT_TOOL } from '../shared/autoreview'
+import { autoStates, contentKey, marker, opensAt, REQUEST_TOOL, reviewerRules, SUBMIT_TOOL, trackHeads } from '../shared/autoreview'
 import type { Gh } from '../shared/fetch'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from '../shared/settings'
 import type { AutoReviewFile, InboxItem } from '../shared/types'
@@ -201,6 +201,60 @@ test('a PR whose last commit is newer than the wait is not reviewed yet', async 
   s.later(20 * 60_000)
   await s.tick()
   assert.equal(runs.length, 1)
+})
+
+// Hours are the machine's own clock, so the tests set theirs from it whatever zone they run in.
+const localHour = (at: number) => new Date(at).getHours()
+const wrap = (hour: number) => (hour + 24) % 24
+
+test('outside the auto review hours no review starts by itself, and the waiting one starts when they open', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  const now = localHour(Date.parse('2026-11-10T09:00:00Z'))
+  const s = setup([item(1)], { hours: `${wrap(now + 2)}-${wrap(now + 4)}` }, gh, reviewer)
+  await s.tick()
+  assert.equal(runs.length, 0)
+  s.later(2 * 60 * 60_000)
+  await s.tick()
+  assert.equal(runs.length, 1)
+})
+
+test('a review I ask for by hand starts outside the auto review hours too', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  const now = localHour(Date.parse('2026-11-10T09:00:00Z'))
+  const asked: AutoReviewFile = { jobs: { 'o/r#1': { headSha: 'head1', firstSeenAt: 0, manual: true } } }
+  const s = setup([item(1)], { hours: `${wrap(now + 2)}-${wrap(now + 4)}` }, gh, reviewer, asked)
+  await s.tick()
+  assert.equal(runs.length, 1)
+})
+
+test('the auto review hours open at their start, close at their end, and may run over midnight', () => {
+  const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).getTime()
+  const day = { from: 9, to: 18 }
+  assert.equal(opensAt(at(10, 8, 59), day), at(10, 9))
+  assert.equal(opensAt(at(10, 9), day), at(10, 9))
+  assert.equal(opensAt(at(10, 17, 59), day), at(10, 17, 59))
+  assert.equal(opensAt(at(10, 18), day), at(11, 9))
+  const night = { from: 22, to: 7 }
+  assert.equal(opensAt(at(10, 23), night), at(10, 23))
+  assert.equal(opensAt(at(11, 6, 59), night), at(11, 6, 59))
+  assert.equal(opensAt(at(11, 7), night), at(11, 22))
+  assert.equal(opensAt(at(10, 3), { from: 9, to: 0 }), at(10, 9))
+  assert.equal(opensAt(at(10, 3), undefined), at(10, 3))
+})
+
+test('a card waiting on the hours says when they open, and one whose commits settle inside them keeps its own wait', () => {
+  const noon = new Date(2026, 10, 10, 12).getTime()
+  const settings = { ...settled, settleMs: 30 * 60_000, hours: { from: 9, to: 18 } }
+  const card = item(1, { headCommittedAt: new Date(noon).toISOString() })
+  const file = trackHeads({ jobs: {} }, [card], noon)
+  const state = (now: number) => autoStates(file, [card], settings, now)['o/r#1']
+  assert.deepEqual(state(noon), { kind: 'settling', startsAt: noon + 30 * 60_000 })
+  const late = item(1, { headCommittedAt: new Date(2026, 10, 10, 17, 45).toISOString() })
+  const opens = new Date(2026, 10, 11, 9).getTime()
+  assert.deepEqual(autoStates(trackHeads({ jobs: {} }, [late], noon), [late], settings, new Date(2026, 10, 10, 17, 50).getTime())['o/r#1'], { kind: 'settling', startsAt: opens, isOffHours: true })
+  assert.deepEqual(state(new Date(2026, 10, 10, 20).getTime()), { kind: 'settling', startsAt: opens, isOffHours: true })
 })
 
 test('a review the daemon left running when it stopped starts again', async () => {
@@ -1060,14 +1114,17 @@ test('a tick while the PR is unchanged leaves the running review alone', async (
   const items = [item(1)]
   let stopped = false
   let finish = () => {}
+  let started = () => {}
+  const begun = new Promise<void>(resolve => (started = resolve))
   const reviewer: Reviewer = run =>
     new Promise(resolve => {
       run.signal.addEventListener('abort', () => (stopped = true))
       finish = () => resolve({ answer: ANSWER })
+      started()
     })
   const s = setup(items, {}, github().gh, reviewer)
   const running = s.tick()
-  await new Promise(r => setTimeout(r, 20))
+  await begun
   await s.tick()
   finish()
   await running

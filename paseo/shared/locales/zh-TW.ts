@@ -282,6 +282,7 @@ export const zhTW: Messages = {
     before: '在開啟自動審查之前提出的請求',
     tooBig: '改動太大，不自動審查',
     settling: minutes => `提交穩定後約 ${minutes} 分鐘開始自動審查`,
+    offHours: time => `自動審查：不在設定時段內，${time} 開始`,
     queued: ahead => (ahead === 0 ? '自動審查：下一個' : `自動審查：前面還有 ${ahead} 個`),
     capped: '自動審查：已達今日上限，明天開始',
     waitingSession: '自動審查：等待其工作階段 · 要在這裡執行請用 /review-inbox auto-review-here',

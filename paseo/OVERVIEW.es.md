@@ -40,7 +40,7 @@ Bandeja de revisiones te permite revisar los pull requests de GitHub junto a tus
 | Ajuste | Valor predeterminado |
 | --- | --- |
 | Ámbito de búsqueda y Alcance de revisión | Vacíos: calificadores de búsqueda de GitHub como `org:my-org`, `-label:wip` |
-| Revisión automática | Desactivada; debajo están Revisiones al día, la espera tras el último commit, el límite de tiempo de una revisión, el modelo del revisor, las skills y tus indicaciones |
+| Revisión automática | Desactivada; debajo están Revisiones al día, el horario, la espera tras el último commit, el límite de tiempo de una revisión, el modelo del revisor, las skills y tus indicaciones |
 | Revisores por enfoque | Desactivados; activados, un PR de más de 50 archivos o 2.000 líneas cambiadas recibe además tres revisores que buscan cada uno un tipo de error (lo que ve el usuario; seguridad y permisos; casos límite y fallos), y una segunda revisión comprueba todos sus hallazgos |
 | En qué se convierte una revisión terminada | Se deja pendiente (Mi revisión pendiente); o se publica como comentario o con su veredicto |
 | Herramientas de una revisión que inicias | Solo lectura; o Todas las herramientas |

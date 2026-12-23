@@ -286,6 +286,7 @@ export const ptBR: Messages = {
     before: 'Pedida antes de ativar a revisão automática',
     tooBig: 'Grande demais para revisar automaticamente',
     settling: minutes => `A revisão automática começa em cerca de ${minutes} min, quando os commits pararem`,
+    offHours: time => `Revisão automática: fora do horário, começa às ${time}`,
     queued: ahead => (ahead === 0 ? 'Revisão automática: a próxima' : `Revisão automática: ${ahead} na frente`),
     capped: 'Revisão automática: limite de hoje atingido, começa amanhã',
     waitingSession: 'Revisão automática: aguardando a sua sessão; /review-inbox auto-review-here roda aqui',

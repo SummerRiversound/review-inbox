@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native'
 import { builtInButtons, crowdedScopes, errorText, mergeById, VARIABLES } from '../shared/actions'
 import type { Language } from '../shared/i18n'
 import { isAuto, type ModelChoice, pickAuto } from '../shared/models'
-import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TIME_CHOICES, TURN_CHOICES } from '../shared/settings'
+import { DAILY_CHOICES, DEFAULT_CONFIG, HOUR_CHOICES, hourLabel, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, parseHours, REFRESH_CHOICES, SETTLE_CHOICES, TIME_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
 import { SEVERITIES } from '../shared/autoreview'
 import { linesAsRules, rulesAsLines } from '../shared/pickers'
@@ -64,6 +64,8 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
   // A choice as the drawer's select shows it: the default marked so.
   const options = <T,>(choices: readonly T[], fallback: T, label: (value: T) => string = String) =>
     choices.map(value => ({ value: String(value), label: value === fallback ? m.auto.byDefault(label(value)) : label(value) }))
+  const hours = parseHours(v.hours)
+  const hourOptions = (other: number) => HOUR_CHOICES.filter(hour => hour !== other).map(hour => ({ value: String(hour), label: hourLabel(hour) }))
   const number = (key: 'refreshMinutes' | 'settleMinutes' | 'maxTurns' | 'maxMinutes') => (value: string) => apply(key)(Number(value))
   const input = (key: TextKey, label: string, hint: string, placeholder?: string) => (
     // From the draft when there is one, so a field Advanced folded away comes back as I left it.
@@ -154,6 +156,14 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
               <SettingsSelect label={t('settings.daily')} value={String(v.daily)}
                 options={options(DAILY_CHOICES, DEFAULT_CONFIG.daily, value => (value === null ? t('status.noLimit') : String(value)))}
                 onValueChange={value => apply('daily')(value === 'null' ? null : Number(value))} />
+              <SettingsSwitch label={t('settings.hours')} hint={t('settings.hoursHint')} value={hours !== undefined} onValueChange={on => apply('hours')(on ? '9-18' : 'always')} />
+              {/* Each list leaves out the other's hour: the same hour twice leaves no time between. */}
+              {hours ? (
+                <>
+                  <SettingsSelect label={t('settings.hoursFrom')} value={String(hours.from)} options={hourOptions(hours.to)} onValueChange={from => apply('hours')(`${from}-${hours.to}`)} />
+                  <SettingsSelect label={t('settings.hoursTo')} value={String(hours.to)} options={hourOptions(hours.from)} onValueChange={to => apply('hours')(`${hours.from}-${to}`)} />
+                </>
+              ) : null}
               <SettingsSelect label={m.auto.settingNames.autoReviewTools} hint={t('settings.toolsHint')} value={v.tools}
                 options={[{ value: 'read', label: t('settings.toolsRead') }, { value: 'all', label: t('settings.toolsAll') }]}
                 onValueChange={value => apply('tools')(value as InboxConfig['tools'])} />

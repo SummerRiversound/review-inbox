@@ -285,6 +285,7 @@ export const fr: Messages = {
     before: "Demandée avant l'activation de la revue automatique",
     tooBig: 'Trop grande pour une revue automatique',
     settling: minutes => `La revue automatique démarre dans environ ${minutes} min, quand les commits se seront calmés`,
+    offHours: time => `Revue automatique : hors de ses horaires, elle démarre à ${time}`,
     queued: ahead => (ahead === 0 ? 'Revue automatique : la prochaine' : `Revue automatique : ${ahead} avant elle`),
     capped: 'Revue automatique : limite du jour atteinte, elle démarre demain',
     waitingSession: 'Revue automatique : en attente de sa session ; /review-inbox auto-review-here la lance ici',
