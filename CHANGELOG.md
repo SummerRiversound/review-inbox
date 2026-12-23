@@ -2,6 +2,14 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.48.0 — 2026-12-24
+
+### Added
+
+- Paseo plugin 0.18.0: Auto review hours, off by default, lets reviews start by themselves only between two hours of the day, on the clock of the computer Paseo runs on. Outside them a request waits and its card says when they open; a review already running goes on, and one you start from a card starts at once.
+- Paseo plugin: Lens reviewers, off by default, gives a pull request over 50 files or 2,000 changed lines three more read-only reviewers, each looking for one kind of mistake: user-facing, security and permissions, and edge cases and failure modes. Duplicate findings are kept once, each finding a lens found names it, and a second check runs over them all. Such a review costs about four to five times the tokens.
+- Paseo plugin: your agents can read and change both through the auto review settings tools, as `hours` and `lenses`.
+
 ## 0.47.2 — 2026-12-22
 
 ### Changed
