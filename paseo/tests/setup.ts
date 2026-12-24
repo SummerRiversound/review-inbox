@@ -49,6 +49,7 @@ test("the set tool changes one setting to one of its choices, as the settings sc
   assert.equal(set('settleMinutes', '0').settleMinutes, 0)
   assert.equal(set('settleMinutes', '120').settleMinutes, 120)
   assert.equal(set('hours', '22-7').hours, '22-7')
+  assert.equal(set('hours', 'mon-fri 09:30-18:00; 0 10 * * sat').hours, 'mon-fri 09:30-18:00; 0 10 * * sat')
   assert.equal(set('hours', 'always').hours, 'always')
   assert.equal(set('reviewer', ' claude/claude-opus-5-5 ').reviewer, 'claude/claude-opus-5-5')
   assert.equal(set('reviewer', 'auto').reviewer, 'auto')
@@ -74,7 +75,7 @@ test('the set tool refuses a setting or a value the list does not have', () => {
   assert.equal(refused('daily', '7'), 'daily takes 3 | 5 | 10 | 20 | unlimited')
   assert.equal(refused('daily', ''), 'daily takes 3 | 5 | 10 | 20 | unlimited')
   assert.equal(refused('settleMinutes', '15'), 'settleMinutes takes 0 | 10 | 30 | 60 | 120')
-  for (const hours of ['', '9', '9-9', '9-24', '9:30-18', '-1-5']) assert.match(refused('hours', hours), /^hours takes always, or /)
+  for (const hours of ['', '9', '9-9', '9-25', '0 9 * *', '-1-5']) assert.match(refused('hours', hours), /^hours takes always, or one or more entries/)
   assert.equal(refused('reviewer', 'opus'), 'reviewer takes auto | claude/claude-sonnet-5-5 | claude/claude-opus-5-5')
 })
 

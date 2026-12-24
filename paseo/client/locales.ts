@@ -1,5 +1,18 @@
 // Words the mod has no use for. Everything else on screen is the mod's own table, in the app's language.
 export const en = {
+  hours: {
+    days: 'Sun Mon Tue Wed Thu Fri Sat',
+    windows: 'Days and times',
+    cron: 'Cron',
+    cronLabel: 'Cron lines',
+    cronHint: 'One a line: minute, hour, date, month, weekday. Set minutes review whatever is waiting at that moment; minutes starting with * keep reviewing through those hours',
+    add: 'Add a time',
+    remove: 'Remove this time',
+    badWindow: 'Pick a day and two different times, such as 09:30 and 18:00',
+    badCron: 'A line cannot be read. Each needs five fields, such as 0 9,14 * * 1-5',
+    openNow: 'Open now',
+    next: 'Next start: {{times}}',
+  },
   check: { title: 'Check', turns: 'Allow reviews more turns, {{to}}?', turnsWhy: '{{count}} reviews stopped at the turn limit of {{from}}', daily: 'Raise reviews a day to {{to}}?', dailyWhy: '{{count}} requests wait because today’s limit is reached', dailyCost: '⚠ Raises daily token use', folders: 'Connect the folders of repositories not found?', foldersWhy: 'Not found: {{names}}', more: '+{{count}}', apply: 'Apply', connect: 'Connect folders', dismiss: 'Dismiss', env: 'Update your folder of {{repo}}?', envBehind: 'Its lockfile is behind the base branch, so reviews with every tool install packages from scratch. On the base branch there, run: {{command}}', envUnsynced: 'Its node_modules does not match its lockfile, so reviews with every tool install packages from scratch. There, run: {{command}}', envAsk: 'Ask Claude', envPrompt: 'Bring my folder of {{repo}} up to date, so reviews can borrow its packages: run `{{command}}` in {{path}}. First look at its branch and uncommitted changes; if there are changes, or the command needs another branch, change nothing and ask me. Tell me how it went.', envAskAll: 'Ask Claude for all {{count}}', envAllPrompt: 'Bring these folders of mine up to date, so reviews can borrow their packages. In each, run its command:\n{{list}}\nFirst look at the branch and uncommitted changes of each; leave alone any that has changes or whose command needs another branch, and ask me about those. Tell me how each went.', envCache: 'uv’s cache lacks packages it uses, so reviews with every tool download them. There, run: {{command}}' },
   refresh: 'Refresh',
   autoRunning: 'auto review running',
@@ -75,7 +88,7 @@ export const en = {
     agentLatest: 'Same as my latest agent',
     daily: 'Reviews a day',
     hours: 'Auto review hours',
-    hoursHint: 'Reviews start by themselves only between these hours, on the clock of the computer Paseo runs on. Outside them requests wait',
+    hoursHint: 'Reviews start by themselves only then, on the clock of the computer Paseo runs on. At other times requests wait',
     hoursFrom: 'From',
     hoursTo: 'Until',
     hoursAlways: 'Any time',
@@ -145,6 +158,19 @@ export const en = {
 }
 
 export const ko: PluginWords = {
+  hours: {
+    days: '일 월 화 수 목 금 토',
+    windows: '요일과 시간',
+    cron: '크론식',
+    cronLabel: '크론식',
+    cronHint: '한 줄에 하나씩 분, 시, 일, 월, 요일 순서로 써요. 분이 숫자면 그 시각까지 기다리던 요청을 모아서 리뷰하고, *로 시작하면 그 시간 동안 계속 리뷰해요',
+    add: '시간 추가',
+    remove: '이 시간 삭제',
+    badWindow: '요일을 하나 이상 고르고, 09:30과 18:00처럼 서로 다른 두 시각을 넣어 주세요',
+    badCron: '읽을 수 없는 줄이 있어요. 0 9,14 * * 1-5처럼 다섯 칸으로 써 주세요',
+    openNow: '지금 시작할 수 있어요',
+    next: '다음 시작: {{times}}',
+  },
   check: { title: '점검', turns: '리뷰 턴 수를 {{to}}까지 늘릴까요?', turnsWhy: '턴 한도 {{from}}에 걸려 멈춘 리뷰 {{count}}건', daily: '하루 리뷰 수를 {{to}}까지 늘릴까요?', dailyWhy: '오늘 한도에 걸려 기다리는 요청 {{count}}건', dailyCost: '⚠ 하루 토큰 사용량이 늘어요', folders: '찾지 못한 저장소 폴더를 연결할까요?', foldersWhy: '찾지 못함: {{names}}', more: '+{{count}}', apply: '적용', connect: '폴더 연결', dismiss: '무시', env: '{{repo}} 폴더를 최신으로 맞출까요?', envBehind: 'lockfile이 기준 브랜치보다 뒤처져 있어, 모든 도구로 하는 리뷰가 패키지를 처음부터 설치해요. 그 폴더의 기준 브랜치에서 실행하세요: {{command}}', envUnsynced: 'node_modules가 lockfile과 맞지 않아, 모든 도구로 하는 리뷰가 패키지를 처음부터 설치해요. 그 폴더에서 실행하세요: {{command}}', envAsk: 'Claude에게 맡기기', envPrompt: '리뷰가 패키지를 빌려 쓸 수 있게 내 {{repo}} 폴더를 최신으로 맞춰 줘. {{path}}에서 `{{command}}`를 실행하면 돼. 먼저 브랜치와 커밋하지 않은 변경을 보고, 변경이 있거나 다른 브랜치에서 실행해야 하면 아무것도 바꾸지 말고 나에게 물어봐. 끝나면 결과를 알려 줘.', envAskAll: '{{count}}개 모두 Claude에게 맡기기', envAllPrompt: '리뷰가 패키지를 빌려 쓸 수 있게 내 폴더들을 최신으로 맞춰 줘. 폴더마다 적힌 명령을 실행하면 돼.\n{{list}}\n먼저 폴더마다 브랜치와 커밋하지 않은 변경을 보고, 변경이 있거나 다른 브랜치에서 실행해야 하는 폴더는 그대로 두고 나에게 물어봐. 끝나면 폴더별 결과를 알려 줘.', envCache: 'uv 캐시에 쓰는 패키지가 없어, 모든 도구로 하는 리뷰가 패키지를 내려받아요. 그 폴더에서 실행하세요: {{command}}' },
   refresh: '새로고침',
   autoRunning: '자동 리뷰 진행 중',
@@ -220,7 +246,7 @@ export const ko: PluginWords = {
     agentLatest: '최근 에이전트와 같게',
     daily: '하루 리뷰 수',
     hours: '자동 리뷰 시간대',
-    hoursHint: '이 시간에만 리뷰가 저절로 시작돼요. Paseo가 도는 컴퓨터의 시계를 따르고, 그 밖의 시간에 온 요청은 기다려요',
+    hoursHint: '이때만 리뷰가 저절로 시작돼요. Paseo가 도는 컴퓨터의 시계를 따르고, 그 밖의 시간에 온 요청은 기다려요',
     hoursFrom: '시작',
     hoursTo: '종료',
     hoursAlways: '항상',
@@ -293,6 +319,19 @@ export type PluginWords = typeof en
 
 // The plugin's own words in the mod's other languages, with the mod's own terms for the same things.
 export const ja: PluginWords = {
+  hours: {
+    days: '日 月 火 水 木 金 土',
+    windows: '曜日と時刻',
+    cron: 'cron 式',
+    cronLabel: 'cron 式',
+    cronHint: '1 行に 1 つ、分・時・日・月・曜日の順に書きます。分が数字ならその時刻に待っている依頼をまとめてレビューし、* で始まればその時間のあいだ続けてレビューします',
+    add: '時間を追加',
+    remove: 'この時間を削除',
+    badWindow: '曜日を 1 つ以上選び、09:30 と 18:00 のように異なる 2 つの時刻を入れてください',
+    badCron: '読めない行があります。0 9,14 * * 1-5 のように 5 つの欄で書いてください',
+    openNow: 'いま開始できます',
+    next: '次の開始: {{times}}',
+  },
   check: { title: '点検', turns: 'レビューのターン数を {{to}} に増やしますか?', turnsWhy: 'ターン上限 {{from}} で止まったレビュー {{count}} 件', daily: '1日のレビュー数を {{to}} に増やしますか?', dailyWhy: '今日の上限で待っているリクエスト {{count}} 件', dailyCost: '⚠ 1日のトークン使用量が増えます', folders: '見つからないリポジトリのフォルダーを接続しますか?', foldersWhy: '見つからない: {{names}}', more: '+{{count}}', apply: '適用', connect: 'フォルダーを接続', dismiss: '無視', env: '{{repo}} のフォルダーを更新しますか?', envBehind: 'lockfile がベースブランチより古いため、すべてのツールを使うレビューがパッケージを一から入れます。そのフォルダーのベースブランチで実行: {{command}}', envUnsynced: 'node_modules が lockfile と一致しないため、すべてのツールを使うレビューがパッケージを一から入れます。そのフォルダーで実行: {{command}}', envAsk: 'Claude に任せる', envPrompt: 'レビューがパッケージを借りられるように、私の {{repo}} フォルダーを最新にして。{{path}} で `{{command}}` を実行して。先にブランチとコミットしていない変更を確かめ、変更があるか別のブランチで実行する必要があれば、何も変えずに私に聞いて。終わったら結果を教えて。', envAskAll: '{{count}} 件すべて Claude に任せる', envAllPrompt: 'レビューがパッケージを借りられるように、私のフォルダーを最新にして。フォルダーごとに書いたコマンドを実行して。\n{{list}}\n先にそれぞれのブランチとコミットしていない変更を確かめ、変更があるか別のブランチで実行する必要があるフォルダーはそのままにして、私に聞いて。終わったらフォルダーごとの結果を教えて。', envCache: 'uv のキャッシュに使うパッケージがないため、すべてのツールを使うレビューがダウンロードします。そのフォルダーで実行: {{command}}' },
   refresh: '更新',
   autoRunning: '自動レビュー実行中',
@@ -354,7 +393,7 @@ export const ja: PluginWords = {
     agentLatest: '最近のエージェントと同じ',
     daily: '1 日のレビュー数',
     hours: '自動レビューの時間帯',
-    hoursHint: 'この時間帯にだけレビューが自動で始まります。Paseo が動くコンピューターの時計に従い、それ以外の時間の依頼は待ちます',
+    hoursHint: 'このときだけレビューが自動で始まります。Paseo が動くコンピューターの時計に従い、それ以外の時間の依頼は待ちます',
     hoursFrom: '開始',
     hoursTo: '終了',
     hoursAlways: 'いつでも',
@@ -424,6 +463,19 @@ export const ja: PluginWords = {
 }
 
 export const zhCN: PluginWords = {
+  hours: {
+    days: '日 一 二 三 四 五 六',
+    windows: '星期和时间',
+    cron: 'cron 表达式',
+    cronLabel: 'cron 表达式',
+    cronHint: '每行一条，依次为分、时、日、月、星期。分钟是数字时，在那一刻集中审查正在等待的请求；以 * 开头时，在那些小时内持续审查',
+    add: '添加时间',
+    remove: '删除此时间',
+    badWindow: '请至少选择一天，并填写两个不同的时间，例如 09:30 和 18:00',
+    badCron: '有一行无法读取。每行需要五个字段，例如 0 9,14 * * 1-5',
+    openNow: '现在可以开始',
+    next: '下次开始：{{times}}',
+  },
   check: { title: '检查', turns: '将审查轮数增加到 {{to}}？', turnsWhy: '{{count}} 个审查因轮数上限 {{from}} 而停止', daily: '将每日审查数提高到 {{to}}？', dailyWhy: '{{count}} 个请求因已达今日上限而等待', dailyCost: '⚠ 会增加每日 token 用量', folders: '连接未找到的仓库文件夹？', foldersWhy: '未找到：{{names}}', more: '+{{count}}', apply: '应用', connect: '连接文件夹', dismiss: '忽略', env: '更新 {{repo}} 的文件夹？', envBehind: '其 lockfile 落后于基础分支，使用全部工具的审查会从头安装依赖包。在该文件夹的基础分支上运行：{{command}}', envUnsynced: '其 node_modules 与 lockfile 不一致，使用全部工具的审查会从头安装依赖包。在该文件夹中运行：{{command}}', envAsk: '交给 Claude', envPrompt: '把我的 {{repo}} 文件夹更新到最新，让审查可以借用其中的依赖包：在 {{path}} 中运行 `{{command}}`。先查看它的分支和未提交的改动；如果有改动，或者命令需要在别的分支上运行，就什么都不要改，先问我。完成后告诉我结果。', envAskAll: '全部 {{count}} 个交给 Claude', envAllPrompt: '把我的这些文件夹更新到最新，让审查可以借用其中的依赖包。在每个文件夹中运行所列的命令：\n{{list}}\n先查看每个文件夹的分支和未提交的改动；有改动，或者命令需要在别的分支上运行的，保持原样并问我。完成后告诉我每个文件夹的结果。', envCache: 'uv 缓存缺少它用到的包，使用全部工具的审查会下载它们。在该文件夹中运行：{{command}}' },
   refresh: '刷新',
   autoRunning: '自动审查进行中',
@@ -485,7 +537,7 @@ export const zhCN: PluginWords = {
     agentLatest: '与最近的智能体相同',
     daily: '每天审查数',
     hours: '自动审查时段',
-    hoursHint: '只在这个时段内自动开始审查，以运行 Paseo 的电脑的时钟为准；其他时间的请求会等待',
+    hoursHint: '只在这些时间自动开始审查，以运行 Paseo 的电脑的时钟为准；其他时间的请求会等待',
     hoursFrom: '开始',
     hoursTo: '结束',
     hoursAlways: '随时',
@@ -555,6 +607,19 @@ export const zhCN: PluginWords = {
 }
 
 export const zhTW: PluginWords = {
+  hours: {
+    days: '日 一 二 三 四 五 六',
+    windows: '星期和時間',
+    cron: 'cron 運算式',
+    cronLabel: 'cron 運算式',
+    cronHint: '每行一條，依序為分、時、日、月、星期。分鐘是數字時，在那一刻集中審查正在等待的請求；以 * 開頭時，在那些小時內持續審查',
+    add: '新增時間',
+    remove: '刪除此時間',
+    badWindow: '請至少選擇一天，並填寫兩個不同的時間，例如 09:30 和 18:00',
+    badCron: '有一行無法讀取。每行需要五個欄位，例如 0 9,14 * * 1-5',
+    openNow: '現在可以開始',
+    next: '下次開始：{{times}}',
+  },
   check: { title: '檢查', turns: '將審查輪數增加到 {{to}}?', turnsWhy: '{{count}} 個審查因輪數上限 {{from}} 而停止', daily: '將每日審查數提高到 {{to}}?', dailyWhy: '{{count}} 個請求因已達今日上限而等待', dailyCost: '⚠ 會增加每日 token 用量', folders: '連接找不到的儲存庫資料夾?', foldersWhy: '找不到: {{names}}', more: '+{{count}}', apply: '套用', connect: '連接資料夾', dismiss: '忽略', env: '更新 {{repo}} 的資料夾?', envBehind: '其 lockfile 落後於基礎分支,使用全部工具的審查會從頭安裝套件。在該資料夾的基礎分支上執行: {{command}}', envUnsynced: '其 node_modules 與 lockfile 不一致,使用全部工具的審查會從頭安裝套件。在該資料夾中執行: {{command}}', envAsk: '交給 Claude', envPrompt: '把我的 {{repo}} 資料夾更新到最新，讓審查可以借用其中的套件：在 {{path}} 中執行 `{{command}}`。先查看它的分支和未提交的變更；如果有變更，或者指令需要在別的分支上執行，就什麼都不要改，先問我。完成後告訴我結果。', envAskAll: '全部 {{count}} 個交給 Claude', envAllPrompt: '把我的這些資料夾更新到最新，讓審查可以借用其中的套件。在每個資料夾中執行所列的指令：\n{{list}}\n先查看每個資料夾的分支和未提交的變更；有變更，或者指令需要在別的分支上執行的，保持原樣並問我。完成後告訴我每個資料夾的結果。', envCache: 'uv 快取缺少它用到的套件,使用全部工具的審查會下載它們。在該資料夾中執行: {{command}}' },
   refresh: '重新整理',
   autoRunning: '自動審查進行中',
@@ -616,7 +681,7 @@ export const zhTW: PluginWords = {
     agentLatest: '與最近的代理相同',
     daily: '每天審查數',
     hours: '自動審查時段',
-    hoursHint: '只在這個時段內自動開始審查，以執行 Paseo 的電腦的時鐘為準；其他時間的請求會等待',
+    hoursHint: '只在這些時間自動開始審查，以執行 Paseo 的電腦的時鐘為準；其他時間的請求會等待',
     hoursFrom: '開始',
     hoursTo: '結束',
     hoursAlways: '隨時',
@@ -686,6 +751,19 @@ export const zhTW: PluginWords = {
 }
 
 export const es: PluginWords = {
+  hours: {
+    days: 'dom lun mar mié jue vie sáb',
+    windows: 'Días y horas',
+    cron: 'Cron',
+    cronLabel: 'Líneas cron',
+    cronHint: 'Una por línea: minuto, hora, día, mes, día de la semana. Con minutos fijos se revisa lo que espera en ese momento; si empiezan por * se sigue revisando durante esas horas',
+    add: 'Añadir un horario',
+    remove: 'Quitar este horario',
+    badWindow: 'Elige al menos un día y dos horas distintas, como 09:30 y 18:00',
+    badCron: 'Hay una línea que no se puede leer. Cada una necesita cinco campos, como 0 9,14 * * 1-5',
+    openNow: 'Abierto ahora',
+    next: 'Próximo inicio: {{times}}',
+  },
   check: { title: 'Revisión', turns: '¿Dar a las revisiones más turnos, {{to}}?', turnsWhy: '{{count}} revisiones se detuvieron en el límite de {{from}} turnos', daily: '¿Subir las revisiones al día a {{to}}?', dailyWhy: '{{count}} solicitudes esperan porque se alcanzó el límite de hoy', dailyCost: '⚠ Aumenta el uso diario de tokens', folders: '¿Conectar las carpetas de los repositorios no encontrados?', foldersWhy: 'No encontrados: {{names}}', more: '+{{count}}', apply: 'Aplicar', connect: 'Conectar carpetas', dismiss: 'Descartar', env: '¿Actualizar tu carpeta de {{repo}}?', envBehind: 'Su lockfile va por detrás de la rama base, así que las revisiones con todas las herramientas instalan los paquetes desde cero. En la rama base de esa carpeta, ejecuta: {{command}}', envUnsynced: 'Su node_modules no coincide con su lockfile, así que las revisiones con todas las herramientas instalan los paquetes desde cero. En esa carpeta, ejecuta: {{command}}', envAsk: 'Pedírselo a Claude', envPrompt: 'Pon al día mi carpeta de {{repo}} para que las revisiones puedan usar sus paquetes: ejecuta `{{command}}` en {{path}}. Mira antes su rama y los cambios sin confirmar; si hay cambios, o el comando necesita otra rama, no cambies nada y pregúntame. Dime cómo ha ido.', envAskAll: 'Pedirle a Claude las {{count}}', envAllPrompt: 'Pon al día estas carpetas mías para que las revisiones puedan usar sus paquetes. En cada una, ejecuta su comando:\n{{list}}\nMira antes la rama y los cambios sin confirmar de cada una; deja como está la que tenga cambios o cuyo comando necesite otra rama, y pregúntame por ella. Dime cómo ha ido cada una.', envCache: 'A la caché de uv le faltan paquetes que usa, así que las revisiones con todas las herramientas los descargan. En esa carpeta, ejecuta: {{command}}' },
   refresh: 'Actualizar',
   autoRunning: 'revisión automática en curso',
@@ -747,7 +825,7 @@ export const es: PluginWords = {
     agentLatest: 'Igual que mi último agente',
     daily: 'Revisiones al día',
     hours: 'Horario de la revisión automática',
-    hoursHint: 'Las revisiones solo empiezan por sí solas en este horario, según el reloj del ordenador donde corre Paseo; fuera de él las solicitudes esperan',
+    hoursHint: 'Las revisiones solo empiezan por sí solas entonces, según el reloj del ordenador donde corre Paseo; en otros momentos las solicitudes esperan',
     hoursFrom: 'Desde',
     hoursTo: 'Hasta',
     hoursAlways: 'A cualquier hora',
@@ -817,6 +895,19 @@ export const es: PluginWords = {
 }
 
 export const ptBR: PluginWords = {
+  hours: {
+    days: 'dom seg ter qua qui sex sáb',
+    windows: 'Dias e horários',
+    cron: 'Cron',
+    cronLabel: 'Linhas cron',
+    cronHint: 'Uma por linha: minuto, hora, dia, mês, dia da semana. Com minutos fixos, revisa o que está esperando naquele momento; começando com *, continua revisando durante essas horas',
+    add: 'Adicionar um horário',
+    remove: 'Remover este horário',
+    badWindow: 'Escolha ao menos um dia e dois horários diferentes, como 09:30 e 18:00',
+    badCron: 'Há uma linha que não pode ser lida. Cada uma precisa de cinco campos, como 0 9,14 * * 1-5',
+    openNow: 'Aberto agora',
+    next: 'Próximo início: {{times}}',
+  },
   check: { title: 'Verificação', turns: 'Dar mais turnos às revisões, {{to}}?', turnsWhy: '{{count}} revisões pararam no limite de {{from}} turnos', daily: 'Aumentar as revisões por dia para {{to}}?', dailyWhy: '{{count}} solicitações aguardam porque o limite de hoje foi atingido', dailyCost: '⚠ Aumenta o uso diário de tokens', folders: 'Conectar as pastas dos repositórios não encontrados?', foldersWhy: 'Não encontrados: {{names}}', more: '+{{count}}', apply: 'Aplicar', connect: 'Conectar pastas', dismiss: 'Dispensar', env: 'Atualizar sua pasta de {{repo}}?', envBehind: 'O lockfile dela está atrás da branch base, então as revisões com todas as ferramentas instalam os pacotes do zero. Na branch base dessa pasta, execute: {{command}}', envUnsynced: 'O node_modules dela não corresponde ao lockfile, então as revisões com todas as ferramentas instalam os pacotes do zero. Nessa pasta, execute: {{command}}', envAsk: 'Pedir ao Claude', envPrompt: 'Atualize minha pasta de {{repo}} para que as revisões possam usar os pacotes dela: execute `{{command}}` em {{path}}. Antes, veja a branch e as mudanças sem commit; se houver mudanças, ou o comando precisar de outra branch, não mude nada e me pergunte. Diga como foi.', envAskAll: 'Pedir todas as {{count}} ao Claude', envAllPrompt: 'Atualize estas minhas pastas para que as revisões possam usar os pacotes delas. Em cada uma, execute o comando dela:\n{{list}}\nAntes, veja a branch e as mudanças sem commit de cada uma; deixe como está a que tiver mudanças ou cujo comando precisar de outra branch, e me pergunte sobre ela. Diga como foi cada uma.', envCache: 'Faltam no cache do uv pacotes que ela usa, então as revisões com todas as ferramentas os baixam. Nessa pasta, execute: {{command}}' },
   refresh: 'Atualizar',
   autoRunning: 'revisão automática em andamento',
@@ -878,7 +969,7 @@ export const ptBR: PluginWords = {
     agentLatest: 'Igual ao meu agente mais recente',
     daily: 'Revisões por dia',
     hours: 'Horário da revisão automática',
-    hoursHint: 'As revisões só começam sozinhas neste horário, pelo relógio do computador onde o Paseo roda; fora dele os pedidos esperam',
+    hoursHint: 'As revisões só começam sozinhas nesses momentos, pelo relógio do computador onde o Paseo roda; fora deles os pedidos esperam',
     hoursFrom: 'Das',
     hoursTo: 'Até',
     hoursAlways: 'A qualquer hora',
@@ -948,6 +1039,19 @@ export const ptBR: PluginWords = {
 }
 
 export const de: PluginWords = {
+  hours: {
+    days: 'So Mo Di Mi Do Fr Sa',
+    windows: 'Tage und Zeiten',
+    cron: 'Cron',
+    cronLabel: 'Cron-Zeilen',
+    cronHint: 'Eine pro Zeile: Minute, Stunde, Tag, Monat, Wochentag. Feste Minuten prüfen, was in diesem Moment wartet; beginnen die Minuten mit *, wird während dieser Stunden laufend geprüft',
+    add: 'Zeit hinzufügen',
+    remove: 'Diese Zeit entfernen',
+    badWindow: 'Wähle mindestens einen Tag und zwei verschiedene Zeiten, etwa 09:30 und 18:00',
+    badCron: 'Eine Zeile ist nicht lesbar. Jede braucht fünf Felder, etwa 0 9,14 * * 1-5',
+    openNow: 'Jetzt offen',
+    next: 'Nächster Start: {{times}}',
+  },
   check: { title: 'Prüfung', turns: 'Reviews mehr Züge erlauben, {{to}}?', turnsWhy: '{{count}} Reviews stoppten am Zuglimit von {{from}}', daily: 'Reviews pro Tag auf {{to}} erhöhen?', dailyWhy: '{{count}} Anfragen warten, weil das heutige Limit erreicht ist', dailyCost: '⚠ Erhöht den täglichen Token-Verbrauch', folders: 'Ordner der nicht gefundenen Repositorys verbinden?', foldersWhy: 'Nicht gefunden: {{names}}', more: '+{{count}}', apply: 'Übernehmen', connect: 'Ordner verbinden', dismiss: 'Ausblenden', env: 'Deinen Ordner von {{repo}} aktualisieren?', envBehind: 'Seine Lockfile liegt hinter dem Basis-Branch, daher installieren Reviews mit allen Werkzeugen die Pakete von Grund auf. Führe dort auf dem Basis-Branch aus: {{command}}', envUnsynced: 'Sein node_modules passt nicht zu seiner Lockfile, daher installieren Reviews mit allen Werkzeugen die Pakete von Grund auf. Führe dort aus: {{command}}', envAsk: 'Claude überlassen', envPrompt: 'Bring meinen Ordner von {{repo}} auf den neuesten Stand, damit Reviews seine Pakete nutzen können: Führe `{{command}}` in {{path}} aus. Sieh dir vorher den Branch und nicht committete Änderungen an; gibt es Änderungen oder braucht der Befehl einen anderen Branch, ändere nichts und frag mich. Sag mir, wie es gelaufen ist.', envAskAll: 'Alle {{count}} Claude überlassen', envAllPrompt: 'Bring diese Ordner von mir auf den neuesten Stand, damit Reviews ihre Pakete nutzen können. Führe in jedem den genannten Befehl aus:\n{{list}}\nSieh dir vorher jeweils den Branch und nicht committete Änderungen an; lass jeden Ordner unverändert, der Änderungen hat oder dessen Befehl einen anderen Branch braucht, und frag mich dazu. Sag mir für jeden, wie es gelaufen ist.', envCache: 'Dem Cache von uv fehlen Pakete, die er nutzt, daher laden Reviews mit allen Werkzeugen sie herunter. Führe dort aus: {{command}}' },
   refresh: 'Aktualisieren',
   autoRunning: 'Auto-Review läuft',
@@ -1009,7 +1113,7 @@ export const de: PluginWords = {
     agentLatest: 'Wie mein letzter Agent',
     daily: 'Reviews pro Tag',
     hours: 'Auto-Review-Zeiten',
-    hoursHint: 'Reviews starten nur in dieser Zeit von selbst, nach der Uhr des Computers, auf dem Paseo läuft; außerhalb warten die Anfragen',
+    hoursHint: 'Reviews starten nur dann von selbst, nach der Uhr des Computers, auf dem Paseo läuft; sonst warten die Anfragen',
     hoursFrom: 'Von',
     hoursTo: 'Bis',
     hoursAlways: 'Jederzeit',
@@ -1079,6 +1183,19 @@ export const de: PluginWords = {
 }
 
 export const fr: PluginWords = {
+  hours: {
+    days: 'dim lun mar mer jeu ven sam',
+    windows: 'Jours et heures',
+    cron: 'Cron',
+    cronLabel: 'Lignes cron',
+    cronHint: 'Une par ligne : minute, heure, jour, mois, jour de la semaine. Des minutes fixes traitent ce qui attend à ce moment ; si elles commencent par *, les revues continuent pendant ces heures',
+    add: 'Ajouter un horaire',
+    remove: 'Supprimer cet horaire',
+    badWindow: 'Choisis au moins un jour et deux heures différentes, comme 09:30 et 18:00',
+    badCron: 'Une ligne est illisible. Chacune demande cinq champs, comme 0 9,14 * * 1-5',
+    openNow: 'Ouvert maintenant',
+    next: 'Prochain départ : {{times}}',
+  },
   check: { title: 'Vérification', turns: 'Donner plus de tours aux revues, {{to}} ?', turnsWhy: '{{count}} revues arrêtées à la limite de {{from}} tours', daily: 'Passer les revues par jour à {{to}} ?', dailyWhy: '{{count}} demandes attendent car la limite du jour est atteinte', dailyCost: '⚠ Augmente la consommation quotidienne de tokens', folders: 'Connecter les dossiers des dépôts introuvables ?', foldersWhy: 'Introuvables : {{names}}', more: '+{{count}}', apply: 'Appliquer', connect: 'Connecter les dossiers', dismiss: 'Ignorer', env: 'Mettre à jour ton dossier de {{repo}} ?', envBehind: 'Son lockfile est en retard sur la branche de base, donc les revues avec tous les outils installent les paquets de zéro. Sur la branche de base de ce dossier, lance : {{command}}', envUnsynced: 'Son node_modules ne correspond pas à son lockfile, donc les revues avec tous les outils installent les paquets de zéro. Dans ce dossier, lance : {{command}}', envAsk: 'Confier à Claude', envPrompt: 'Mets à jour mon dossier de {{repo}} pour que les revues puissent utiliser ses paquets : lance `{{command}}` dans {{path}}. Regarde d’abord sa branche et les changements non commités ; s’il y en a, ou si la commande demande une autre branche, ne change rien et demande-moi. Dis-moi comment ça s’est passé.', envAskAll: 'Confier les {{count}} à Claude', envAllPrompt: 'Mets à jour ces dossiers pour que les revues puissent utiliser leurs paquets. Dans chacun, lance sa commande :\n{{list}}\nRegarde d’abord la branche et les changements non commités de chacun ; laisse tel quel celui qui a des changements ou dont la commande demande une autre branche, et demande-moi. Dis-moi comment ça s’est passé pour chacun.', envCache: 'Il manque au cache de uv des paquets qu’il utilise, donc les revues avec tous les outils les téléchargent. Dans ce dossier, lance : {{command}}' },
   refresh: 'Actualiser',
   autoRunning: 'revue automatique en cours',
@@ -1140,7 +1257,7 @@ export const fr: PluginWords = {
     agentLatest: 'Comme mon dernier agent',
     daily: 'Revues par jour',
     hours: 'Horaires de la revue automatique',
-    hoursHint: 'Les revues ne démarrent d’elles-mêmes que dans ces horaires, à l’heure de l’ordinateur où tourne Paseo ; en dehors, les demandes attendent',
+    hoursHint: 'Les revues ne démarrent d’elles-mêmes qu’à ces moments, à l’heure de l’ordinateur où tourne Paseo ; le reste du temps, les demandes attendent',
     hoursFrom: 'De',
     hoursTo: 'À',
     hoursAlways: 'À toute heure',

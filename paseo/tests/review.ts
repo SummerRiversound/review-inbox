@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { createAutoReview, type ReviewDeps, type Reviewer } from '../server/review'
-import { autoStates, contentKey, marker, opensAt, REQUEST_TOOL, reviewerRules, SUBMIT_TOOL, trackHeads } from '../shared/autoreview'
+import { parseSchedule } from '../shared/schedule'
+import { autoStates, contentKey, marker, REQUEST_TOOL, reviewerRules, SUBMIT_TOOL, trackHeads } from '../shared/autoreview'
 import type { Gh } from '../shared/fetch'
 import { DEFAULT_CONFIG, type InboxConfig, inboxSettings } from '../shared/settings'
 import type { AutoReviewFile, InboxItem } from '../shared/types'
@@ -229,24 +230,9 @@ test('a review I ask for by hand starts outside the auto review hours too', asyn
   assert.equal(runs.length, 1)
 })
 
-test('the auto review hours open at their start, close at their end, and may run over midnight', () => {
-  const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).getTime()
-  const day = { from: 9, to: 18 }
-  assert.equal(opensAt(at(10, 8, 59), day), at(10, 9))
-  assert.equal(opensAt(at(10, 9), day), at(10, 9))
-  assert.equal(opensAt(at(10, 17, 59), day), at(10, 17, 59))
-  assert.equal(opensAt(at(10, 18), day), at(11, 9))
-  const night = { from: 22, to: 7 }
-  assert.equal(opensAt(at(10, 23), night), at(10, 23))
-  assert.equal(opensAt(at(11, 6, 59), night), at(11, 6, 59))
-  assert.equal(opensAt(at(11, 7), night), at(11, 22))
-  assert.equal(opensAt(at(10, 3), { from: 9, to: 0 }), at(10, 9))
-  assert.equal(opensAt(at(10, 3), undefined), at(10, 3))
-})
-
 test('a card waiting on the hours says when they open, and one whose commits settle inside them keeps its own wait', () => {
   const noon = new Date(2026, 10, 10, 12).getTime()
-  const settings = { ...settled, settleMs: 30 * 60_000, hours: { from: 9, to: 18 } }
+  const settings = { ...settled, settleMs: 30 * 60_000, hours: { text: '9-18', entries: parseSchedule('9-18')! } }
   const card = item(1, { headCommittedAt: new Date(noon).toISOString() })
   const file = trackHeads({ jobs: {} }, [card], noon)
   const state = (now: number) => autoStates(file, [card], settings, now)['o/r#1']
@@ -255,6 +241,55 @@ test('a card waiting on the hours says when they open, and one whose commits set
   const opens = new Date(2026, 10, 11, 9).getTime()
   assert.deepEqual(autoStates(trackHeads({ jobs: {} }, [late], noon), [late], settings, new Date(2026, 10, 10, 17, 50).getTime())['o/r#1'], { kind: 'settling', startsAt: opens, isOffHours: true })
   assert.deepEqual(state(new Date(2026, 10, 10, 20).getTime()), { kind: 'settling', startsAt: opens, isOffHours: true })
+})
+
+test('a cron with set minutes reviews what waited for its moment, one after another, and leaves later requests to the next', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  const start = new Date(2026, 10, 10, 8, 0).getTime()
+  const iso = (hour: number, minute = 0) => new Date(2026, 10, 10, hour, minute).toISOString()
+  let now = start
+  const items = [item(1, { requestedAt: iso(7), headCommittedAt: iso(7) }), item(2, { requestedAt: iso(8, 30), headCommittedAt: iso(7) })]
+  const s = setup(items, { hours: '0 9,14 * * *' }, gh, reviewer, undefined, undefined, { now: () => now, loadInbox: async () => ({ items, fetchedAt: now }) })
+  await s.tick()
+  assert.equal(runs.length, 0)
+  now = new Date(2026, 10, 10, 9, 0, 20).getTime()
+  await s.tick()
+  now += 10 * 60_000
+  await s.tick()
+  assert.equal(runs.length, 2)
+  items.push(item(3, { requestedAt: iso(9, 5), headCommittedAt: iso(7) }))
+  await s.tick()
+  assert.equal(runs.length, 2)
+  now = new Date(2026, 10, 10, 14, 1).getTime()
+  await s.tick()
+  assert.equal(runs.length, 3)
+})
+
+test('a cron saved after its moment starts nothing until it comes due again', async () => {
+  const { gh } = github()
+  const { reviewer, runs } = reviewerSaying()
+  let now = new Date(2026, 10, 10, 15).getTime()
+  const items = [item(1, { requestedAt: new Date(2026, 10, 9).toISOString() })]
+  const s = setup(items, { hours: '0 9 * * *' }, gh, reviewer, undefined, undefined, { now: () => now, loadInbox: async () => ({ items, fetchedAt: now }) })
+  await s.tick()
+  now += 60_000
+  await s.tick()
+  assert.equal(runs.length, 0)
+  now = new Date(2026, 10, 11, 9).getTime()
+  await s.tick()
+  assert.equal(runs.length, 1)
+})
+
+test('what the daily limit held back from a cron moment waits for the next one, not for midnight', () => {
+  const day = (d: number, hour: number) => new Date(2026, 10, d, hour).getTime()
+  const card = item(1, { requestedAt: new Date(day(9, 0)).toISOString(), headCommittedAt: new Date(day(9, 0)).toISOString() })
+  const file = { ...trackHeads({ jobs: {} }, [card], day(9, 0)), hours: { text: '0 18 * * *', since: day(9, 0) }, day: new Date(day(10, 18)).toDateString(), started: 5 }
+  const settings = { ...settled, hours: { text: '0 18 * * *', entries: parseSchedule('0 18 * * *')! } }
+  assert.deepEqual(autoStates(file, [card], settings, day(10, 19))['o/r#1'], { kind: 'capped' })
+  assert.deepEqual(autoStates(file, [card], settings, day(11, 1))['o/r#1'], { kind: 'settling', startsAt: day(11, 18), isOffHours: true })
+  // Under the limit, the same moment's reviews go on past midnight.
+  assert.deepEqual(autoStates({ ...file, started: 4 }, [card], settings, day(11, 1))['o/r#1'], { kind: 'queued', ahead: 0 })
 })
 
 test('a review the daemon left running when it stopped starts again', async () => {

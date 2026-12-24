@@ -1,6 +1,7 @@
 import { bandFocus, severityCounts, topFindings, type SeverityNames } from './autoreview'
 import type { Messages } from './i18n'
 import { itemKey } from './inbox'
+import { momentText } from './schedule'
 import type { AutoState, InboxItem } from './types'
 
 export type AutoTone = 'error' | 'warning' | 'success' | 'suggestion' | 'subtle'
@@ -32,7 +33,7 @@ export function autoLine(state: AutoState | undefined, m: Messages, now: number,
     case 'queued':
       return { text: m.auto.queued(state.ahead), tone: 'subtle' }
     case 'settling':
-      if (state.isOffHours) return { text: m.auto.offHours(new Date(state.startsAt).toTimeString().slice(0, 5)), tone: 'subtle' }
+      if (state.isOffHours) return { text: m.auto.offHours(momentText(state.startsAt, now)), tone: 'subtle' }
       return { text: m.auto.settling(Math.max(1, Math.ceil((state.startsAt - now) / 60_000))), tone: 'subtle' }
     case 'manual':
       return { text: state.why === 'before' ? m.auto.before : m.auto.tooBig, tone: 'subtle' }

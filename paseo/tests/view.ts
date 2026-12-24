@@ -92,7 +92,7 @@ test('the auto review line names the PR, how long its review has run and how man
   })
   assert.deepEqual(focusLine({ 'o/r#3': { kind: 'settling', startsAt: now + 90_000 } }, items, m, now, names), { text: 'o/r #3 · Auto review starts in about 2 min, once the commits settle', isRunning: false })
   const opens = new Date(2026, 10, 11, 9).getTime()
-  assert.deepEqual(focusLine({ 'o/r#3': { kind: 'settling', startsAt: opens, isOffHours: true } }, items, m, now, names), { text: 'o/r #3 · Auto review: outside its hours, starts at 09:00', isRunning: false })
+  assert.deepEqual(focusLine({ 'o/r#3': { kind: 'settling', startsAt: opens, isOffHours: true } }, items, m, now, names), { text: 'o/r #3 · Auto review: outside its hours, starts at 11-11 09:00', isRunning: false })
   assert.equal(focusLine({ 'o/r#9': { kind: 'running', since: now } }, items, m, now, names), undefined)
 })
 
