@@ -251,14 +251,15 @@ type BulkAsk = { title: string; cards: InboxItem[]; notes: string[]; addFor: (ca
 // repository (`holds`). While the workspaces' remotes are read (`reading`), no group is called a missing clone and nothing is sent yet.
 type ByRepo = { placeOf: (repo: string) => Place; projects: string[]; home: string; reading: boolean; holds: (repo: string, path: string) => boolean }
 type Sent = { path: string; cards: InboxItem[] }[]
-function BulkConfirm({ s, c, compact, ask, goesTo, model, byRepo, onClose, onFill, onSend, onEach, onCopy }: { s: Styles; c: PluginTheme['colors']; compact: boolean; ask: BulkAsk | undefined; goesTo: GoesTo; model: string; byRepo?: ByRepo; onClose: () => void; onFill: (add: (draft: string) => string) => void; onSend: (groups: Sent, ask: BulkAsk) => void; onEach: (groups: Sent, ask: BulkAsk) => void; onCopy: (text: string, count: number) => void }) {
+function BulkConfirm({ s, c, compact, ask, goesTo, model, folders, desk, onClose, onFill, onSend, onEach, onCopy }: { s: Styles; c: PluginTheme['colors']; compact: boolean; ask: BulkAsk | undefined; goesTo: GoesTo; model: string; folders?: ByRepo; desk: boolean; onClose: () => void; onFill: (add: (draft: string) => string) => void; onSend: (groups: Sent, ask: BulkAsk) => void; onEach: (groups: Sent, ask: BulkAsk) => void; onCopy: (text: string, count: number) => void }) {
   const { m, t } = useMessages()
   const [dropped, setDropped] = useState<string[]>([])
   const [moved, setMoved] = useState<Record<string, string>>({})
   // The group whose folder list is open, by its folder ('' for the one with none).
   const [changing, setChanging] = useState<string>()
-  // One agent per pull request rather than one per repository; each press starts from the latter.
+  // One agent per pull request rather than one per repository, or in a workspace's panel one for all; each press starts from the latter.
   const [each, setEach] = useState(false)
+  const byRepo = desk || each ? folders : undefined
   useEffect(() => (setDropped([]), setMoved({}), setChanging(undefined), setEach(false)), [ask])
   const cards = (ask?.cards ?? []).filter(card => !dropped.includes(itemKey(card)))
   const count = cards.length
@@ -280,11 +281,11 @@ function BulkConfirm({ s, c, compact, ask, goesTo, model, byRepo, onClose, onFil
     <Modal title={ask?.title ?? ''} open={ask !== undefined} onOpenChange={open => (open ? undefined : onClose())}>
       <Modal.Content>
         <Text style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{t(each ? 'bulk.eachLead' : 'bulk.lead', { count: each ? sentCount : count })}</Text>
-        {byRepo && (ask?.cards.length ?? 0) > 1 ? (
+        {folders && (ask?.cards.length ?? 0) > 1 ? (
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 6 }}>
             {[false, true].map(on => (
               <Press key={`${on}`} accessibilityRole="radio" accessibilityState={{ checked: each === on }} onPress={() => (setEach(on), setChanging(undefined))} containerStyle={{ flex: 1 }} style={({ hovered }) => s.segItem(each === on, hovered)}>
-                <Text style={s.segText(each === on)} numberOfLines={1}>{t(on ? 'bulk.perPr' : 'bulk.perRepo')}</Text>
+                <Text style={s.segText(each === on)} numberOfLines={1}>{t(on ? 'bulk.perPr' : desk ? 'bulk.perRepo' : 'bulk.oneAgent')}</Text>
               </Press>
             ))}
           </View>
@@ -1263,7 +1264,12 @@ function Inbox({ theme, layout, state, setState, desk, search: field, openSettin
   const sendEach = (sent: Sent, ask: BulkAsk) => void startEach(sent.flatMap(g => g.cards.map(card => ({ repo: card.repo, number: card.number, title: card.title, folder: g.path, request: (dir: string) => ask.addFor([card], dir)('').trim() }))))
   const copy = (text: string, copied: string) => void copyText(text).then(() => toast.show(copied), error => toast.show(t('bulk.copyFailed', { message: error instanceof Error ? error.message : String(error) })))
   const projects = [...new Set(Object.values(places).map(p => p.main))].sort((a, b) => a.localeCompare(b))
-  const bulkConfirm = <BulkConfirm s={s} c={c} compact={layout.compact} ask={ask} goesTo={focused.goesTo} model={agentModelName} {...(byRepo ? { byRepo: { placeOf, projects, home: view.home, reading: placesQ.isLoading, holds: (repo: string, path: string) => canCheckOut(repo, path, view.folders, places) } } : {})} onClose={() => setAsk(undefined)}
+  // Where a pull request's worktree is made from: this workspace's main checkout when it holds the repository.
+  const clonePlace = (repo: string): Place => {
+    const place = placeOf(repo)
+    return place.kind === 'here' && workspace ? { kind: 'folder', path: places[workspace.directory]?.main ?? workspace.directory } : place
+  }
+  const bulkConfirm = <BulkConfirm s={s} c={c} compact={layout.compact} ask={ask} goesTo={focused.goesTo} model={agentModelName} desk={byRepo} {...(openAgent ? { folders: { placeOf: clonePlace, projects, home: view.home, reading: placesQ.isLoading, holds: (repo: string, path: string) => canCheckOut(repo, path, view.folders, places) } } : {})} onClose={() => setAsk(undefined)}
     onFill={add => (focused.fill(add), setAsk(undefined))} onSend={(sent, ask) => (sendByFolder(sent, ask), setAsk(undefined))} onEach={(sent, ask) => (sendEach(sent, ask), setAsk(undefined))} onCopy={(text, count) => (copy(text, t('bulk.copied', { count })), setAsk(undefined))} />
   const toolbar = (
     <View onLayout={e => { const width = e.nativeEvent.layout.width; setToolbarWidth(w => (w === width ? w : width)) }}
