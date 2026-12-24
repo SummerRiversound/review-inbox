@@ -2,6 +2,7 @@ import { type PluginClientContext, type PluginComposer, type PluginSurfaceProps,
 import { useToast } from '@getpaseo/plugin/client/ui'
 import { createContext, useContext, useMemo } from 'react'
 import { openFolder, shortPath } from '../shared/link'
+import { type EachJob, startEach } from '../shared/each'
 import { launchFor, pickAuto } from '../shared/models'
 import { REVIEWERS } from '../shared/settings'
 import { useModelChoices } from './models'
@@ -45,6 +46,21 @@ export type GoesTo = { kind: 'agent' } | { kind: 'new'; path: string } | { kind:
 // Where a request goes: the focused agent, a named one, or a folder with no agent open, where one is opened for it.
 export type FillTo = { focused: true } | { agentId: string } | { folder: string }
 
+// What a new agent starts on: the model the settings name, else my latest agent's.
+function useLaunch() {
+  const paseo = usePaseo()
+  const settings = useSettings(inboxSettings)
+  const models = useModelChoices()
+  return async () => {
+    const v = settings.status === 'ready' ? settings.values : DEFAULT_CONFIG
+    // Set to follow my latest agent: the one I touched last, the inbox's own background reviewers left out by the list.
+    const latest = v.agentModel ? undefined : (await paseo.agents.list({ sort: [{ key: 'updated_at', direction: 'desc' }], page: { limit: 1 } })).entries[0]?.agent
+    // With no latest agent to follow, auto's pick: a provider default with usage left, Claude first; Sonnet before the models are read.
+    const fallback = (models.data && pickAuto(models.data.choices, models.data.usage, () => true, ['claude']).choice?.value) ?? REVIEWERS.sonnet
+    return launchFor({ model: v.agentModel, thinking: v.agentThinking }, latest, fallback)
+  }
+}
+
 // Opens an agent in `folder` with the model the settings name, shows it, and puts the request into its prompt; the person sends it. Said
 // in a toast either way. Undefined on a surface with no opener, as the settings screen.
 export function useOpenAgent() {
@@ -52,19 +68,13 @@ export function useOpenAgent() {
   const toast = useToast()
   const paseo = usePaseo()
   const opener = useContext(OpenerContext)
-  const settings = useSettings(inboxSettings)
   const home = useInbox().data?.home ?? ''
-  const models = useModelChoices()
+  const launch = useLaunch()
   if (opener === undefined) return undefined
   return async (folder: string, add: (draft: string) => string) => {
     const path = shortPath(folder, home)
     try {
-      const v = settings.status === 'ready' ? settings.values : DEFAULT_CONFIG
-      // Set to follow my latest agent: the one I touched last, the inbox's own background reviewers left out by the list.
-      const latest = v.agentModel ? undefined : (await paseo.agents.list({ sort: [{ key: 'updated_at', direction: 'desc' }], page: { limit: 1 } })).entries[0]?.agent
-      // With no latest agent to follow, auto's pick: a provider default with usage left, Claude first; Sonnet before the models are read.
-      const fallback = (models.data && pickAuto(models.data.choices, models.data.usage, () => true, ['claude']).choice?.value) ?? REVIEWERS.sonnet
-      const agent = await paseo.agents.create({ config: launchFor({ model: v.agentModel, thinking: v.agentThinking }, latest, fallback), cwd: folder })
+      const agent = await paseo.agents.create({ config: await launch(), cwd: folder })
       opener.show(agent.id)
       for (let n = 0; n < TRIES; n++) {
         if (fillComposer(composersOf?.({ agentId: agent.id })[0], add)) return toast.show(t('agentOpened', { path }))
@@ -73,6 +83,27 @@ export function useOpenAgent() {
       toast.show(t('agentNoPrompt', { path }))
     } catch (error) {
       toast.show(t('agentFailed', { path, message: error instanceof Error ? error.message : String(error) }))
+    }
+  }
+}
+
+// Starts an agent for each pull request at once, each in a worktree of its own, and shows the first; how it went is said in a toast.
+export function useStartEach() {
+  const { t } = useMessages()
+  const toast = useToast()
+  const paseo = usePaseo()
+  const opener = useContext(OpenerContext)
+  const launch = useLaunch()
+  return async (jobs: EachJob[]) => {
+    toast.show(t('bulk.starting', { count: jobs.length }))
+    try {
+      const failed = await startEach(paseo, await launch(), jobs, id => opener?.show(id))
+      const started = failed.length < jobs.length ? [t('bulk.started', { count: jobs.length - failed.length })] : []
+      // One toast, as a second would take the first one's place; it stays long enough to read what failed.
+      if (failed.length === 0) toast.show(started.join())
+      else toast.show([...started, t('bulk.notStarted', { list: failed.map(f => `${f.name} (${f.message})`).join(', ') })].join(' · '), { variant: 'error', durationMs: 12_000 })
+    } catch (error) {
+      toast.error(t('bulk.notStarted', { list: error instanceof Error ? error.message : String(error) }))
     }
   }
 }
