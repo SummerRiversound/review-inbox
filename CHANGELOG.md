@@ -2,6 +2,17 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.49.0 — 2026-12-24
+
+### Added
+
+- Paseo plugin 0.19.0: Auto review hours take days and minutes, with as many windows as you need, such as weekdays 09:30 to 18:00 and Saturday 10:00 to 12:00; or cron lines, where set minutes review whatever is waiting at that moment and minutes starting with `*` keep reviewing through those hours. The settings show the next three starts as you type. Hours you set before, such as `9-18`, keep working.
+- Paseo plugin: a repository folder too stale for a review to borrow its packages from can be handed to Claude from the Check section. Ask Claude puts the request into an agent's prompt, and nothing runs until you send it; with two or more such folders, one button puts them all into one request.
+
+### Changed
+
+- Paseo plugin: the `hours` setting your agents read and change takes the same text, such as `mon-fri 09:30-18:00; sat 10:00-12:00` or `0 9,14 * * 1-5`.
+
 ## 0.48.0 — 2026-12-24
 
 ### Added
