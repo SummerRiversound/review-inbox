@@ -9,6 +9,7 @@ import { DAILY_CHOICES, DEFAULT_CONFIG, HOUR_CHOICES, hourLabel, type InboxConfi
 import { SETTING_TOOLS } from '../shared/setup'
 import { SEVERITIES } from '../shared/autoreview'
 import { linesAsRules, rulesAsLines } from '../shared/pickers'
+import { mappedPath, parseRepoPaths } from '../shared/sessions'
 import { onNewLine, OpenerContext, RelayContext, useFill, useOpener } from './fill'
 import { useButtons } from './inbox'
 import { useMessages } from './messages'
@@ -116,10 +117,13 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
     )
   }
   // A suggestion applied sets its setting to the next choice, or opens Repository folders on Not found; dismissed, its key is kept.
-  // A stale folder has nothing to apply here: the command is mine to run in my folder.
+  // A stale folder is not changed from here, as it may hold uncommitted work: Claude is asked to bring it up to date, and I send it.
   const applyCheck = (check: SetupCheck) => {
     if (check.kind === 'folders') return setFoldersOpen(true)
-    if (check.kind === 'env') return
+    if (check.kind === 'env') {
+      const path = mappedPath(check.repo, parseRepoPaths(v.repoPaths), '~') ?? check.repo
+      return fill(d => onNewLine(d, t('check.envPrompt', { repo: check.repo, path, command: check.command })))
+    }
     const dismissedChecks = v.dismissedChecks.filter(id => id !== check.id)
     void state.save(check.kind === 'turns' ? { ...v, maxTurns: check.next, dismissedChecks } : { ...v, daily: check.next, dismissedChecks }, state.revision)
   }
@@ -276,7 +280,7 @@ function Checks({ c, compact, checks, maxTurns, onApply, onDismiss }: {
             <Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 17 }}>{why}</Text>
             {warn ? <Text style={{ color: c.statusWarning, fontSize: 12, lineHeight: 17 }}>{warn}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-              {check.kind === 'env' ? null : button(check.kind === 'folders' ? t('check.connect') : t('check.apply'), true, () => onApply(check))}
+              {button(check.kind === 'env' ? t('check.envAsk') : check.kind === 'folders' ? t('check.connect') : t('check.apply'), true, () => onApply(check))}
               {button(t('check.dismiss'), false, () => onDismiss(check))}
             </View>
           </View>
