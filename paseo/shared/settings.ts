@@ -47,7 +47,7 @@ export const inboxSettings = defineSettings({
     // The reviewer of a review I started from the card for its head: any model that can be held to reading, Codex too, or auto.
     manualReviewer: z.string().regex(/^(auto|[^/]+\/.+)$/).catch(AUTO),
     manualReviewerThinking: z.string().default(''),
-    // The agent opened for a request no open agent can take, as provider/model; auto (or empty) starts it as my latest agent runs.
+    // The agent opened for a request no open agent can take, as provider/model; auto (or empty) starts it on the model of the agent I last wrote to.
     agentModel: z.string().default(AUTO),
     agentThinking: z.string().default(''),
     // Reviews started a day; null has no limit.

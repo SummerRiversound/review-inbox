@@ -62,20 +62,23 @@ export function modelChoices(entries: readonly ProviderEntry[], models: Readonly
 // A stored thinking level the model still offers; empty keeps the model's own default.
 export const resolveThinking = (saved: string, choice: ModelChoice | undefined) => (choice?.thinking.some(t => t.id === saved) ? saved : '')
 
-// An agent as the daemon lists it: enough of it to start another the same way.
-export type AgentModel = { provider: string; model: string | null; thinkingOptionId?: string | null; currentModeId?: string | null }
-export type AgentLaunch = { provider: string; thinkingOptionId?: string; modeId?: string }
+// An agent as the daemon lists it: enough of it to tell when I last wrote to it and to start another on its model.
+export type ListedAgent = { provider: string; model: string | null; thinkingOptionId?: string | null; lastUserMessageAt: string | null; labels: Readonly<Record<string, string>> }
+export type AgentLaunch = { provider: string; thinkingOptionId?: string }
 
-// What a new agent for a request starts on: the model the settings name, else (auto) my latest agent's model, thinking and mode,
-// else `fallback`, auto's pick, when I have no agent yet or the latest one names no model (Paseo starts an agent only on a provider/model).
-export function launchFor(set: { model: string; thinking: string }, latest: AgentModel | undefined, fallback: string): AgentLaunch {
+// Paseo's label on an agent another agent started: its messages are that agent's, not mine.
+const PARENT_LABEL = 'paseo.parent-agent-id'
+const lastWrittenTo = (agents: readonly ListedAgent[]) =>
+  agents.reduce<ListedAgent | undefined>((last, a) => (a.lastUserMessageAt && !a.labels[PARENT_LABEL] && a.lastUserMessageAt > (last?.lastUserMessageAt ?? '') ? a : last), undefined)
+
+// What a new agent for a request starts on: the model the settings name, else (auto) the model and thinking of the agent I last wrote to,
+// else `fallback`, auto's pick, when I have none yet or it names no model (Paseo starts an agent only on a provider/model). Its permission
+// mode is not followed: agents started at once would all run without asking when that one does.
+export async function launchFor(set: { model: string; thinking: string }, listAgents: () => Promise<readonly ListedAgent[]>, fallback: string): Promise<AgentLaunch> {
   if (!isAuto(set.model)) return { provider: set.model, ...(set.thinking ? { thinkingOptionId: set.thinking } : {}) }
+  const latest = lastWrittenTo(await listAgents())
   if (!latest?.model) return { provider: fallback }
-  return {
-    provider: `${latest.provider}/${latest.model}`,
-    ...(latest.thinkingOptionId ? { thinkingOptionId: latest.thinkingOptionId } : {}),
-    ...(latest.currentModeId ? { modeId: latest.currentModeId } : {}),
-  }
+  return { provider: `${latest.provider}/${latest.model}`, ...(latest.thinkingOptionId ? { thinkingOptionId: latest.thinkingOptionId } : {}) }
 }
 
 // A setting's value that leaves the choice to the inbox; an empty one, as older settings stored it, means the same.

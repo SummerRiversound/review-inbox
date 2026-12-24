@@ -46,18 +46,18 @@ export type GoesTo = { kind: 'agent' } | { kind: 'new'; path: string } | { kind:
 // Where a request goes: the focused agent, a named one, or a folder with no agent open, where one is opened for it.
 export type FillTo = { focused: true } | { agentId: string } | { folder: string }
 
-// What a new agent starts on: the model the settings name, else my latest agent's.
+// What a new agent starts on: the model the settings name, else that of the agent I last wrote to.
 function useLaunch() {
   const paseo = usePaseo()
   const settings = useSettings(inboxSettings)
   const models = useModelChoices()
   return async () => {
     const v = settings.status === 'ready' ? settings.values : DEFAULT_CONFIG
-    // Set to follow my latest agent: the one I touched last, the inbox's own background reviewers left out by the list.
-    const latest = v.agentModel ? undefined : (await paseo.agents.list({ sort: [{ key: 'updated_at', direction: 'desc' }], page: { limit: 1 } })).entries[0]?.agent
+    // The inbox's own background reviewers are left out by the list, which has no sort by when I last wrote; 200 is the most it gives.
+    const listAgents = async () => (await paseo.agents.list({ sort: [{ key: 'updated_at', direction: 'desc' }], page: { limit: 200 } })).entries.map(e => e.agent)
     // With no latest agent to follow, auto's pick: a provider default with usage left, Claude first; Sonnet before the models are read.
     const fallback = (models.data && pickAuto(models.data.choices, models.data.usage, () => true, ['claude']).choice?.value) ?? REVIEWERS.sonnet
-    return launchFor({ model: v.agentModel, thinking: v.agentThinking }, latest, fallback)
+    return launchFor({ model: v.agentModel, thinking: v.agentThinking }, listAgents, fallback)
   }
 }
 

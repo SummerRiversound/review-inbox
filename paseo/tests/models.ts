@@ -44,14 +44,28 @@ test('auto review runs on Claude and on Codex or a provider that extends it, and
   assert.deepEqual(modelChoices(entries, models).map(c => [c.value, c.lockable]), [['claude/claude-opus-5-5', true], ['claude/claude-sonnet-5-5', true], ['codex/gpt-5.5', true]])
 })
 
-test('a new agent for a request starts on the model set, else as my latest agent runs, else on the reviewer model', () => {
-  const latest = { provider: 'codex', model: 'gpt-5.5', thinkingOptionId: 'high', currentModeId: 'auto' }
-  assert.deepEqual(launchFor({ model: 'claude/claude-opus-5-5', thinking: 'low' }, latest, 'claude/claude-sonnet-5-5'), { provider: 'claude/claude-opus-5-5', thinkingOptionId: 'low' })
-  assert.deepEqual(launchFor({ model: '', thinking: '' }, latest, 'claude/claude-sonnet-5-5'), { provider: 'codex/gpt-5.5', thinkingOptionId: 'high', modeId: 'auto' })
-  // Paseo refuses a provider with no model, so a latest agent that names none falls back to the reviewer's.
-  assert.deepEqual(launchFor({ model: '', thinking: '' }, { provider: 'claude', model: null }, 'claude/claude-sonnet-5-5'), { provider: 'claude/claude-sonnet-5-5' })
-  assert.deepEqual(launchFor({ model: '', thinking: '' }, undefined, 'claude/claude-sonnet-5-5'), { provider: 'claude/claude-sonnet-5-5' })
-  assert.deepEqual(launchFor({ model: 'auto', thinking: 'low' }, latest, 'claude/claude-sonnet-5-5'), { provider: 'codex/gpt-5.5', thinkingOptionId: 'high', modeId: 'auto' })
+const sonnet = 'claude/claude-sonnet-5-5'
+const agent = (model: string | null, lastUserMessageAt: string | null, more = {}) => ({ provider: 'codex', model, thinkingOptionId: 'high', currentModeId: 'full-access', lastUserMessageAt, labels: {}, ...more })
+
+test('a new agent starts on the model set, without reading my agents', async () => {
+  const unread = () => Promise.reject(new Error('read'))
+  assert.deepEqual(await launchFor({ model: 'claude/claude-opus-5-5', thinking: 'low' }, unread, sonnet), { provider: 'claude/claude-opus-5-5', thinkingOptionId: 'low' })
+})
+
+test('on auto, a new agent takes the model and thinking of the agent I last wrote to, and never its permission mode', async () => {
+  // As the daemon lists them, the last updated first: one still working on an old request comes before the one I just wrote to.
+  const mine = async () => [agent('old', '2026-12-22T08:15:22.010Z'), agent('gpt-5.5', '2026-12-24T04:45:54.925Z'), agent('unwritten', null)]
+  for (const model of ['auto', '']) assert.deepEqual(await launchFor({ model, thinking: 'low' }, mine, sonnet), { provider: 'codex/gpt-5.5', thinkingOptionId: 'high' })
+})
+
+test('on auto, an agent another agent started is not one I wrote to', async () => {
+  const worker = agent('worker', '2026-12-24T05:00:00.000Z', { labels: { 'paseo.parent-agent-id': 'a1' } })
+  assert.deepEqual(await launchFor({ model: 'auto', thinking: '' }, async () => [worker, agent('gpt-5.5', '2026-12-24T04:00:00.000Z')], sonnet), { provider: 'codex/gpt-5.5', thinkingOptionId: 'high' })
+})
+
+test('on auto, with no agent of mine or one that names no model, a new agent starts on the fallback', async () => {
+  // Paseo refuses a provider with no model.
+  for (const agents of [[], [agent(null, '2026-12-24T04:00:00.000Z')]]) assert.deepEqual(await launchFor({ model: 'auto', thinking: '' }, async () => agents, sonnet), { provider: sonnet })
 })
 
 const claudeOnly = (c: { provider: string }) => isClaude(c.provider)
