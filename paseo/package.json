@@ -1,6 +1,6 @@
 {
   "name": "paseo-review-inbox",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Review GitHub pull requests beside your agents: Claude can review each one for you as your pending review and summarizes it, with your own pull requests and issues in the same panel.",
   "repository": {
     "type": "git",

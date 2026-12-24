@@ -78,6 +78,14 @@ export function placeFor(repo: string, folders: Record<string, string | null>, h
   return main === undefined ? { kind: 'unknown' } : { kind: 'folder', path: main }
 }
 
+// Whether a pull request of `repo` can be checked out from `path`, a clone: the folder repoPaths names for it, or a main checkout whose git
+// remotes name it. In any other repository its number is another pull request.
+export function canCheckOut(repo: string, path: string, folders: Record<string, string | null>, places: Places): boolean {
+  const same = (other: string) => trimmed(other) === trimmed(path)
+  const folder = folders[repo]
+  return (typeof folder === 'string' && same(folder)) || Object.values(places).some(p => same(p.main) && p.repos.some(r => r.toLowerCase() === repo.toLowerCase()))
+}
+
 // Requests sent from the inbox's screen, by the folder each repository is worked in (`placeOf`, as placeFor reads it), in the order
 // first met; requests with no folder of their own (no local clone, or this workspace, which the screen has not) go last, with no path.
 export function byFolder<T extends { repo: string }>(cards: readonly T[], placeOf: (repo: string) => Place): { path?: string; cards: T[] }[] {
