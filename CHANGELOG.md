@@ -2,6 +2,13 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.50.2 — 2026-12-24
+
+### Fixed
+
+- Paseo plugin 0.20.3: with Model for new agents on Auto, a new agent now starts on the model and thinking level of the agent you last wrote to. Until now it always started on a provider's default model. Agents started by another agent do not count.
+- Paseo plugin: on Auto, a new agent starts in Paseo's default permission mode, so agents started one per pull request do not all skip approvals because your latest agent does.
+
 ## 0.50.1 — 2026-12-24
 
 ### Fixed
