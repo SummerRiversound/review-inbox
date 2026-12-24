@@ -87,17 +87,17 @@ export function useOpenAgent() {
   }
 }
 
-// Starts an agent for each pull request at once, each in a worktree of its own, and shows the first; how it went is said in a toast.
+// Starts an agent for each pull request at once, each in a worktree of its own; how it went is said in a toast, and the inbox stays
+// on screen.
 export function useStartEach() {
   const { t } = useMessages()
   const toast = useToast()
   const paseo = usePaseo()
-  const opener = useContext(OpenerContext)
   const launch = useLaunch()
   return async (jobs: EachJob[]) => {
     toast.show(t('bulk.starting', { count: jobs.length }))
     try {
-      const failed = await startEach(paseo, await launch(), jobs, id => opener?.show(id))
+      const failed = await startEach(paseo, await launch(), jobs)
       const started = failed.length < jobs.length ? [t('bulk.started', { count: jobs.length - failed.length })] : []
       // One toast, as a second would take the first one's place; it stays long enough to read what failed.
       if (failed.length === 0) toast.show(started.join())

@@ -23,7 +23,6 @@ function fakePaseo({ noFolder = [] as number[], noAgent = [] as number[] } = {})
             create: async options => {
               if (noAgent.includes(n)) throw new Error(`Provider is not configured ${'x'.repeat(200)}`)
               agents.push({ ...options, workspace: title, source })
-              return { id: `agent-${n}` }
             },
           },
           archive: async () => log.push(`archived ${n}`),
@@ -37,8 +36,7 @@ const config = { provider: 'claude/sonnet' }
 
 test('each pull request gets an agent of its own, started on its request in a new worktree with that pull request checked out', async () => {
   const { paseo, agents } = fakePaseo()
-  const shown: string[] = []
-  const failed = await startEach(paseo, config, [job('acme/web', 1), job('acme/web', 2), job('acme/api', 7)], id => shown.push(id))
+  const failed = await startEach(paseo, config, [job('acme/web', 1), job('acme/web', 2), job('acme/api', 7)])
   assert.deepEqual(failed, [])
   assert.deepEqual(agents.map(a => [a.title, a.workspace, a.prompt]), [
     ['web#1 Change 1', 'web#1 Change 1', 'Review acme/web#1 in /wt/1'],
@@ -47,20 +45,17 @@ test('each pull request gets an agent of its own, started on its request in a ne
   ])
   assert.deepEqual(agents[2]!.source, { kind: 'worktree', cwd: '/x/api', action: 'checkout', checkoutSource: { kind: 'change_request', number: 7 } })
   assert.deepEqual(agents[2]!.config, config)
-  // Only the first is brought to the screen.
-  assert.deepEqual(shown, ['agent-1'])
 })
 
 test('the worktrees are made one after another, as two made at once in one repository can take the same branch name', async () => {
   const { paseo, log } = fakePaseo()
-  await startEach(paseo, config, [job('acme/web', 1), job('acme/web', 2)], () => undefined)
+  await startEach(paseo, config, [job('acme/web', 1), job('acme/web', 2)])
   assert.deepEqual(log, ['folder 1', 'folder 1 ready', 'folder 2', 'folder 2 ready'])
 })
 
 test('one that cannot open does not stop the others, is named with the first line of why, and leaves no empty worktree behind', async () => {
   const { paseo, log, agents } = fakePaseo({ noFolder: [1], noAgent: [2] })
-  const shown: string[] = []
-  const failed = await startEach(paseo, config, [job('acme/web', 1), job('acme/web', 2), job('acme/web', 3)], id => shown.push(id))
+  const failed = await startEach(paseo, config, [job('acme/web', 1), job('acme/web', 2), job('acme/web', 3)])
   assert.deepEqual(failed[0], { name: 'web#1', message: 'Pull request not found' })
   // A long line is cut, as it goes in a toast.
   assert.equal(failed[1]!.name, 'web#2')
@@ -68,12 +63,11 @@ test('one that cannot open does not stop the others, is named with the first lin
   assert.equal(failed[1]!.message.length, 101)
   assert.deepEqual(agents.map(a => a.title), ['web#3 Change 3'])
   assert.deepEqual(log.filter(line => line.startsWith('archived')), ['archived 2'])
-  assert.deepEqual(shown, ['agent-3'])
 })
 
 test('a title over the 200 characters Paseo takes is cut', async () => {
   const { paseo, agents } = fakePaseo()
-  await startEach(paseo, config, [job('acme/web', 1, 'x'.repeat(256))], () => undefined)
+  await startEach(paseo, config, [job('acme/web', 1, 'x'.repeat(256))])
   assert.equal((agents[0]!.title as string).length, 200)
 })
 
