@@ -24,6 +24,7 @@ import {
   jsonLines,
   LENSES,
   lensPrompt,
+  NO_RUN,
   lockMs,
   lockArgs,
   lockPath,
@@ -479,23 +480,29 @@ export function createAutoReview(deps: ReviewDeps) {
         const path = mappedPath(repo, parseRepoPaths(config.repoPaths), homedir())
         return path !== undefined && existsSync(path) ? path : undefined
       }
+      // Only a reviewer held to reading asks to run, and only before I decided on a request.
+      const mayAskRun = config.tools === 'read' && decided === undefined
       const reads = (stop: AbortSignal, by = '') => {
         let rounds = 0
+        let isToldNoRun = false
         return async (text: string) => {
+          // A lens, or a reviewer I refused, is told once that nothing runs; one that asks again fails as an answer that cannot be read.
+          if ((by || !mayAskRun) && !stop.aborted && !isToldNoRun && parseRunRequest(text)) {
+            isToldNoRun = true
+            return NO_RUN
+          }
           const items = stop.aborted ? undefined : parseReadRequest(text)
           return items && answerReads({ gh: deps.gh, git: deps.git, env, folder, folderOf }, items, ++rounds, by)
         }
       }
       const followUp = reads(signal)
-      // Only a reviewer held to reading asks to run, and only before I decided on a request.
-      const mayAskRun = config.tools === 'read' && decided === undefined
       // A lens reviewer reads only, as a review that starts by itself does, whatever this run's tools, and never asks to run.
       type LensRun = { signal: AbortSignal; by: string }
       const ask = async (prompt: string, title: string, lens?: LensRun): Promise<AutoResult | { run: RunRequest }> => {
         const tools = lens ? 'read' : config.tools
         const out = await deps.reviewer({
           folder,
-          system: reviewerRules(rulesFor(provider, tools)),
+          system: reviewerRules(rulesFor(provider, tools), mayAskRun && !lens),
           prompt: [runFolderFirst(folder, tools), prompt, skills].filter(Boolean).join('\n'),
           title,
           provider,

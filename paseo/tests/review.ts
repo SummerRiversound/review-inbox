@@ -427,6 +427,32 @@ test('a lens that fails or stops leaves the draft and the other lenses standing'
   assert.equal(created.length, 1)
 })
 
+test('a lens is not invited to run code, and one that asks anyway is told to finish from what it read, so its findings are kept', async () => {
+  const asks = JSON.stringify({ request: 'run', what: 'npm test', why: 'It changes behaviour', notes: 'An empty list throws' })
+  for (const provider of ['claude/claude-opus-5-5', 'codex/gpt-5']) {
+    const told: (string | undefined)[] = []
+    const systems: Record<string, string> = {}
+    const plain = lensReviewer(said([]))
+    const reviewer: Reviewer = async run => {
+      const lens = lensOf(run.prompt)
+      systems[lens ?? 'draft'] ??= run.system
+      if (lens !== 'edge-cases') return plain.reviewer(run)
+      told.push(await run.followUp(asks))
+      // One that keeps asking is not answered for ever.
+      told.push(await run.followUp(asks))
+      return said([{ severity: 'minor', path: 'b.ts', line: 9, body: 'An empty list throws' }])
+    }
+    const s = setup([large(1)], { lenses: true, reviewer: provider }, github().gh, reviewer)
+    await s.tick()
+    assert.match(told[0]!, /Nothing can be run in this review/)
+    assert.equal(told[1], undefined)
+    assert.deepEqual(s.auto().jobs['o/r#1']!.result!.findings.map(f => f.path), ['b.ts'])
+    assert.match(systems.draft!, /Ask to run instead of finishing/)
+    assert.doesNotMatch(systems.security!, /Ask to run/)
+    assert.match(systems.security!, /ask for it instead of guessing/)
+  }
+})
+
 test('with the second reviewer off, a check run only for the lenses that fails keeps the draft; with it on, the run fails as before', async () => {
   for (const check of [{ error: 'the reviewer ran out of turns', outOfTurns: true }, { error: 'boom' }, { answer: 'not a review' }]) {
     const { gh, created } = github()

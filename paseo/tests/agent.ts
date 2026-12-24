@@ -40,23 +40,31 @@ function fakePaseo(turn: (cwd: string, n: number, workspaceId: string) => Promis
       id,
       projectId: project.projectId,
       agents: { create: (options: Omit<(typeof created)[number], 'cwd'>) => createAgent({ ...options, cwd: source.path }, id) },
-      archive: async () => (open.delete(id), archived.push(source.path), { error: null }),
+      // As Paseo does from 0.22: refused, without an error thrown, while an agent there still works.
+      archive: async () => (working.has(id) ? { archivedAt: null, error: '1 agent is still running and will be stopped.' } : (open.delete(id), archived.push(source.path), { archivedAt: 'now', error: null })),
     }
   }
+  // The workspaces whose agent is on a turn.
+  const working = new Set<string>()
   const createAgent = async (options: (typeof created)[number], workspaceId: string) => {
     created.push(options)
+    working.add(workspaceId)
     return {
+      archive: async () => (working.delete(workspaceId), { archivedAt: 'now' }),
       get pendingPermissions() {
         return pending
       },
       waitForFinish: async () => {
         if (pending.length > 0) return { status: 'permission', error: null, lastMessage: null, final: null }
         await turn(options.cwd, 0, workspaceId)
+        working.delete(workspaceId)
         return { status: 'idle', error: null, lastMessage: messages[0] ?? 'Done.', final: null }
       },
       run: async (text: string) => {
         sent.push(text)
+        working.add(workspaceId)
         await turn(options.cwd, sent.length, workspaceId)
+        working.delete(workspaceId)
         return { status: 'idle', error: null, lastMessage: messages[sent.length] ?? 'Done.', final: null }
       },
       respondToPermission: async ({ requestId, response }: { requestId: string; response: { behavior: string } }) => {
@@ -227,11 +235,12 @@ test('every review runs in one project, rooted at the folder that holds the run 
   assert.equal(refused.open.size, 0)
 })
 
-test('a review stopped while its agent reads archives its workspace at once and gives no answer; one stopped before it starts opens no agent', async () => {
+test('a review stopped while its agent reads stops the agent, archives its workspace at once and gives no answer; one stopped before it starts opens no agent', async () => {
   const stop = new AbortController()
-  const { paseo, archived } = fakePaseo(() => (stop.abort(), new Promise<void>(() => undefined)))
+  const { paseo, archived, open } = fakePaseo(() => (stop.abort(), new Promise<void>(() => undefined)))
   assert.deepEqual(await paseoReviewer(paseo)({ ...RUN, signal: stop.signal, check: () => undefined }), { error: 'the review was stopped' })
   assert.equal(archived.at(-1), RUN.folder)
+  assert.equal(open.size, 0)
   assert.deepEqual(reviewTools(RUN.folder), [])
 
   const later = fakePaseo(() => undefined)
