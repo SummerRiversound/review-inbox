@@ -65,7 +65,8 @@ import type { Gh } from '../shared/fetch'
 import { type Language, MESSAGES } from '../shared/i18n'
 import { itemKey } from '../shared/inbox'
 import { mappedPath, parseRepoPaths } from '../shared/sessions'
-import { type InboxConfig, parseHours, skillNames } from '../shared/settings'
+import { parseSchedule } from '../shared/schedule'
+import { type InboxConfig, skillNames } from '../shared/settings'
 import type { AutoJob, AutoResult, AutoReviewFile, InboxFile, InboxItem, PostedReview, RunRequest } from '../shared/types'
 import { type Exec, prepareEnv, withFindings } from './env'
 import { answerReads, parseReadRequest, parseRunRequest } from './requests'
@@ -121,7 +122,7 @@ export type ReviewDeps = {
 }
 
 // The mod's auto-review settings from this plugin's.
-export const autoSettings = (config: InboxConfig): AutoSettings => ({ isOn: config.autoReview, daily: config.daily ?? undefined, large: config.large, backlog: config.backlog, settleMs: config.settleMinutes * 60_000, hours: parseHours(config.hours) })
+export const autoSettings = (config: InboxConfig): AutoSettings => ({ isOn: config.autoReview, daily: config.daily ?? undefined, large: config.large, backlog: config.backlog, settleMs: config.settleMinutes * 60_000, hours: { text: config.hours, entries: parseSchedule(config.hours) ?? [] } })
 
 // A press on a review card: one of the pending review's writes, or `run`, Try again and the start of a card auto review left alone.
 export type CardAction = { key: string; action: AutoAction | 'run'; sha: string }
@@ -613,6 +614,7 @@ export function createAutoReview(deps: ReviewDeps) {
       for (const [key, job] of Object.entries(file.jobs)) named.add(runName(key, job.headSha))
       left.push(...droppedRuns(read, file))
       file.enabledAt ??= now
+      if (file.hours?.text !== config.hours) file.hours = { text: config.hours, since: now }
       // A run the daemon left when it stopped goes back to the front of the queue, not counted as an attempt; what it held is taken off below.
       for (const [key, job] of Object.entries(file.jobs))
         if (job.status === 'running') {

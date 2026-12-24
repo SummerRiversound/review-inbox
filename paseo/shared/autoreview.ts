@@ -1,5 +1,6 @@
 import type { AutoJob, AutoResult, AutoReviewFile, AutoState, Finding, InboxItem, RepoPaths, RunRequest, Severity, Verdict } from './types'
 import { itemKey } from './inbox'
+import { type Entry, isOpen, lastDue, opensAt } from './schedule'
 import { AUTO_MARK } from './style'
 
 // Authors often push again right after asking; a head this still is the one worth a review, unless autoReviewSettleMinutes says otherwise.
@@ -10,8 +11,8 @@ export const MAX_LINES = 2_000
 export const DAILY_DEFAULT = 5
 
 // `large` and `backlog` let a PR past the size limits, or a request from before auto review was on, start by itself.
-// `hours` are the whole hours reviews start by themselves in, on this machine's clock; the drawer has none.
-export type AutoSettings = { isOn: boolean; daily: number | undefined; large: boolean; backlog: boolean; settleMs: number; hours?: { from: number; to: number } | undefined }
+// `hours` is when reviews start by themselves, as set and as read; the drawer has none.
+export type AutoSettings = { isOn: boolean; daily: number | undefined; large: boolean; backlog: boolean; settleMs: number; hours?: { text: string; entries: Entry[] } }
 
 // The setting is only where auto review starts: once the switch atop the Review tab is pressed, it alone turns it on and off.
 export const switchedOn = (file: AutoReviewFile, option: boolean) => file.switch?.isOn ?? option
@@ -81,16 +82,13 @@ const settledFrom = (item: InboxItem, firstSeenAt: number) => {
   return Number.isNaN(committed) ? firstSeenAt : committed
 }
 
-// `at` itself while the hours are open, else when they open next; `from` after `to` runs over midnight.
-export function opensAt(at: number, hours: AutoSettings['hours']): number {
-  if (hours === undefined) return at
-  const { from, to } = hours
-  const hour = new Date(at).getHours()
-  if (from < to ? hour >= from && hour < to : hour >= from || hour < to) return at
-  const next = new Date(at)
-  next.setHours(from, 0, 0, 0)
-  if (next.getTime() <= at) next.setDate(next.getDate() + 1)
-  return next.getTime()
+// The cron moment whose waiting requests are still being reviewed, one after another: the last one since the hours were set and auto review
+// was turned on. One whose day used up the daily limit is over, so what it left waits for the next moment, not for midnight.
+function dueNow(file: AutoReviewFile, settings: AutoSettings, now: number): number | undefined {
+  if (settings.hours === undefined || file.hours?.text !== settings.hours.text) return undefined
+  const due = lastDue(settings.hours.entries, now, Math.max(file.hours.since, file.enabledAt ?? 0))
+  const isSpent = due !== undefined && settings.daily !== undefined && startedToday(file, due) >= settings.daily
+  return isSpent && new Date(due).toDateString() !== new Date(now).toDateString() ? undefined : due
 }
 
 // What each card's auto-review line says; a card left out shows none. Costs nothing: no GitHub call, no model call.
@@ -98,6 +96,8 @@ export function autoStates(file: AutoReviewFile, items: InboxItem[], settings: A
   if (!settings.isOn) return {}
   const states: Record<string, AutoState> = {}
   const ready: { key: string; item: InboxItem; isManual: boolean }[] = []
+  const entries = settings.hours?.entries ?? []
+  const due = isOpen(entries, now) ? undefined : dueNow(file, settings, now)
   for (const item of items.filter(isCandidate)) {
     const key = itemKey(item)
     const job = file.jobs[key]
@@ -127,9 +127,11 @@ export function autoStates(file: AutoReviewFile, items: InboxItem[], settings: A
     } else if (!settings.large && isTooBig(item)) {
       states[key] = { kind: 'manual', why: 'too-big' }
     } else {
-      const settledAt = Math.max(now, settledFrom(item, job.firstSeenAt) + settings.settleMs)
-      const startsAt = opensAt(settledAt, settings.hours)
-      if (startsAt > now) states[key] = { kind: 'settling', startsAt, ...(startsAt > settledAt ? { isOffHours: true as const } : {}) }
+      const settledAt = settledFrom(item, job.firstSeenAt) + settings.settleMs
+      const isDue = due !== undefined && Math.max(settledAt, Date.parse(item.requestedAt) || 0) <= due
+      const readyAt = Math.max(now, settledAt)
+      const startsAt = isDue ? now : opensAt(readyAt, entries)
+      if (startsAt > now) states[key] = { kind: 'settling', startsAt, ...(startsAt > readyAt ? { isOffHours: true as const } : {}) }
       else ready.push({ key, item, isManual: false })
     }
   }

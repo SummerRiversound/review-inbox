@@ -124,6 +124,8 @@ export type AutoReviewFile = {
   // Reviews started on `day` (a local date), for the daily limit.
   day?: string
   started?: number
+  // Paseo plugin only: the auto review hours in use and when they were set, so a cron that came due before that starts nothing.
+  hours?: { text: string; since: number }
   jobs: Record<string, AutoJob>
   posted?: PostedReview[]
   // Paseo plugin only: when it first started with Auto review done; reviews posted before were never in a group to check.
@@ -138,7 +140,7 @@ export type RunRequest = { what: string; why: string; notes?: string }
 // What a card's auto-review line says.
 export type AutoState =
   | { kind: 'manual'; why: 'before' | 'too-big' }
-  // isOffHours, the Paseo plugin only: it waits for the auto review hours to open, not for its commits.
+  // isOffHours, the Paseo plugin only: it waits for the auto review hours, not for its commits.
   | { kind: 'settling'; startsAt: number; isOffHours?: true }
   | { kind: 'capped' }
   | { kind: 'queued'; ahead: number }
