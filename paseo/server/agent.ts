@@ -194,8 +194,9 @@ export const paseoReviewer =
         background: true,
       })
       waiting.set((workspaceId = workspace.id), slot)
+      let agent: Awaited<ReturnType<typeof workspace.agents.create>> | undefined
       try {
-        const agent = await workspace.agents.create({
+        agent = await workspace.agents.create({
           config: {
             provider: run.provider,
             ...(run.thinking ? { thinkingOptionId: run.thinking } : {}),
@@ -239,7 +240,8 @@ export const paseoReviewer =
           }
         }
       } finally {
-        // Its agent goes with it, which stops one still working.
+        // The agent first, which stops one still working: Paseo refuses to archive a workspace while its agent works, and says so only in the answer.
+        await agent?.archive().catch(() => undefined)
         await workspace.archive().catch(() => undefined)
       }
     } finally {
