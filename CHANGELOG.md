@@ -2,6 +2,13 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.50.1 — 2026-12-24
+
+### Fixed
+
+- Paseo plugin 0.20.2: with Lens reviewers on, what a lens reviewer finds now reaches the review. Until now one that asked to run code failed, and its findings were dropped with it. A lens reviewer is no longer told it may ask, and one that asks anyway, or a reviewer whose request you denied that asks again, is told once to finish from what it read.
+- Paseo plugin: a reviewer that is stopped or runs out of time stops working at once. Until now it could go on working, and using tokens, in the background.
+
 ## 0.50.0 — 2026-12-24
 
 ### Added
