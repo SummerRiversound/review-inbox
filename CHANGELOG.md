@@ -2,6 +2,13 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.50.0 — 2026-12-24
+
+### Added
+
+- Paseo plugin 0.20.1: All actions can start one agent per pull request. Choose Per pull request in its dialog, and each pull request gets its own agent in a new worktree with it checked out. Pressing Start agents starts them all right away, with nothing left in a prompt to send, and the inbox stays on screen. One that cannot start does not stop the others, and a notice says which and why.
+- Paseo plugin: the choice is on the review desk, beside Per repository, and in a workspace's side panel, beside All to one agent. Those two stay the default on every press and work as before.
+
 ## 0.49.0 — 2026-12-24
 
 ### Added
