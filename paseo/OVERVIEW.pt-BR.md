@@ -48,7 +48,7 @@ A Caixa de revisões permite revisar pull requests do GitHub ao lado dos seus ag
 | Pastas dos repositórios | Automático: o projeto do Paseo cujo remoto git nomeia o repositório |
 | Intervalo de atualização | A cada 10 minutos |
 
-As configurações abrem com uma seção Verificação quando alguma configuração está segurando as revisões, como revisões paradas no limite de turnos, com um botão para alterá-la. Também sugere atualizar uma pasta de repositório antiga demais para uma revisão com todas as ferramentas pegar emprestados seus pacotes, com o comando a executar lá; o plugin nunca altera sua pasta por conta própria.
+As configurações abrem com uma seção Verificação quando alguma configuração está segurando as revisões, como revisões paradas no limite de turnos, com um botão para alterá-la. Também sugere atualizar uma pasta de repositório antiga demais para uma revisão com todas as ferramentas pegar emprestados seus pacotes, com o comando a executar lá e um botão Pedir ao Claude que coloca o pedido no campo de mensagem de um agente para você enviar; o plugin nunca altera sua pasta por conta própria.
 
 ![As configurações: Verificação, Caixa de revisões, Revisão automática e Cartões e agentes](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 

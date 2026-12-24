@@ -48,7 +48,7 @@ Mit dem Review-Posteingang reviewst du GitHub-Pull-Requests neben deinen Agenten
 | Repository-Ordner | Automatisch: das Paseo-Projekt, dessen Git-Remote das Repository nennt |
 | Aktualisierung | Alle 10 Minuten |
 
-Die Einstellungen öffnen sich mit einem Abschnitt Prüfung, wenn eine Einstellung Reviews aufhält, etwa Reviews, die am Zuglimit stoppen, mit einer Schaltfläche, sie zu ändern. Außerdem schlägt er vor, einen Repository-Ordner zu aktualisieren, der zu alt ist, als dass ein Review mit allen Werkzeugen seine Pakete ausleihen könnte, mit dem Befehl, der dort auszuführen ist; das Plugin ändert deinen Ordner nie selbst.
+Die Einstellungen öffnen sich mit einem Abschnitt Prüfung, wenn eine Einstellung Reviews aufhält, etwa Reviews, die am Zuglimit stoppen, mit einer Schaltfläche, sie zu ändern. Außerdem schlägt er vor, einen Repository-Ordner zu aktualisieren, der zu alt ist, als dass ein Review mit allen Werkzeugen seine Pakete ausleihen könnte, mit dem Befehl, der dort auszuführen ist, und einer Schaltfläche Claude überlassen, die die Anfrage in das Eingabefeld eines Agenten schreibt, damit du sie abschickst; das Plugin ändert deinen Ordner nie selbst.
 
 ![Die Einstellungen: Prüfung, Review-Posteingang, Auto-Review und Karten und Agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 

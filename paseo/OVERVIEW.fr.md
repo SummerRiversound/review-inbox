@@ -48,7 +48,7 @@ La boîte de réception des revues vous permet de faire la revue des pull reques
 | Dossiers des dépôts | Automatique : le projet Paseo dont le remote git nomme le dépôt |
 | Actualisation | Toutes les 10 minutes |
 
-Les réglages s'ouvrent sur une section Vérification quand un réglage retient les revues, par exemple des revues arrêtées à la limite de tours, avec un bouton pour le modifier. Elle suggère aussi de mettre à jour un dossier de dépôt trop ancien pour qu'une revue avec tous les outils emprunte ses paquets, avec la commande à y lancer ; le plugin ne modifie jamais votre dossier lui-même.
+Les réglages s'ouvrent sur une section Vérification quand un réglage retient les revues, par exemple des revues arrêtées à la limite de tours, avec un bouton pour le modifier. Elle suggère aussi de mettre à jour un dossier de dépôt trop ancien pour qu'une revue avec tous les outils emprunte ses paquets, avec la commande à y lancer et un bouton Confier à Claude qui place la demande dans le champ de saisie d'un agent, à vous de l'envoyer ; le plugin ne modifie jamais votre dossier lui-même.
 
 ![Les réglages : Vérification, Boîte de réception des revues, Revue automatique, et Cartes et agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
