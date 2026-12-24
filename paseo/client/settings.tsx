@@ -118,21 +118,27 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
   }
   // A suggestion applied sets its setting to the next choice, or opens Repository folders on Not found; dismissed, its key is kept.
   // A stale folder is not changed from here, as it may hold uncommitted work: Claude is asked to bring it up to date, and I send it.
+  const pathOf = (repo: string) => mappedPath(repo, parseRepoPaths(v.repoPaths), '~') ?? repo
   const applyCheck = (check: SetupCheck) => {
     if (check.kind === 'folders') return setFoldersOpen(true)
-    if (check.kind === 'env') {
-      const path = mappedPath(check.repo, parseRepoPaths(v.repoPaths), '~') ?? check.repo
-      return fill(d => onNewLine(d, t('check.envPrompt', { repo: check.repo, path, command: check.command })))
-    }
+    if (check.kind === 'env') return fill(d => onNewLine(d, t('check.envPrompt', { repo: check.repo, path: pathOf(check.repo), command: check.command })))
     const dismissedChecks = v.dismissedChecks.filter(id => id !== check.id)
     void state.save(check.kind === 'turns' ? { ...v, maxTurns: check.next, dismissedChecks } : { ...v, daily: check.next, dismissedChecks }, state.revision)
   }
+  // Several stale folders go to one agent in one request, as each press leaves this screen for the agent's.
+  const stale = checks.filter(check => check.kind === 'env')
+  const askAll = () => fill(d => onNewLine(d, t('check.envAllPrompt', { list: stale.map(({ repo, command }) => `- ${repo}: ${pathOf(repo)}, \`${command}\``).join('\n') })))
   const dismissCheck = (check: SetupCheck) => void state.save({ ...v, dismissedChecks: [...v.dismissedChecks, check.id] }, state.revision)
   const changed = ADVANCED.filter(key => JSON.stringify(v[key]) !== JSON.stringify(DEFAULT_CONFIG[key])).length
   return (
     <>
       {checks.length > 0 ? (
-        <SettingsSection title={t('check.title')} trailing={<Text style={{ color: c.foregroundMuted, fontSize: 12 }}>{checks.length}</Text>}>
+        <SettingsSection title={t('check.title')} trailing={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {stale.length > 1 ? small(t('check.envAskAll', { count: stale.length }), askAll, 'Sparkles') : null}
+            <Text style={{ color: c.foregroundMuted, fontSize: 12 }}>{checks.length}</Text>
+          </View>
+        }>
           <Checks c={c} compact={layout.compact} checks={checks} maxTurns={v.maxTurns} onApply={applyCheck} onDismiss={dismissCheck} />
         </SettingsSection>
       ) : null}
