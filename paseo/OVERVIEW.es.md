@@ -48,7 +48,7 @@ Bandeja de revisiones te permite revisar los pull requests de GitHub junto a tus
 | Carpetas de repositorios | Automático: el proyecto de Paseo cuyo remoto git nombra el repositorio |
 | Actualizar | Cada 10 minutos |
 
-Los ajustes se abren con una sección Revisión cuando un ajuste está frenando las revisiones, por ejemplo revisiones que se detienen en el límite de turnos, con un botón para cambiarlo. También sugiere actualizar una carpeta de repositorio demasiado antigua para que una revisión con todas las herramientas tome prestados sus paquetes, con el comando que ejecutar allí; el plugin nunca cambia tu carpeta por sí mismo.
+Los ajustes se abren con una sección Revisión cuando un ajuste está frenando las revisiones, por ejemplo revisiones que se detienen en el límite de turnos, con un botón para cambiarlo. También sugiere actualizar una carpeta de repositorio demasiado antigua para que una revisión con todas las herramientas tome prestados sus paquetes, con el comando que ejecutar allí y un botón Pedírselo a Claude que pone la petición en el campo de mensaje de un agente para que la envíes tú; el plugin nunca cambia tu carpeta por sí mismo.
 
 ![Los ajustes: Revisión, Bandeja de revisiones, Revisión automática y Tarjetas y agentes](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 

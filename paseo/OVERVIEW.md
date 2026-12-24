@@ -48,7 +48,7 @@ Review Inbox lets you review GitHub pull requests beside your agents in Paseo. C
 | Repository folders | Auto: the Paseo project whose git remote names the repository |
 | Refresh | Every 10 minutes |
 
-The settings screen opens with a Check section when a setting is holding reviews back, such as reviews stopping at the turn limit, with a button to change it. It also suggests updating a repository folder too stale for a review with All tools to borrow its packages from, with the command to run there; the plugin never changes your folder itself.
+The settings screen opens with a Check section when a setting is holding reviews back, such as reviews stopping at the turn limit, with a button to change it. It also suggests updating a repository folder too stale for a review with All tools to borrow its packages from, with the command to run there and an Ask Claude button that puts the request into an agent's composer for you to send; the plugin never changes your folder itself.
 
 ![The settings: Check, Review inbox, Auto review, and Cards and agents](https://raw.githubusercontent.com/SummerRiversound/review-inbox/paseo-v0.16.0/paseo/assets/settings.png)
 
