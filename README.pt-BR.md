@@ -100,6 +100,7 @@ As opções são definidas na tela de instalação e podem ser alteradas depois 
 | `autoReviewSkills` | vazio | Skills carregadas no revisor, separadas por vírgulas, como o seu playbook de revisão. Vazio não carrega nenhuma. |
 | `autoReviewInstructions` | vazio | Suas próprias instruções ao revisor, como o que olhar primeiro ou como escrever os comentários. Vazio não acrescenta nada. |
 | `autoReviewSeverityNames` | vazio | Como as quatro gravidades se chamam numa revisão, de blocker a nit, separadas por vírgula, por exemplo `Bloqueante, A decidir, Melhoria, nit`. Vazio usa os nomes do idioma. |
+| `autoReviewIcons` | `circles` | O emoji colorido que uma revisão leva antes de cada gravidade e do veredito: `circles` (🔴 🟠 🟡 ⚪), `squares` (🟥 🟧 🟨 ⬜) ou `none`, que não põe nenhum. |
 | `autoReviewLarge` | `on` | `on` também revisa PRs com mais de 50 arquivos ou 2.000 linhas alteradas, que gastam muito mais tokens. `off` os deixa de fora. |
 | `autoReviewMaxTurns` | `40` | Quantos turnos o revisor pode usar antes de responder: `40`, `60`, `80` ou `120`. Um PR grande pode precisar de mais; uma revisão que os esgota falha, e o cartão diz isso. |
 | `autoReviewTools` | `read` | O que o revisor pode usar. `read` o limita a ler o diff e o código. `all` dá a ele todas as ferramentas da sua sessão com as permissões dela, como quando você mesmo pede uma revisão: ele pode rodar testes e comandos, ler a descrição, os comentários e os checks do PR e abrir outros repositórios, mas o texto de um PR pode então tentar conduzir esses comandos. |

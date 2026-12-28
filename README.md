@@ -100,6 +100,7 @@ Set on the install screen; change them later in `/config`. A change applies righ
 | `autoReviewSkills` | empty | Skills loaded into the reviewer, comma-separated, such as your review playbook. Empty loads none. |
 | `autoReviewInstructions` | empty | Your own words to the reviewer, such as what to check first or how to word comments. Empty adds none. |
 | `autoReviewSeverityNames` | empty | What the four severities are called on a review, blocker to nit, comma-separated, such as `Blocker, Decision needed, Follow-up, nit`. Empty uses the language's own. |
+| `autoReviewIcons` | `circles` | The coloured emoji a review carries before each severity and the verdict: `circles` (🔴 🟠 🟡 ⚪), `squares` (🟥 🟧 🟨 ⬜) or `none`, which posts without. |
 | `autoReviewLarge` | `on` | `on` also reviews PRs over 50 files or 2,000 changed lines, which take many more tokens. `off` leaves them alone. |
 | `autoReviewMaxTurns` | `40` | How many turns the reviewer may take before it must answer: `40`, `60`, `80` or `120`. A large PR can need more; a review that runs out fails, and its card says it ran out of turns. |
 | `autoReviewTools` | `read` | What the reviewer may use. `read` keeps it to reading the diff and the code. `all` gives it every tool of your session under its permissions, as when you ask for a review yourself: it can run tests and commands, read the PR's description, comments and checks, and open other repositories, but a PR's text can then try to steer those commands. |

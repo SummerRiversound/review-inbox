@@ -7,7 +7,7 @@ import type { Language } from '../shared/i18n'
 import { isAuto, type ModelChoice, pickAuto } from '../shared/models'
 import { DAILY_CHOICES, DEFAULT_CONFIG, type InboxConfig, inboxSettings, LANGUAGE_CHOICES, REFRESH_CHOICES, SETTLE_CHOICES, TIME_CHOICES, TURN_CHOICES } from '../shared/settings'
 import { SETTING_TOOLS } from '../shared/setup'
-import { SEVERITIES } from '../shared/autoreview'
+import { ICON_CHOICES, ICONS, SEVERITIES } from '../shared/autoreview'
 import { linesAsRules, rulesAsLines } from '../shared/pickers'
 import { mappedPath, parseRepoPaths } from '../shared/sessions'
 import { onNewLine, OpenerContext, RelayContext, useFill, useOpener } from './fill'
@@ -27,7 +27,7 @@ const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ko: '한국어
 type TextKey = 'defaultSearch' | 'githubUser' | 'instructions' | 'severityNames' | 'repoPaths' | 'ruleFiles'
 
 // What Advanced holds, folded until opened: its header counts the ones moved off their default, so a change there is never out of sight.
-const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'repoPaths', 'settleMinutes', 'severityNames', 'ruleFiles', 'large', 'backlog', 'maxTurns', 'maxMinutes'] as const
+const ADVANCED = ['reviewScope', 'defaultSearch', 'refreshMinutes', 'unchangedRerequests', 'repoPaths', 'settleMinutes', 'severityNames', 'icons', 'ruleFiles', 'large', 'backlog', 'maxTurns', 'maxMinutes'] as const
 
 // In the order the inbox is set up and used: what the list reads, auto review (its options only while it is on), what cards and
 // new agents do, then Advanced folded. A choice or a switch applies at once; text fields wait for their section's Save, which shows
@@ -231,6 +231,9 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
                 options={options(TIME_CHOICES, DEFAULT_CONFIG.maxMinutes)} onValueChange={number('maxMinutes')} />
               <SeverityRow key={v.severityNames} c={c} label={t('settings.severityNames')} hint={t('settings.severityNamesHint')} initialValue={draft.severityNames ?? v.severityNames}
                 fallback={SEVERITIES.map(s => m.auto.severities[s])} onChangeText={set('severityNames')} />
+              <SettingsSelect label={t('settings.icons')} hint={t('settings.iconsHint')} value={v.icons}
+                options={options(ICON_CHOICES, DEFAULT_CONFIG.icons, value => (value === 'none' ? t('settings.iconsNone') : SEVERITIES.map(s => ICONS[value][s]).join(' ')))}
+                onValueChange={apply('icons')} />
               {/* One file a line, saved as the setting's comma-separated list. */}
               <TextAreaRow key={v.ruleFiles} c={c} label={t('settings.ruleFiles')} hint={t('settings.ruleFilesHint')} initialValue={rulesAsLines(draft.ruleFiles ?? v.ruleFiles)}
                 placeholder="~/.claude/CLAUDE.md" onChangeText={lines => set('ruleFiles')(linesAsRules(lines))} />

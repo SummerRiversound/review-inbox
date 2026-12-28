@@ -100,6 +100,7 @@ Se definen en la pantalla de instalación; puedes cambiarlas después en `/confi
 | `autoReviewSkills` | vacío | Skills que se cargan en el revisor, separadas por comas, como tu playbook de revisión. Vacío no carga ninguna. |
 | `autoReviewInstructions` | vacío | Tus propias indicaciones al revisor, como qué revisar primero o cómo redactar los comentarios. Vacío no añade nada. |
 | `autoReviewSeverityNames` | vacío | Cómo se llaman las cuatro gravedades en una revisión, de blocker a nit, separadas por comas, por ejemplo `Bloqueante, Por decidir, Mejora, nit`. Vacío usa los nombres del idioma. |
+| `autoReviewIcons` | `circles` | El emoji de color que lleva una revisión delante de cada gravedad y del veredicto: `circles` (🔴 🟠 🟡 ⚪), `squares` (🟥 🟧 🟨 ⬜) o `none`, que no pone ninguno. |
 | `autoReviewLarge` | `on` | `on` también revisa los PR de más de 50 archivos o 2.000 líneas cambiadas, que gastan muchos más tokens. `off` los deja fuera. |
 | `autoReviewMaxTurns` | `40` | Cuántos turnos puede usar el revisor antes de responder: `40`, `60`, `80` o `120`. Un PR grande puede necesitar más; una revisión que los agota falla y su tarjeta lo indica. |
 | `autoReviewTools` | `read` | Lo que el revisor puede usar. `read` lo limita a leer el diff y el código. `all` le da todas las herramientas de tu sesión con sus permisos, como cuando pides una revisión tú mismo: puede ejecutar pruebas y comandos, leer la descripción, los comentarios y los checks del PR y abrir otros repositorios, pero entonces el texto de un PR puede intentar dirigir esos comandos. |

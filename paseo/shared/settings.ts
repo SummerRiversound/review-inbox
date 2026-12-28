@@ -1,5 +1,6 @@
 import { defineSettings } from '@getpaseo/plugin'
 import { z } from 'zod'
+import { ICON_CHOICES } from './autoreview'
 import { LANGUAGES } from './i18n'
 import { AUTO } from './models'
 import { parseSchedule } from './schedule'
@@ -22,7 +23,7 @@ export const skillNames = (text: string) => [...new Set(text.split(',').map(s =>
 
 // The mod's options under the same meaning: the search qualifiers every list adds, the gh account to
 // read GitHub as (empty: gh's active account), and auto review's switch, reviewer, daily limit, wait, skills,
-// what a finished review becomes, the second reviewer, my own words to the reviewer and the severity names.
+// what a finished review becomes, the second reviewer, my own words to the reviewer, the severity names and their icons.
 export const inboxSettings = defineSettings({
   id: 'inbox',
   scope: 'host',
@@ -83,6 +84,8 @@ export const inboxSettings = defineSettings({
     skipApprovals: z.boolean().default(false),
     // Four names, blocker to nit, comma-separated; empty keeps the language's own.
     severityNames: z.string().default(''),
+    // The mod's autoReviewIcons: the coloured emoji a posted review carries before each severity and the verdict, or none.
+    icons: oneOf(ICON_CHOICES, 'circles'),
     // Rule files on this machine, comma-separated (~ is my home), copied into each auto review's run folder for the reviewer to hold the change to.
     ruleFiles: z.string().default(''),
     // The mod's unchangedRerequests: a request again on the very commit I reviewed.

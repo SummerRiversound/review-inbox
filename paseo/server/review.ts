@@ -581,8 +581,8 @@ export function createAutoReview(deps: ReviewDeps) {
       if (now) return { status: 'done', result, ...(now.kind === 'pending' ? { reviewId: now.id } : {}) }
       // A run stopped while it read stores nothing.
       signal.throwIfAborted()
-      const { comments, rest } = placeFindings(files, result.findings, names)
-      const body = reviewBody(result, rest, item.repo, head, contentKey(files), names)
+      const { comments, rest } = placeFindings(files, result.findings, names, config.icons)
+      const body = reviewBody(result, rest, item.repo, head, contentKey(files), names, config.icons)
       const id = Number((await deps.gh(createArgs(item), env, createInput(head, body, comments))).trim())
       // Posted by itself as the setting says. A head that moved while the reviewer read, or a post GitHub refuses,
       // leaves it my pending review on the head it read, as the mod leaves it; the next head's run replaces it.

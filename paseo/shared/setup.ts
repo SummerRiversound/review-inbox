@@ -46,6 +46,7 @@ const FIELDS = {
   skills: { does: 'skills loaded into the reviewer, such as a review playbook', takes: (_, ctx) => `installed skill names, comma-separated${ctx.skills === undefined ? '' : `; installed: ${ctx.skills.join(', ') || 'none'}`}` },
   instructions: drawer('autoReviewInstructions'),
   severityNames: drawer('autoReviewSeverityNames'),
+  icons: drawer('autoReviewIcons'),
   large: drawer('autoReviewLarge'),
   maxTurns: drawer('autoReviewMaxTurns'),
   maxMinutes: {
