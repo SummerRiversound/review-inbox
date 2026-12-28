@@ -1660,6 +1660,32 @@ test('a cache miss is recorded on the repository as stale, and a later run that 
   assert.deepEqual(again.auto().staleFolders, {})
 })
 
+test('a pull request stacked on others does not mark my folder of the repository stale while it matches the branch the stack starts from', async () => {
+  const lock = (version: string) => JSON.stringify({ packages: { 'node_modules/left': { version } } })
+  const pr = (number: number, baseRefName: string, headRefName: string) => ({ number, title: `PR ${number}`, url: `u${number}`, baseRefName, headRefName })
+  for (const [main, stale] of [[lock('1.0.0'), undefined], [lock('3.0.0'), 'behind']] as const) {
+    const repo = mkdtempSync(join(tmpdir(), 'review-inbox-repo-'))
+    mkdirSync(join(repo, 'node_modules'))
+    for (const file of ['package-lock.json', 'node_modules/.package-lock.json']) writeFileSync(join(repo, file), lock('1.0.0'))
+    const git = async (_cwd: string, args: string[]) => {
+      if (args.includes('add')) mkdirSync(args.at(-2)!, { recursive: true }), writeFileSync(join(args.at(-2)!, 'package-lock.json'), lock('2.0.0'))
+      return true
+    }
+    const base = github()
+    const gh: Gh = async (args, env, stdin) => {
+      const call = args.join(' ')
+      if (call.startsWith('pr view 1 --repo o/r --json state,')) return '{"state":"OPEN","mergedAt":null,"baseRefName":"feat/a"}'
+      if (call.startsWith('pr list --repo o/r --state open')) return JSON.stringify([pr(9, 'main', 'feat/a'), pr(1, 'feat/a', 'feat/b')])
+      if (call.endsWith('contents/package-lock.json?ref=feat/a')) return lock('2.0.0')
+      if (call.endsWith('contents/package-lock.json?ref=main')) return main
+      return base.gh(args, env, stdin)
+    }
+    const s = setup([item(1)], { tools: 'all', repoPaths: `o/r=${repo}` }, gh, reviewerSaying().reviewer, approvedOn(), git, { exec: async () => ({ ok: true, out: '' }) })
+    await s.tick()
+    assert.equal(s.auto().staleFolders?.['o/r']?.reason, stale)
+  }
+})
+
 test('a test environment that cannot be prepared does not fail the review', async () => {
   const { repo, git } = uvCheckout()
   const { reviewer, runs } = reviewerSaying()

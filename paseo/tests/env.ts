@@ -35,7 +35,7 @@ function commands(answers: Record<string, { ok: boolean; out?: string }> = {}) {
   }
   return { exec, calls, lines: () => calls.map(c => c.line) }
 }
-const deps = (exec: Exec, base?: string) => ({ exec, platform: 'darwin' as const, baseFile: async () => base })
+const deps = (exec: Exec, base?: string) => ({ exec, platform: 'darwin' as const, bases: ['main'], baseFile: async (): Promise<string | undefined> => base })
 
 test('uv: a checkout with uv.lock gets its environment from the cache, offline, in the run folder, and env.md says how to use it', async () => {
   const { folder, mine } = folders({ 'uv.lock': 'x', 'pyproject.toml': 'x' })
@@ -100,6 +100,33 @@ test('npm: my node_modules not matching my own lockfile: install, and my folder 
   // A package installed that the lockfile does not list is out of sync too.
   const extra = folders({ 'package-lock.json': LOCK }, { 'package-lock.json': LOCK, 'node_modules/.package-lock.json': lock({ left: '1.0.0', right: '2.0.0', stray: '1.0.0' }) })
   assert.deepEqual(await prepareEnv(deps(commands().exec), extra.folder, extra.mine), { npm: 'unsynced' })
+})
+
+test('npm: optional packages npm leaves out on this machine do not make my folder unsynced, and it is cloned; a required one missing does', async () => {
+  const entry = (extra: object) => JSON.stringify({ lockfileVersion: 3, packages: { '': {}, 'node_modules/left': { version: '1.0.0' }, 'node_modules/@esbuild/linux-x64': { version: '0.28.2', os: ['linux'], ...extra } } })
+  const installed = JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/left': { version: '1.0.0' } } })
+  for (const [extra, found, command] of [[{ optional: true }, 'fresh', 'cp -cR'], [{}, 'unsynced', 'npm ci --offline']] as const) {
+    const { folder, mine } = folders({ 'package-lock.json': entry(extra) }, { 'package-lock.json': entry(extra), 'node_modules/.package-lock.json': installed })
+    const run = commands()
+    assert.deepEqual(await prepareEnv(deps(run.exec), folder, mine), { npm: found })
+    assert.equal(run.lines().length, 1)
+    assert.ok(run.lines()[0]!.startsWith(command), run.lines()[0])
+  }
+  // An optional package installed at another version is out of sync.
+  const other = folders({ 'package-lock.json': entry({ optional: true }) }, { 'package-lock.json': entry({ optional: true }), 'node_modules/.package-lock.json': lock({ left: '1.0.0', '@esbuild/linux-x64': '0.27.0' }) })
+  assert.deepEqual(await prepareEnv(deps(commands().exec), other.folder, other.mine), { npm: 'unsynced' })
+})
+
+test('npm: in a stack, my folder is behind only when its lockfile differs from that of every branch down the stack', async () => {
+  const { folder, mine } = folders({ 'package-lock.json': LOCK }, { 'package-lock.json': OLD, 'node_modules/.package-lock.json': OLD })
+  const found = (locks: Record<string, string | undefined>) => prepareEnv({ ...deps(commands().exec), bases: Object.keys(locks), baseFile: async (_, branch) => locks[branch] }, folder, mine)
+  assert.deepEqual(await found({ 'feat/a': LOCK, main: OLD }), { npm: 'fresh' })
+  // A release pull request open from develop to master: my folder is on develop.
+  assert.deepEqual(await found({ develop: OLD, master: LOCK }), { npm: 'fresh' })
+  assert.deepEqual(await found({ 'feat/a': LOCK, main: LOCK }), { npm: 'behind' })
+  // One that could not be read may be the one my folder matches.
+  assert.deepEqual(await found({ 'feat/a': undefined, main: LOCK }), { npm: 'fresh' })
+  assert.deepEqual(await found({}), { npm: 'fresh' })
 })
 
 test('npm: a workspace link in my node_modules into my own folder is not cloned, since it would test my code: install', async () => {

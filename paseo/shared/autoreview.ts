@@ -414,7 +414,7 @@ export function askableRepos(repo: string, cards: { repo: string }[], mapped: Re
 }
 
 // The other open pull requests of a stack this one belongs to, saved by the Paseo plugin when there are any.
-export const STACK_FILE = { name: 'stack.json', holds: 'the open pull requests this one sits on, nearest first, with my line comments on each, and those that sit on it' } as const
+export const STACK_FILE = { name: 'stack.json', holds: 'the open pull requests this one sits on, nearest first, with my line comments on each, those that sit on it, and the branches the ones below are based on' } as const
 
 export type OpenPr = { number: number; title: string; url: string; baseRefName: string; headRefName: string }
 

@@ -156,14 +156,12 @@ const worktreeOwner = async (folder: string) => {
   const gitdir = /^gitdir: (.+)$/m.exec(await readFile(join(folder, 'repo', '.git'), 'utf8').catch(() => ''))?.[1]
   return gitdir === undefined ? undefined : dirname(dirname(gitdir.trim()))
 }
-// The base branch pr.json names, or undefined when it is not there.
-const baseOf = async (folder: string) => {
-  try {
-    const base: unknown = JSON.parse(await readFile(join(folder, 'pr.json'), 'utf8')).baseRefName
-    return typeof base === 'string' && base ? base : undefined
-  } catch {
-    return undefined
-  }
+// The base branch pr.json names and those stack.json names below it, nearest first; none when pr.json does not name one.
+const basesOf = async (folder: string): Promise<string[]> => {
+  const json = async (name: string) => JSON.parse(await readFile(join(folder, name), 'utf8'))
+  const base: unknown = await json('pr.json').then(pr => pr.baseRefName, () => undefined)
+  if (typeof base !== 'string' || !base) return []
+  return [base, ...(await json('stack.json').then(stack => stack.bases ?? [], () => []))]
 }
 
 // A reviewer stopped by its turn limit: the same limit would stop it again, so it is not tried once more.
@@ -386,7 +384,7 @@ export function createAutoReview(deps: ReviewDeps) {
         const lower = await inTurns(
           below.slice(0, STACK_READS).map(pr => async () => ({ ...card(pr), myComments: jsonLines(await deps.gh(myCommentsArgs(item.repo, pr.number, login), env).catch(() => '')) })),
         )
-        await writeFile(join(folder, 'stack.json'), JSON.stringify({ below: lower, above: above.map(card) }, null, 2))
+        await writeFile(join(folder, 'stack.json'), JSON.stringify({ below: lower, above: above.map(card), bases: below.map(pr => pr.baseRefName) }, null, 2))
       })().catch(() => undefined)
       // The ends of the logs of the GitHub Actions jobs that failed at the head, where most failures print.
       await (async () => {
@@ -417,10 +415,9 @@ export function createAutoReview(deps: ReviewDeps) {
     }
     // With every tool and a checkout, the test environment is made before the reviewer starts; a failure leaves it to the reviewer.
     const prepare = async () => {
-      const base = await baseOf(folder)
       const mine = mappedPath(item.repo, parseRepoPaths(config.repoPaths), homedir())
-      const baseFile = async (path: string) => (base ? deps.gh(contentArgs(item.repo, path, base), env).catch(() => undefined) : undefined)
-      const found = await prepareEnv({ exec: deps.exec, platform: process.platform, baseFile }, folder, mine)
+      const baseFile = async (path: string, branch: string) => deps.gh(contentArgs(item.repo, path, branch), env).catch(() => undefined)
+      const found = await prepareEnv({ exec: deps.exec, platform: process.platform, bases: await basesOf(folder), baseFile }, folder, mine)
       if (Object.keys(found).length > 0) await edit(config, file => ({ ...file, staleFolders: withFindings(file.staleFolders, item.repo, found, deps.now()) }))
     }
     try {
