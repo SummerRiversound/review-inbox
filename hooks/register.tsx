@@ -71,6 +71,7 @@ import {
   ranOutOfTurns,
   TURNS_DEFAULT,
   parseSeverityNames,
+  parseIcons,
   parseReview,
   reviewProblem,
   parseSkills,
@@ -97,7 +98,7 @@ import {
   tokensOf,
   trackHeads,
 } from '../paseo/shared/autoreview'
-import type { AutoSettingKey, AutoSettings, GhComment, GhReview, PrFile, ReviewerTools, RunFacts } from '../paseo/shared/autoreview'
+import type { AutoSettingKey, AutoSettings, GhComment, GhReview, Icons, PrFile, ReviewerTools, RunFacts } from '../paseo/shared/autoreview'
 import { ACTIONS_FILE, VARIABLES, builtInButtons, crowdedScopes, errorText, fillTemplate, mergeById, parseActions } from '../paseo/shared/actions'
 import type { Vars } from '../paseo/shared/actions'
 import { AUTO_ACTIONS, STALE_ACTIONS, CONFIRM_GUARD_MS, CONFIRM_MS, autoPost, canMerge, checksHead, failedRunsArgs, headArgs, isAutoAction, issueActions, needsConfirm, prActions, rerunArgs, reviewActions, writeArgs } from '../paseo/shared/direct'
@@ -266,6 +267,7 @@ type Options = {
   autoReviewSkills?: string
   autoReviewInstructions?: string
   autoReviewSeverityNames?: string
+  autoReviewIcons?: string
   autoReviewLarge?: string
   autoReviewBacklog?: string
   autoReviewMaxTurns?: string
@@ -281,7 +283,7 @@ const TONE_COLOR: Record<Tone, 'error' | 'warning' | 'success' | 'suggestion' | 
 // A band count that goes down shows in the success color this long; no tween, nothing moves.
 const FLASH_MS = 250
 
-let config = { scope: '', reviewScope: '', defaultSearch: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoEffort: '', autoInstructions: '', autoSeverityNames: '', autoPost: 'pending' }
+let config = { scope: '', reviewScope: '', defaultSearch: '', githubUser: '', language: 'en' as Language, refreshMs: 10 * 60_000, repoPaths: {} as Record<string, string>, motion: 'auto', directActions: false, reviewSkill: '', unchanged: 'show' as UnchangedRerequests, rule: NO_RULE as MergeConfig, auto: { isOn: false, daily: DAILY_DEFAULT, large: true, backlog: true, settleMs: SETTLE_MS } as AutoSettings, autoModel: 'sonnet', autoVerify: false, autoSkills: [] as string[], autoTurns: TURNS_DEFAULT, autoTools: 'read' as ReviewerTools, autoEffort: '', autoInstructions: '', autoSeverityNames: '', autoIcons: 'circles' as Icons, autoPost: 'pending' }
 // Off by the motion option, or under auto by Claude Code's prefersReducedMotion setting.
 let isStill = false
 let lastBand: BandCounts | undefined
@@ -979,8 +981,8 @@ async function finishRun($: EngineInterface, agentId: string, answer: string, to
     }
     let reviewId = await pendingId()
     if (reviewId === undefined) {
-      const { comments, rest } = placeFindings(jsonLines<PrFile>(await gh($, filesArgs(pr), env)), result.findings, severityNames())
-      const body = reviewBody(result, rest, pr.repo, job.headSha, job.contentKey ?? '', severityNames())
+      const { comments, rest } = placeFindings(jsonLines<PrFile>(await gh($, filesArgs(pr), env)), result.findings, severityNames(), config.autoIcons)
+      const body = reviewBody(result, rest, pr.repo, job.headSha, job.contentKey ?? '', severityNames(), config.autoIcons)
       // GitHub allows one pending review a PR: a create refused because another machine made one adopts that one.
       reviewId = await gh($, createArgs(pr), env, createInput(job.headSha, body, comments)).then(
         id => Number(id.trim()),
@@ -1592,6 +1594,7 @@ export const register: Register = (on, options) => {
     autoEffort: parseEffort(opts.autoReviewEffort),
     autoInstructions: (opts.autoReviewInstructions ?? '').trim(),
     autoSeverityNames: opts.autoReviewSeverityNames ?? '',
+    autoIcons: parseIcons(opts.autoReviewIcons),
   }
   m = MESSAGES.en
   autoOption = config.auto.isOn

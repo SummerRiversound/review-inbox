@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import type { AutoReviewFile, InboxItem } from '../types'
+import type { AutoReviewFile, InboxItem, Verdict } from '../types'
 import {
   REVIEWER_RULES,
   agentName,
@@ -25,6 +25,7 @@ import {
   reviewerRules,
   ranOutOfTurns,
   parseSeverityNames,
+  parseIcons,
   parseReview,
   placeFindings,
   readLock,
@@ -42,6 +43,7 @@ import {
   verifierPrompt,
   trackHeads,
 } from '../paseo/shared/autoreview'
+import type { Icons } from '../paseo/shared/autoreview'
 
 const HOUR = 60 * 60_000
 const T0 = Date.parse('2026-10-27T09:00:00Z')
@@ -245,6 +247,40 @@ test('the body opens with the verdict as a heading in its colour, then lists eve
   )
 })
 
+test('the icons setting picks the emoji a review carries: circles as it always wrote them, squares, or none, with no gap left where they were', () => {
+  const files = [{ filename: 'a.ts', patch: '@@ -10,3 +10,3 @@ fn\n keep\n+added\n-gone\n keep2' }]
+  const findings = [
+    { severity: 'blocker' as const, path: 'a.ts', line: 10, body: 'data loss\nrows are dropped' },
+    { severity: 'major' as const, path: 'a.ts', line: 11, body: 'off by one' },
+    { severity: 'minor' as const, path: 'a.ts', line: 12, body: 'stale doc' },
+    { severity: 'nit' as const, path: 'a.ts', line: 20, body: 'outside' },
+  ]
+  const marks = (icons?: Icons) => {
+    const { comments, rest } = placeFindings(files, findings, NAMES, icons)
+    const headings = (verdict: Verdict) => reviewBody({ verdict, summary: '**Done.**', findings }, rest, 'o/r', 'abc', 'k1', NAMES, icons).split('\n').filter(line => line.startsWith('#'))
+    return [comments.map(c => c.body.split('\n')[0]), headings('request-changes'), headings('comment')[0], headings('approve')[0]]
+  }
+
+  expect(marks('squares')).toEqual([
+    ['🟥 **블로커 · data loss**', '🟧 **메이저 · off by one**', '🟨 **마이너 · stale doc**'],
+    ['## 🟥 Done', '#### 🟥 블로커', '#### 🟧 메이저', '#### 🟨 마이너', '#### ⬜ nit'],
+    '## 🟨 Done',
+    '## 🟩 Done',
+  ])
+  expect(marks('none')).toEqual([
+    ['**블로커 · data loss**', '**메이저 · off by one**', '**마이너 · stale doc**'],
+    ['## Done', '#### 블로커', '#### 메이저', '#### 마이너', '#### nit'],
+    '## Done',
+    '## Done',
+  ])
+  expect(marks('circles')).toEqual(marks())
+})
+
+test('icons are circles, squares or none, and anything else reads as circles', () => {
+  expect([parseIcons('circles'), parseIcons('squares'), parseIcons(' none ')]).toEqual(['circles', 'squares', 'none'])
+  expect([parseIcons(undefined), parseIcons(''), parseIcons('stars'), parseIcons('Squares')]).toEqual(['circles', 'circles', 'circles', 'circles'])
+})
+
 test('the pending review is created on the head with no event, its comments and body on stdin', () => {
   expect(createArgs({ repo: 'o/r', number: 5 })).toEqual(['api', '-X', 'POST', 'repos/o/r/pulls/5/reviews', '--input', '-', '--jq', '.id'])
   const comments = [{ path: 'a.ts', line: 2, side: 'RIGHT' as const, body: 'b' }]
@@ -412,10 +448,11 @@ test('my own instructions go into the task, winning over the built-in rules, whe
 test('the setup list names every auto review setting but on and off, which the switch keeps, with what it does, what it takes, its default and its value now, an unset one as its default', () => {
   const list = setupList({ autoReviewModel: 'opus', autoReviewInstructions: 'Check the SQL first.' })
   const keys = list.split('\n').map(line => line.slice(2, line.indexOf(':')))
-  expect(keys).toEqual(['autoReviewPost', 'autoReviewModel', 'autoReviewEffort', 'autoReviewVerify', 'autoReviewDaily', 'autoReviewSettleMinutes', 'autoReviewSkills', 'autoReviewInstructions', 'autoReviewSeverityNames', 'autoReviewLarge', 'autoReviewMaxTurns', 'autoReviewTools', 'autoReviewBacklog'])
+  expect(keys).toEqual(['autoReviewPost', 'autoReviewModel', 'autoReviewEffort', 'autoReviewVerify', 'autoReviewDaily', 'autoReviewSettleMinutes', 'autoReviewSkills', 'autoReviewInstructions', 'autoReviewSeverityNames', 'autoReviewIcons', 'autoReviewLarge', 'autoReviewMaxTurns', 'autoReviewTools', 'autoReviewBacklog'])
   expect(list.includes('- autoReviewModel: the model the reviewer runs on; opus reviews deeper and costs more. Takes sonnet | opus; default sonnet; now opus')).toBe(true)
   expect(list.includes('default empty; now Check the SQL first.')).toBe(true)
   expect(list.includes('default 5; now 5 (default)')).toBe(true)
+  expect(list.includes('Takes circles | squares | none; default circles; now circles (default)')).toBe(true)
   expect(list.includes('default empty; now empty (default)')).toBe(true)
 })
 

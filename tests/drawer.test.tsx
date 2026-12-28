@@ -1674,6 +1674,20 @@ test('the next queued PR is reviewed by a read-only subagent and stored as my pe
   await band.unmount()
 })
 
+test('with autoReviewIcons at squares the stored review carries squares where it had circles', { options: { autoReview: 'on', autoReviewIcons: 'squares' } }, async ($, on) => {
+  const g: Github = { created: [], locks: [{ status: 201, at: Date.now() }], unlocked: [] }
+  agents(on, () => ['a1'])
+  const ui = await opened($, on, [], [], 'review', { items: [recent(5)], files: { [AUTO]: queued() }, run: autoGithub(g) })
+  await tick()
+
+  await finish($, 'a1', ANSWER)
+
+  const sent = JSON.parse(g.created![0]!)
+  expect(sent.comments).toEqual([{ path: 'a.ts', line: 2, side: 'RIGHT', body: '🟧 **major · two is off by one**\n\nthe loop stops one short' }])
+  expect(sent.body.startsWith('## 🟥 One bug\n\n#### 🟧 major\n\n- two is off by one\n\n#### ⬜ nit\n\n')).toBe(true)
+  await ui.unmount()
+})
+
 test('my 👀 on the PR, added by another machine of mine within the hour, starts no subagent here and the card shows the review running', AUTO_ON, async ($, on) => {
   const got = agents(on)
   const g: Github = { locks: [{ status: 200, at: Date.now() - 10 * 60_000 }], unlocked: [] }

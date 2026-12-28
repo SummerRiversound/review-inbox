@@ -100,6 +100,7 @@ claude plugin uninstall review-inbox@review-inbox
 | `autoReviewSkills` | 空白 | 載入到審查者的技能，以逗號分隔，例如你的審查手冊。空白表示不載入任何技能。 |
 | `autoReviewInstructions` | 空白 | 用自己的話寫給審查者的指示，例如先看什麼、評論怎麼寫。空白表示不加入。 |
 | `autoReviewSeverityNames` | 空 | 審查中四個嚴重程度的名稱，從 blocker 到 nit 依序以逗號分隔，例如 `阻擋, 需決定, 待改進, nit`。留空時使用該語言的預設名稱。 |
+| `autoReviewIcons` | `circles` | 審查中每個嚴重程度和結論前的彩色表情符號：`circles`（🔴 🟠 🟡 ⚪）、`squares`（🟥 🟧 🟨 ⬜）或 `none`。設為 `none` 則不加。 |
 | `autoReviewLarge` | `on` | 設為 `on` 時，超過 50 個檔案或 2,000 行變更的 PR 也會審查，會多用很多 token。設為 `off` 則略過。 |
 | `autoReviewMaxTurns` | `40` | 審查者在回答前可用的輪數：`40`、`60`、`80` 或 `120`。大型 PR 可能需要更多；用完輪數的審查會失敗，卡片上會說明輪數已用完。 |
 | `autoReviewTools` | `read` | 審查者能用什麼。`read` 只讓它讀取 diff 和程式碼。`all` 像你親自請求審查時一樣，給它你工作階段中的所有工具並沿用工作階段的權限：它可以執行測試和指令、讀取 PR 的說明、留言和檢查結果、開啟其他儲存庫，但 PR 的文字也可能藉此試圖操縱這些指令。 |

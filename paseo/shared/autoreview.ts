@@ -334,6 +334,7 @@ export const AUTO_SETTINGS = [
   { key: 'autoReviewSkills', does: 'skills loaded into the reviewer, such as a review playbook', takes: 'skill names as this session lists them, comma-separated', fallback: '' },
   { key: 'autoReviewInstructions', does: 'my own words to the reviewer, such as what to check first or how to word comments', takes: 'free text', fallback: '' },
   { key: 'autoReviewSeverityNames', does: 'what the four severities are called on the review, blocker to nit', takes: 'four names, comma-separated', fallback: '' },
+  { key: 'autoReviewIcons', does: 'the coloured emoji before each severity and the verdict on the review, or none', takes: 'circles | squares | none', fallback: 'circles' },
   { key: 'autoReviewLarge', does: 'whether PRs over 50 files or 2,000 changed lines are reviewed too; they take many more tokens', takes: 'on | off', fallback: 'on' },
   { key: 'autoReviewMaxTurns', does: 'how many turns the reviewer may take before it must answer; a large PR can need more, and a review that runs out fails without one', takes: '40 | 60 | 80 | 120', fallback: '40' },
   { key: 'autoReviewTools', does: "what the reviewer may use: read keeps it to reading the diff and the code; all gives it every tool of my session, so it can run tests and commands and read other repositories, and a pull request's text can then try to steer those commands", takes: 'read | all', fallback: 'read' },
@@ -640,21 +641,29 @@ function split(body: string): [string, string] {
   return [title.trim(), rest.join('\n').trim()]
 }
 
-// GitHub's markdown takes no colour, so each severity carries one in an emoji, the same in every language.
-const SEVERITY_ICONS: Record<Severity, string> = { blocker: '🔴', major: '🟠', minor: '🟡', nit: '⚪' }
+// GitHub's markdown takes no colour, so each severity and verdict carries one in an emoji, the same in every language; none posts without.
+export const ICON_CHOICES = ['circles', 'squares', 'none'] as const
+export type Icons = (typeof ICON_CHOICES)[number]
+export const ICONS: Record<Exclude<Icons, 'none'>, Record<Severity | Verdict, string>> = {
+  circles: { blocker: '🔴', major: '🟠', minor: '🟡', nit: '⚪', 'request-changes': '🔴', comment: '🟡', approve: '🟢' },
+  squares: { blocker: '🟥', major: '🟧', minor: '🟨', nit: '⬜', 'request-changes': '🟥', comment: '🟨', approve: '🟩' },
+}
+// Anything else reads as circles.
+export const parseIcons = (option: string | undefined): Icons => ICON_CHOICES.find(choice => choice === option?.trim()) ?? 'circles'
+const icon = (icons: Icons, of: Severity | Verdict) => (icons === 'none' ? '' : `${ICONS[icons][of]} `)
 
-function label(f: Finding, names: SeverityNames): string {
+function label(f: Finding, names: SeverityNames, icons: Icons): string {
   const [title, reason] = split(f.body)
-  return [`${SEVERITY_ICONS[f.severity]} **${names[f.severity]} · ${title}**`, reason].filter(Boolean).join('\n\n')
+  return [`${icon(icons, f.severity)}**${names[f.severity]} · ${title}**`, reason].filter(Boolean).join('\n\n')
 }
 
 // One comment outside the diff makes GitHub refuse the whole review, so those go into the body instead.
-export function placeFindings(files: PrFile[], findings: Finding[], names: SeverityNames): { comments: ReviewComment[]; rest: Finding[] } {
+export function placeFindings(files: PrFile[], findings: Finding[], names: SeverityNames, icons: Icons = 'circles'): { comments: ReviewComment[]; rest: Finding[] } {
   const lines = new Map(files.map(f => [f.filename, rightLines(f.patch ?? '')]))
   const comments: ReviewComment[] = []
   const rest: Finding[] = []
   for (const f of findings) {
-    if (lines.get(f.path)?.has(f.line)) comments.push({ path: f.path, line: f.line, side: 'RIGHT', body: label(f, names) })
+    if (lines.get(f.path)?.has(f.line)) comments.push({ path: f.path, line: f.line, side: 'RIGHT', body: label(f, names, icons) })
     else rest.push(f)
   }
   return { comments, rest }
@@ -663,15 +672,14 @@ export function placeFindings(files: PrFile[], findings: Finding[], names: Sever
 export const marker = (head: string, key: string) => `${AUTO_MARK}sha=${head} key=${key} -->`
 
 // The reviewer's bold verdict line becomes a heading in the verdict's colour; the rest of the summary stays as written.
-const HEADING_COLOUR: Record<Verdict, string> = { 'request-changes': '🔴', comment: '🟡', approve: '🟢' }
-function verdictHeading(summary: string, verdict: Verdict): string {
+function verdictHeading(summary: string, verdict: Verdict, icons: Icons): string {
   const [first = '', ...rest] = summary.trim().split('\n')
   const text = first.trim().replace(/^\*\*(.*)\*\*$/, '$1').replace(/[.。]$/, '')
-  return [`## ${HEADING_COLOUR[verdict]} ${text}`, rest.join('\n').trim()].filter(Boolean).join('\n\n')
+  return [`## ${icon(icons, verdict)}${text}`, rest.join('\n').trim()].filter(Boolean).join('\n\n')
 }
 
 // Every finding listed under its severity, most severe first, so the body reads at a glance: one on the code by its conclusion, as its comment holds the rest; one outside the diff also with a link to its line and its reason, as it has no comment.
-export function reviewBody(result: AutoResult, rest: Finding[], repo: string, head: string, key: string, names: SeverityNames): string {
+export function reviewBody(result: AutoResult, rest: Finding[], repo: string, head: string, key: string, names: SeverityNames, icons: Icons = 'circles'): string {
   const outside = new Set(rest)
   const item = (f: Finding) => {
     const [title, reason] = split(f.body)
@@ -681,8 +689,8 @@ export function reviewBody(result: AutoResult, rest: Finding[], repo: string, he
   }
   const listed = SEVERITIES.map(severity => result.findings.filter(f => f.severity === severity))
     .filter(g => g.length > 0)
-    .map(g => [`#### ${SEVERITY_ICONS[g[0]!.severity]} ${names[g[0]!.severity]}`, g.map(item).join('\n')].join('\n\n'))
-  return [verdictHeading(result.summary, result.verdict), ...listed, marker(head, key)].filter(Boolean).join('\n\n')
+    .map(g => [`#### ${icon(icons, g[0]!.severity)}${names[g[0]!.severity]}`, g.map(item).join('\n')].join('\n\n'))
+  return [verdictHeading(result.summary, result.verdict, icons), ...listed, marker(head, key)].filter(Boolean).join('\n\n')
 }
 
 // FNV-1a over the files' names and patches, sorted: a rebase or an amend that changes no content keeps its key.

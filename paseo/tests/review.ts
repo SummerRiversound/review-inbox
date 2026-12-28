@@ -314,6 +314,16 @@ test('my own words and severity names reach the reviewer, and the names reach th
   assert.match(created[0]!.input.body, /Improve/)
 })
 
+test('the icons I chose reach the review', async () => {
+  const { gh, created } = github()
+  const s = setup([item(1)], { icons: 'squares' }, gh, reviewerSaying({ answer: CHANGES }).reviewer)
+
+  await s.tick()
+
+  assert.match(created[0]!.input.body, /^## 🟥 Breaks retries\n\n#### 🟧 major\n/)
+  assert.deepEqual(created[0]!.input.comments.map(c => c.body), ['🟧 **major · A failed request keeps its key**'])
+})
+
 test('with the second reviewer on, a draft with findings is checked and the checked answer becomes the review', async () => {
   const { gh, created } = github()
   const checked = JSON.stringify({ verdict: 'approve', summary: 'Holds up', findings: [] })
