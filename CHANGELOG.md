@@ -2,6 +2,13 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.50.3 — 2026-12-28
+
+### Fixed
+
+- Paseo plugin 0.20.4: Check no longer suggests updating a repository folder that is already up to date. Optional packages npm leaves out, such as those built for another operating system, counted as missing, so the suggestion stayed after its command was run and every review with All tools installed the packages again instead of borrowing them from your folder.
+- Paseo plugin: for a stacked pull request, a repository folder now counts as behind only when its lockfile differs from that of every branch down the stack. Until now it was compared with the branch right below only, which pulling main cannot match. A suggestion already shown goes away after the next review with All tools of that repository.
+
 ## 0.50.2 — 2026-12-24
 
 ### Fixed
