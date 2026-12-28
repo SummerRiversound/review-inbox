@@ -11,8 +11,10 @@ export const ENV_MS = 5 * 60_000
 export type EnvDeps = {
   exec: Exec
   platform: NodeJS.Platform
-  // The file at the pull request's base branch on GitHub; undefined when it cannot be read.
-  baseFile: (path: string) => Promise<string | undefined>
+  // The pull request's base branch and, in a stack, those of the pull requests below it, nearest first: my folder may follow any of them.
+  bases: string[]
+  // The file at that branch on GitHub; undefined when it cannot be read.
+  baseFile: (path: string, branch: string) => Promise<string | undefined>
 }
 
 type Ecosystem = StaleFolder['ecosystem']
@@ -21,23 +23,23 @@ export type EnvFindings = Partial<Record<Ecosystem, StaleFolder['reason'] | 'fre
 
 const read = (path: string) => readFile(path, 'utf8').catch(() => undefined)
 
-// The packages a lockfile lists, name → version, without the root entry.
-const packages = (text: string | undefined): Record<string, string> | undefined => {
+// The packages a lockfile lists, by path, without the root entry.
+const packages = (text: string | undefined): Record<string, { version?: string; optional?: boolean }> | undefined => {
   try {
-    const all = (JSON.parse(text ?? '') as { packages?: Record<string, { version?: string }> }).packages
+    const all = (JSON.parse(text ?? '') as { packages?: Record<string, { version?: string; optional?: boolean }> }).packages
     if (!all) return undefined
-    return Object.fromEntries(Object.entries(all).filter(([key]) => key !== '').map(([key, p]) => [key, p.version ?? '']))
+    return Object.fromEntries(Object.entries(all).filter(([key]) => key !== ''))
   } catch {
     return undefined
   }
 }
-// npm's hidden lockfile in node_modules lists what is installed: it matches the lockfile when both name the same packages at the same versions.
+// npm's hidden lockfile in node_modules lists what is installed: it matches the lockfile when both name the same packages at the same versions,
+// but for optional ones npm left out, such as those built for another operating system.
 export const isSynced = (lock: string | undefined, hidden: string | undefined) => {
   const want = packages(lock)
   const have = packages(hidden)
   if (!want || !have) return false
-  const keys = Object.keys(want)
-  return keys.length === Object.keys(have).length && keys.every(key => have[key] === want[key])
+  return Object.keys(have).every(key => key in want) && Object.entries(want).every(([key, p]) => (key in have ? have[key]!.version === p.version : p.optional === true))
 }
 
 // A link in node_modules into my folder outside node_modules (a workspace package): a clone would test my code, not the pull request's.
@@ -52,6 +54,16 @@ async function linksIntoMine(mine: string): Promise<boolean> {
     if (to.startsWith(mine + sep) && !to.startsWith(modules + sep)) return true
   }
   return false
+}
+
+// Whether my lockfile differs from every base's, so pulling would change it; a base that cannot be read may be the one it matches.
+// Read from the lowest, which my folder most often follows.
+async function isBehind(deps: EnvDeps, path: string, mine: string | undefined): Promise<boolean> {
+  for (const branch of [...deps.bases].reverse()) {
+    const theirs = await deps.baseFile(path, branch)
+    if (theirs === undefined || theirs === mine) return false
+  }
+  return deps.bases.length > 0
 }
 
 // The run's Python (uv) and Node (npm) test environment, made before the reviewer starts, from local caches or my folder; never in my folder.
@@ -83,8 +95,7 @@ export async function prepareEnv(deps: EnvDeps, folder: string, mine: string | u
     const same = myLock !== undefined && myLock === theirs
     const synced = at !== undefined && isSynced(myLock, await read(join(at, 'node_modules', '.package-lock.json')))
     if (at !== undefined) {
-      const base = same ? undefined : await deps.baseFile('package-lock.json')
-      found.npm = base !== undefined && base !== myLock ? 'behind' : !synced ? 'unsynced' : 'fresh'
+      found.npm = !same && (await isBehind(deps, 'package-lock.json', myLock)) ? 'behind' : !synced ? 'unsynced' : 'fresh'
     }
     const modules = join(repo, 'node_modules')
     const cloned =
