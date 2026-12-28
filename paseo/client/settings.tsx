@@ -232,7 +232,7 @@ function Settings({ theme, host, layout }: Pick<PluginSurfaceProps, 'theme' | 'h
               <SeverityRow key={v.severityNames} c={c} label={t('settings.severityNames')} hint={t('settings.severityNamesHint')} initialValue={draft.severityNames ?? v.severityNames}
                 fallback={SEVERITIES.map(s => m.auto.severities[s])} onChangeText={set('severityNames')} />
               <SettingsSelect label={t('settings.icons')} hint={t('settings.iconsHint')} value={v.icons}
-                options={options(ICON_CHOICES, DEFAULT_CONFIG.icons, value => (value === 'none' ? t('status.none') : SEVERITIES.map(s => ICONS[value][s]).join(' ')))}
+                options={options(ICON_CHOICES, DEFAULT_CONFIG.icons, value => (value === 'none' ? t('settings.iconsNone') : SEVERITIES.map(s => ICONS[value][s]).join(' ')))}
                 onValueChange={apply('icons')} />
               {/* One file a line, saved as the setting's comma-separated list. */}
               <TextAreaRow key={v.ruleFiles} c={c} label={t('settings.ruleFiles')} hint={t('settings.ruleFilesHint')} initialValue={rulesAsLines(draft.ruleFiles ?? v.ruleFiles)}
