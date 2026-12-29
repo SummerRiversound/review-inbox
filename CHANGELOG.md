@@ -2,6 +2,14 @@
 
 All notable changes to this mod. Versions follow `version` in `.claude-plugin/plugin.json`; installed copies update when it changes.
 
+## 0.51.0 — 2026-12-29
+
+### Added
+
+- `autoReviewIcons` picks the coloured emoji an auto review carries before each severity and the verdict: `circles` (🔴 🟠 🟡 ⚪), the default and what it wrote until now, `squares` (🟥 🟧 🟨 ⬜), or `none`, which posts without.
+- Paseo plugin 0.21.0: the same choice is Severity icons, under Advanced in the settings, and your agents can read and change it through the auto review settings tools, as `icons`.
+- My work reads a blocker or major mark after a square as blocking, as it does after a circle, so auto reviews teammates post with squares still count.
+
 ## 0.50.3 — 2026-12-28
 
 ### Fixed
