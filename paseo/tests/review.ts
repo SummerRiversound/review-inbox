@@ -1515,6 +1515,11 @@ test("the read-only reviewer asks to run whenever running can show what reading 
   assert.match(reviewerRules('daemon-all'), /When what a user sees changes, open the app and check it in a browser/)
 })
 
+test('my instructions decide which checks a review runs or asks to run, though that rule stands outside the default guide', () => {
+  for (const tools of ['daemon-all', 'daemon-all-text'] as const) assert.match(reviewerRules(tools), /My instructions for this review decide over this which checks to run and which to leave out/)
+  for (const tools of ['daemon', 'daemon-sandbox'] as const) assert.match(reviewerRules(tools), /my instructions for this review decide over this which checks to ask for, or that none is needed/)
+})
+
 // A job on head1 whose reviewer asked to run, waiting for my decision, its run folder kept.
 const waitingOn = (head = 'head1'): AutoReviewFile => ({
   jobs: { 'o/r#1': { headSha: head, firstSeenAt: 0, status: 'permission', checkout: '/src/r', permission: { what: 'npm test', why: 'It may throw', notes: 'One blocker', association: 'NONE', askedAt: 1 } } },
