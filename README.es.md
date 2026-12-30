@@ -337,6 +337,13 @@ claude --plugin-dir .
 
 `claude plugin validate` y `claude plugin test` no requieren iniciar sesión, y la CI ejecuta ambos con la compilación de Claude Code probada. `tsconfig.json` extiende `.claude-plugin/types/tsconfig.json`, que Claude Code escribe (y `.gitignore` excluye) la primera vez que carga el mod desde esta carpeta, así que ejecuta `claude --plugin-dir .` una vez antes de comprobar los tipos con `tsc -p .`.
 
+## Más complementos para Paseo
+
+- [Flujos](https://paseo.sh/plugins/summerriversound/streams): un único chat de coordinador ejecuta hilos de agente en paralelo
+- [Plan Flow](https://paseo.sh/plugins/summerriversound/plan-flow): un tablero de plan en vivo para cada agente
+- [im done](https://paseo.sh/plugins/summerriversound/im-done): archiva las sesiones terminadas de verdad
+- [Nota de sesión](https://paseo.sh/plugins/summerriversound/paseo-session-memo): notas y tareas para cada espacio de trabajo
+
 ## Apoyo
 
 Si Review Inbox te ahorra tiempo, puedes [invitarme a un café](https://ko-fi.com/riversound) ☕: ayuda a que el proyecto siga adelante. ¡Gracias!

@@ -337,6 +337,13 @@ claude --plugin-dir .
 
 `claude plugin validate`와 `claude plugin test`는 로그인 없이 실행되며, CI가 검증한 Claude Code 빌드로 둘 다 실행합니다. `tsconfig.json`은 `.claude-plugin/types/tsconfig.json`을 상속합니다. 이 파일은 Claude Code가 이 폴더의 mod를 처음 읽을 때 생성하고 `.gitignore`가 제외하므로, `tsc -p .`로 타입 검사를 하기 전에 `claude --plugin-dir .`를 한 번 실행하십시오.
 
+## 다른 Paseo 플러그인
+
+- [스트림](https://paseo.sh/plugins/summerriversound/streams): 코디네이터 채팅 하나로 병렬 에이전트 스레드 실행
+- [Plan Flow](https://paseo.sh/plugins/summerriversound/plan-flow): 에이전트별 실시간 계획 보드
+- [im done](https://paseo.sh/plugins/summerriversound/im-done): 정말 끝난 세션 보관
+- [세션 메모](https://paseo.sh/plugins/summerriversound/paseo-session-memo): 워크스페이스별 메모와 할 일
+
 ## 후원
 
 Review Inbox가 시간을 아껴 주었다면 [커피 한 잔](https://ko-fi.com/riversound)으로 응원해 주십시오 ☕. 프로젝트를 이어 가는 데 큰 힘이 됩니다. 감사합니다.
