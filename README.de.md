@@ -337,6 +337,13 @@ claude --plugin-dir .
 
 `claude plugin validate` und `claude plugin test` benötigen keine Anmeldung, und die CI führt beide auf dem getesteten Build von Claude Code aus. `tsconfig.json` erweitert `.claude-plugin/types/tsconfig.json`, das Claude Code beim ersten Laden der Mod aus diesem Ordner schreibt (und `.gitignore` ausschließt); führen Sie daher `claude --plugin-dir .` einmal aus, bevor Sie mit `tsc -p .` die Typen prüfen.
 
+## Weitere Paseo-Plugins
+
+- [Streams](https://paseo.sh/plugins/summerriversound/streams): ein einziger Koordinator-Chat lässt parallele Agent-Threads laufen
+- [Plan Flow](https://paseo.sh/plugins/summerriversound/plan-flow): ein Live-Planboard für jeden Agenten
+- [im done](https://paseo.sh/plugins/summerriversound/im-done): archiviert die Sitzungen, die wirklich fertig sind
+- [Sitzungsnotiz](https://paseo.sh/plugins/summerriversound/paseo-session-memo): Notizen und Aufgaben für jeden Workspace
+
 ## Unterstützung
 
 Wenn Review Inbox Ihnen Zeit spart, können Sie mir [einen Kaffee spendieren](https://ko-fi.com/riversound) ☕ – das hilft, das Projekt weiterzuführen. Vielen Dank!
